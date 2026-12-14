@@ -1,3 +1,4 @@
+import { after } from "next/server";
 import type { CaptionSegment } from "@/lib/dubbing/captions";
 
 interface AdaptiveFormat {
@@ -63,6 +64,7 @@ async function getYouTubeAudioStreamUrl(
         },
       }),
       cache: "no-store",
+      signal: AbortSignal.timeout(8_000),
     }
   );
 
@@ -101,6 +103,7 @@ async function downloadByteRange(
   const res = await fetch(rangedUrl, {
     headers: { "User-Agent": YT_ANDROID_UA },
     cache: "no-store",
+    signal: AbortSignal.timeout(30_000),
   });
   if (!res.ok) {
     throw new Error(`Audio bo'lakni yuklab bo'lmadi (${res.status}).`);
@@ -224,6 +227,7 @@ async function sendAudioToGroq(
         Authorization: `Bearer ${groqKey}`,
       },
       body: form,
+      signal: AbortSignal.timeout(45_000),
     }
   );
 
@@ -355,17 +359,25 @@ export async function transcribeYouTubeWithGroq(
 
       whisperPrefixCache.set(videoId, prefixSegments);
 
-      // Immediately start full-video parallel transcription in the background
-      void startFullTranscriptionJob(
-        videoId,
-        audioStream,
-        groqKey,
-        options?.onFullTranscript
-      ).catch(() => {});
+      // Start full-video transcription after the response is sent.
+      // `after()` keeps the serverless function alive until it finishes
+      // (up to the route's maxDuration); a plain floating promise would be
+      // frozen on Vercel as soon as the response is returned.
+      after(() =>
+        startFullTranscriptionJob(
+          videoId,
+          audioStream,
+          groqKey,
+          options?.onFullTranscript
+        ).catch((err) => {
+          console.warn("[ovozchi-whisper] background transcription failed:", err);
+        })
+      );
 
       return { segments: prefixSegments, isPartial: true };
-    } catch {
-      // If prefix slice fails to decode, seamlessly fall back to fast parallel full download
+    } catch (err) {
+      // If prefix slice fails to decode, fall back to fast parallel full download
+      console.warn("[ovozchi-whisper] fast prefix failed:", err);
     }
   }
 

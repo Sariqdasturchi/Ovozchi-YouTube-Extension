@@ -5,40 +5,62 @@ import {
   synthesizeUzbekSpeech,
   type VoiceOption,
 } from "@/lib/dubbing/tts";
+import {
+  ApiError,
+  corsHeaders,
+  guardJsonRequest,
+  handleRouteError,
+} from "@/lib/api/guard";
 
-const CORS_HEADERS = {
-  "Access-Control-Allow-Origin": "*",
-  "Access-Control-Allow-Methods": "POST, OPTIONS",
-  "Access-Control-Allow-Headers": "Content-Type, Authorization",
-};
+export const maxDuration = 60;
+
+// ~10s of Opus audio is well under 300 KB; 2 MB of base64 leaves headroom.
+const MAX_AUDIO_BASE64_CHARS = 2 * 1024 * 1024;
+const MAX_BODY_BYTES = MAX_AUDIO_BASE64_CHARS + 16 * 1024;
+const RATE_PER_MINUTE = 15;
+const ALLOWED_MIME_TYPES = new Set(["audio/webm", "audio/ogg", "audio/mp4"]);
 
 interface DubAudioRequestBody {
-  audioBase64?: string;
-  mimeType?: string;
-  videoTitle?: string;
+  audioBase64?: unknown;
+  mimeType?: unknown;
+  videoTitle?: unknown;
   voice?: string;
 }
 
-export async function OPTIONS() {
-  return new NextResponse(null, { status: 204, headers: CORS_HEADERS });
+export async function OPTIONS(request: NextRequest) {
+  return new NextResponse(null, { status: 204, headers: corsHeaders(request) });
 }
 
 export async function POST(request: NextRequest) {
+  const t0 = Date.now();
   try {
-    const body = (await request.json()) as DubAudioRequestBody;
-    const audioBase64 = body.audioBase64?.trim();
+    const body = await guardJsonRequest<DubAudioRequestBody>(request, {
+      routeKey: "dub-audio",
+      maxBodyBytes: MAX_BODY_BYTES,
+      ratePerMinute: RATE_PER_MINUTE,
+    });
 
-    if (!audioBase64 || audioBase64.length < 100) {
-      return NextResponse.json(
-        { error: "Audio bo'lak topilmadi." },
-        { status: 400, headers: CORS_HEADERS }
-      );
+    const audioBase64 =
+      typeof body.audioBase64 === "string" ? body.audioBase64.trim() : "";
+    if (audioBase64.length < 100) {
+      throw new ApiError("BAD_REQUEST", "Audio bo'lak topilmadi.", 400);
+    }
+    if (audioBase64.length > MAX_AUDIO_BASE64_CHARS) {
+      throw new ApiError("PAYLOAD_TOO_LARGE", "Audio bo'lak juda katta.", 413);
+    }
+    if (!/^[A-Za-z0-9+/]+={0,2}$/.test(audioBase64)) {
+      throw new ApiError("BAD_REQUEST", "Audio bo'lak noto'g'ri formatda.", 400);
     }
 
-    const mimeType = (body.mimeType || "audio/webm").split(";")[0];
-    const videoTitle = (body.videoTitle || "")
+    const mimeType = String(body.mimeType || "audio/webm").split(";")[0].trim();
+    if (!ALLOWED_MIME_TYPES.has(mimeType)) {
+      throw new ApiError("BAD_REQUEST", "Audio formati qo'llab-quvvatlanmaydi.", 400);
+    }
+
+    const videoTitle = String(body.videoTitle || "")
       .replace(/\s*-\s*YouTube$/i, "")
-      .trim();
+      .trim()
+      .slice(0, 200);
     const voice: VoiceOption = normalizeVoiceOption(body.voice);
 
     const textUz = await translateAudioChunkToUzbek(
@@ -47,40 +69,41 @@ export async function POST(request: NextRequest) {
       videoTitle
     );
 
+    const geminiMs = Date.now() - t0;
     if (!textUz) {
       return NextResponse.json(
-        {
-          status: "silence",
-          textUz: "",
-          audioDataUrl: null,
-        },
-        { headers: CORS_HEADERS }
+        { status: "silence", textUz: "", audioDataUrl: null },
+        { headers: corsHeaders(request) }
       );
     }
 
-    const { audioDataUrl, provider } = await synthesizeUzbekSpeech(
-      textUz,
-      voice
-    );
+    let synthesized;
+    try {
+      synthesized = await synthesizeUzbekSpeech(textUz, voice);
+    } catch (err) {
+      console.warn("[ovozchi-dub-audio] TTS failed:", err);
+      throw new ApiError(
+        "TTS_FAILED",
+        "Ovoz yaratish vaqtincha ishlamayapti.",
+        502
+      );
+    }
 
+    console.log(
+      `[ovozchi-dub-audio] audio=${Math.round((audioBase64.length * 3) / 4 / 1024)}KB ` +
+        `gemini=${geminiMs}ms tts=${Date.now() - t0 - geminiMs}ms total=${Date.now() - t0}ms`
+    );
     return NextResponse.json(
       {
         status: "ready",
         voice,
-        provider,
+        provider: synthesized.provider,
         textUz,
-        audioDataUrl,
+        audioDataUrl: synthesized.audioDataUrl,
       },
-      { headers: CORS_HEADERS }
+      { headers: corsHeaders(request) }
     );
   } catch (err) {
-    const message =
-      err instanceof Error
-        ? err.message
-        : "Audioni tahlil qilishda xatolik yuz berdi.";
-    return NextResponse.json(
-      { error: message },
-      { status: 500, headers: CORS_HEADERS }
-    );
+    return handleRouteError(request, err);
   }
 }

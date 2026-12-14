@@ -1,4 +1,4 @@
-import { NextRequest, NextResponse } from "next/server";
+import { after, NextRequest, NextResponse } from "next/server";
 import {
   fetchYouTubeCaptions,
   type CaptionSegment,
@@ -8,14 +8,31 @@ import { translateSegmentsToUzbek } from "@/lib/dubbing/translate";
 import {
   normalizeVoiceOption,
   synthesizeUzbekSpeech,
+  type TtsProvider,
   type VoiceOption,
 } from "@/lib/dubbing/tts";
+import {
+  dubCacheKey,
+  getDubCacheStore,
+  type CachedDub,
+} from "@/lib/cache/dub-cache";
+import {
+  ApiError,
+  corsHeaders,
+  guardJsonRequest,
+  handleRouteError,
+} from "@/lib/api/guard";
 
-const CORS_HEADERS = {
-  "Access-Control-Allow-Origin": "*",
-  "Access-Control-Allow-Methods": "POST, OPTIONS",
-  "Access-Control-Allow-Headers": "Content-Type, Authorization",
-};
+// Whisper fast-start + background full transcription (via after()) needs
+// more than the platform default. Lower it if your Vercel plan does not allow it.
+export const maxDuration = 120;
+
+const MAX_BODY_BYTES = 64 * 1024;
+const RATE_PER_MINUTE = 40;
+const MAX_CLIENT_CAPTIONS = 12;
+const MAX_CAPTION_TEXT = 600;
+const MAX_TITLE_LENGTH = 200;
+const MAX_VIDEO_SECONDS = 12 * 60 * 60;
 
 interface DubRequestBody {
   videoId?: string;
@@ -24,7 +41,13 @@ interface DubRequestBody {
   playbackRate?: number;
   voice?: string;
   maxSegments?: number;
-  captions?: CaptionSegment[];
+  /** Upcoming caption window read by the extension in the user's browser. */
+  captions?: unknown;
+  /** Whether the extension has more captions after this window. */
+  captionsHasMore?: boolean;
+  /** Text spoken just before / after this window, used only as context. */
+  contextBefore?: string;
+  contextAfter?: string;
 }
 
 interface DubSegmentResponse {
@@ -34,10 +57,13 @@ interface DubSegmentResponse {
   textOriginal: string;
   textUz: string;
   audioDataUrl: string;
-  provider: "elevenlabs" | "edge";
+  provider: TtsProvider;
 }
 
-// Per-video caption cache (avoid re-fetching captions or re-running Whisper on Lookahead calls)
+type CaptionSource = "captions" | "groq-whisper" | "client-captions";
+
+// Server-side caption cache. Only trusted sources (YouTube via our server,
+// Groq Whisper) are stored here, never captions sent by a client.
 const videoCaptionCache = new Map<
   string,
   {
@@ -47,11 +73,23 @@ const videoCaptionCache = new Map<
   }
 >();
 
-// Dubbed audio chunk cache
-const segmentCache = new Map<string, DubSegmentResponse[]>();
+function rememberCaptions(
+  videoId: string,
+  entry: {
+    source: "captions" | "groq-whisper";
+    segments: CaptionSegment[];
+    isPartial?: boolean;
+  }
+) {
+  if (!videoCaptionCache.has(videoId) && videoCaptionCache.size >= 100) {
+    const oldest = videoCaptionCache.keys().next().value;
+    if (oldest) videoCaptionCache.delete(oldest);
+  }
+  videoCaptionCache.set(videoId, entry);
+}
 
-export async function OPTIONS() {
-  return new NextResponse(null, { status: 204, headers: CORS_HEADERS });
+export async function OPTIONS(request: NextRequest) {
+  return new NextResponse(null, { status: 204, headers: corsHeaders(request) });
 }
 
 function normalizeCaptionTimeline(segments: CaptionSegment[]): CaptionSegment[] {
@@ -81,10 +119,46 @@ function normalizeCaptionTimeline(segments: CaptionSegment[]): CaptionSegment[] 
   return normalized;
 }
 
-async function resolveVideoCaptions(
+/** Validates the small caption window an extension may send. */
+function parseClientCaptions(input: unknown): CaptionSegment[] | null {
+  if (input === undefined || input === null) return null;
+  if (!Array.isArray(input) || input.length > MAX_CLIENT_CAPTIONS) {
+    throw new ApiError("BAD_REQUEST", "Subtitr ma'lumoti noto'g'ri.", 400);
+  }
+
+  // Skip bad items instead of rejecting the whole request: real YouTube
+  // caption data contains zero-length and overlapping events.
+  const result: CaptionSegment[] = [];
+  let dropped = 0;
+  for (const item of input) {
+    const seg = item as Partial<CaptionSegment>;
+    const start = Number(seg?.start);
+    let end = Number(seg?.end);
+    const text =
+      typeof seg?.text === "string"
+        ? seg.text.trim().slice(0, MAX_CAPTION_TEXT)
+        : "";
+    if (!Number.isFinite(end) || end <= start) end = start + 2.5;
+    if (
+      !text ||
+      !Number.isFinite(start) ||
+      start < 0 ||
+      start > MAX_VIDEO_SECONDS
+    ) {
+      dropped += 1;
+      continue;
+    }
+    result.push({ start, end: Math.min(end, MAX_VIDEO_SECONDS), text });
+  }
+  if (dropped) {
+    console.warn(`[ovozchi-dub] dropped ${dropped} invalid client caption(s)`);
+  }
+  return result.length ? normalizeCaptionTimeline(result) : null;
+}
+
+async function resolveServerCaptions(
   videoId: string,
-  currentTime: number,
-  browserCaptions?: CaptionSegment[]
+  currentTime: number
 ): Promise<{
   source: "captions" | "groq-whisper";
   segments: CaptionSegment[];
@@ -98,18 +172,7 @@ async function resolveVideoCaptions(
     }
   }
 
-  // Tier 1: Browser-extracted YouTube captions
-  if (Array.isArray(browserCaptions) && browserCaptions.length > 0) {
-    const entry = {
-      source: "captions" as const,
-      segments: normalizeCaptionTimeline(browserCaptions),
-      isPartial: false,
-    };
-    videoCaptionCache.set(videoId, entry);
-    return entry;
-  }
-
-  // Tier 2: Server-side YouTube captions (fast timeout so we don't stall Whisper)
+  // Tier 1: Server-side YouTube captions
   if (!cached) {
     try {
       const ytCaptions = await fetchYouTubeCaptions(videoId);
@@ -119,7 +182,7 @@ async function resolveVideoCaptions(
           segments: normalizeCaptionTimeline(ytCaptions),
           isPartial: false,
         };
-        videoCaptionCache.set(videoId, entry);
+        rememberCaptions(videoId, entry);
         return entry;
       }
     } catch {
@@ -127,56 +190,90 @@ async function resolveVideoCaptions(
     }
   }
 
-  // Tier 3: Server-side Groq Whisper Large v3 Turbo (Fast 60s prefix + background full upgrade)
+  // Tier 2: Groq Whisper (fast 60s prefix + background full transcription)
   if (process.env.GROQ_API_KEY?.trim()) {
-    const { segments: whisperSegments, isPartial } =
-      await transcribeYouTubeWithGroq(videoId, {
-        currentTime,
-        onFullTranscript: (fullSegments) => {
-          videoCaptionCache.set(videoId, {
-            source: "groq-whisper",
-            segments: normalizeCaptionTimeline(fullSegments),
-            isPartial: false,
-          });
-        },
-      });
-    const entry = {
-      source: "groq-whisper" as const,
-      segments: normalizeCaptionTimeline(whisperSegments),
-      isPartial,
-    };
-    videoCaptionCache.set(videoId, entry);
-    return entry;
+    try {
+      const { segments: whisperSegments, isPartial } =
+        await transcribeYouTubeWithGroq(videoId, {
+          currentTime,
+          onFullTranscript: (fullSegments) => {
+            rememberCaptions(videoId, {
+              source: "groq-whisper",
+              segments: normalizeCaptionTimeline(fullSegments),
+              isPartial: false,
+            });
+          },
+        });
+      const entry = {
+        source: "groq-whisper" as const,
+        segments: normalizeCaptionTimeline(whisperSegments),
+        isPartial,
+      };
+      rememberCaptions(videoId, entry);
+      return entry;
+    } catch (err) {
+      console.warn("[ovozchi-dub] Whisper failed:", err);
+    }
   }
 
-  throw new Error("Subtitr topilmadi va GROQ_API_KEY sozlanmagan.");
+  // The extension falls back to live audio mode on this code.
+  throw new ApiError(
+    "NO_CAPTIONS",
+    "Bu video uchun subtitr yoki audio matnini olib bo'lmadi.",
+    422
+  );
 }
 
 export async function POST(request: NextRequest) {
+  const t0 = Date.now();
   try {
-    const body = (await request.json()) as DubRequestBody;
-    const videoId = body.videoId?.trim();
+    const body = await guardJsonRequest<DubRequestBody>(request, {
+      routeKey: "dub",
+      maxBodyBytes: MAX_BODY_BYTES,
+      ratePerMinute: RATE_PER_MINUTE,
+    });
 
-    if (!videoId || !/^[a-zA-Z0-9_-]{6,20}$/.test(videoId)) {
-      return NextResponse.json(
-        { error: "Noto'g'ri YouTube videoId yuborildi." },
-        { status: 400, headers: CORS_HEADERS }
-      );
+    const videoId = typeof body.videoId === "string" ? body.videoId.trim() : "";
+    if (!/^[a-zA-Z0-9_-]{11}$/.test(videoId)) {
+      throw new ApiError("BAD_REQUEST", "Noto'g'ri YouTube videoId yuborildi.", 400);
     }
 
-    const videoTitle = (body.videoTitle || "")
+    const videoTitle = String(body.videoTitle || "")
       .replace(/\s*-\s*YouTube$/i, "")
-      .trim();
-    const currentTime = Math.max(0, Number(body.currentTime ?? 0));
-    const playbackRate = Math.min(2, Math.max(0.5, Number(body.playbackRate ?? 1)));
+      .trim()
+      .slice(0, MAX_TITLE_LENGTH);
+    const currentTime = Math.min(
+      MAX_VIDEO_SECONDS,
+      Math.max(0, Number(body.currentTime) || 0)
+    );
+    const playbackRate = Math.min(2, Math.max(0.5, Number(body.playbackRate) || 1));
     const voice: VoiceOption = normalizeVoiceOption(body.voice);
-    const maxSegments = Math.min(6, Math.max(1, Number(body.maxSegments ?? 4)));
+    const translationContext = {
+      before: cleanContextText(body.contextBefore, 400),
+      after: cleanContextText(body.contextAfter, 300),
+    };
+    const maxSegments = Math.min(6, Math.max(1, Math.floor(Number(body.maxSegments) || 4)));
 
-    const { source, segments: allCaptions, isPartial } =
-      await resolveVideoCaptions(videoId, currentTime, body.captions);
+    let source: CaptionSource;
+    let upcoming: CaptionSegment[];
+    let hasMore: boolean;
 
-    const remaining = allCaptions.filter((seg) => seg.end > currentTime + 0.15);
-    const upcoming = remaining.slice(0, maxSegments);
+    const clientCaptions = parseClientCaptions(body.captions);
+    if (clientCaptions) {
+      // Captions read in the user's browser: used for this request only.
+      const remaining = clientCaptions.filter((seg) => seg.end > currentTime + 0.15);
+      upcoming = remaining.slice(0, maxSegments);
+      source = "client-captions";
+      hasMore = Boolean(body.captionsHasMore) || remaining.length > upcoming.length;
+    } else {
+      const resolved = await resolveServerCaptions(videoId, currentTime);
+      const remaining = resolved.segments.filter(
+        (seg) => seg.end > currentTime + 0.15
+      );
+      upcoming = remaining.slice(0, maxSegments);
+      source = resolved.source;
+      hasMore = Boolean(resolved.isPartial) || remaining.length > upcoming.length;
+    }
 
     if (!upcoming.length) {
       return NextResponse.json(
@@ -188,83 +285,159 @@ export async function POST(request: NextRequest) {
           nextOffsetTime: currentTime,
           segments: [],
         },
-        { headers: CORS_HEADERS }
+        { headers: corsHeaders(request) }
       );
     }
 
     const lastSeg = upcoming[upcoming.length - 1];
-    const hasMore = Boolean(isPartial) || remaining.length > upcoming.length;
     const nextOffsetTime = Number((lastSeg.end + 0.05).toFixed(2));
 
-    const cacheKey = `${videoId}:${Math.round(upcoming[0].start * 10)}:${voice}:${upcoming.length}`;
-    const cachedSegments = segmentCache.get(cacheKey);
-    if (cachedSegments) {
-      return NextResponse.json(
-        {
-          videoId,
-          status: "ready",
-          source,
-          cached: true,
-          voice,
-          duckingVolume: 0.15,
-          playbackRate,
-          hasMore,
-          nextOffsetTime,
-          segments: cachedSegments,
-        },
-        { headers: CORS_HEADERS }
+    // Per-sentence cache: only sentences never dubbed before go to Gemini/TTS.
+    const cacheStore = getDubCacheStore();
+    const keys = upcoming.map((seg) => dubCacheKey(voice, seg.text));
+    const cachedByKey = await cacheStore.getMany(keys).catch((err) => {
+      console.warn("[ovozchi-dub] cache read failed:", err);
+      return new Map<string, CachedDub>();
+    });
+
+    const missing = upcoming.filter((_, i) => !cachedByKey.has(keys[i]));
+    const freshByKey = new Map<string, CachedDub>();
+    let translateMs = 0;
+    let ttsMs = 0;
+    let failedCount = 0;
+
+    if (missing.length) {
+      const tTranslate = Date.now();
+      // Cached neighbours in this window are context too, so each sentence is
+      // translated with the speech around it.
+      const translated = await translateSegmentsToUzbek(missing, videoTitle, {
+        before: [translationContext.before, ...textsBefore(upcoming, missing[0])]
+          .filter(Boolean)
+          .join(" ")
+          .slice(-500),
+        after: [
+          ...textsAfter(upcoming, missing[missing.length - 1]),
+          translationContext.after,
+        ]
+          .filter(Boolean)
+          .join(" ")
+          .slice(0, 400),
+      });
+      translateMs = Date.now() - tTranslate;
+
+      const tTts = Date.now();
+      // One failed TTS call must not fail the whole batch.
+      const results = await Promise.allSettled(
+        translated.map(async (seg) => {
+          const { audioDataUrl, provider } = await synthesizeUzbekSpeech(
+            seg.textUz,
+            voice
+          );
+          return {
+            key: dubCacheKey(voice, seg.text),
+            value: {
+              textUz: seg.textUz,
+              audioDataUrl,
+              provider,
+              voice,
+              originalText: seg.text,
+            } as CachedDub,
+          };
+        })
       );
+      ttsMs = Date.now() - tTts;
+
+      // Fallback audio (e.g. Edge used because VoiceLab failed) is
+      // returned to the user but not cached, so the real voice is tried again.
+      const toCache = new Map<string, CachedDub>();
+      for (const r of results) {
+        if (r.status !== "fulfilled") continue;
+        freshByKey.set(r.value.key, r.value.value);
+        if (voice.startsWith(r.value.value.provider)) {
+          toCache.set(r.value.key, r.value.value);
+        }
+      }
+      const failed = results.filter((r) => r.status === "rejected");
+      failedCount = failed.length;
+      if (failed.length) {
+        console.warn(
+          `[ovozchi-dub] ${failed.length}/${results.length} TTS calls failed:`,
+          (failed[0] as PromiseRejectedResult).reason
+        );
+      }
+
+      if (!freshByKey.size && !cachedByKey.size && translated.length) {
+        throw new ApiError(
+          "TTS_FAILED",
+          "Ovoz yaratish vaqtincha ishlamayapti. Birozdan keyin qayta urinib ko'ring.",
+          502
+        );
+      }
+
+      if (toCache.size) {
+        // Save after the response is sent, so users do not wait for uploads.
+        after(() =>
+          cacheStore.setMany(toCache).catch((err) => {
+            console.warn("[ovozchi-dub] cache write failed:", err);
+          })
+        );
+      }
     }
 
-    const translated = await translateSegmentsToUzbek(upcoming, videoTitle);
-
-    const dubbedSegments: DubSegmentResponse[] = await Promise.all(
-      translated.map(async (seg) => {
-        const { audioDataUrl, provider } = await synthesizeUzbekSpeech(
-          seg.textUz,
-          voice
-        );
-        return {
+    const dubbedSegments: DubSegmentResponse[] = upcoming.flatMap((seg, i) => {
+      const hit = cachedByKey.get(keys[i]) ?? freshByKey.get(keys[i]);
+      if (!hit) return [];
+      return [
+        {
           id: `${videoId}-${Math.round(seg.start * 100)}-${Math.round(seg.end * 100)}`,
           start: seg.start,
           end: seg.end,
           textOriginal: seg.text,
-          textUz: seg.textUz,
-          audioDataUrl,
-          provider,
-        };
-      })
-    );
+          textUz: hit.textUz,
+          audioDataUrl: hit.audioDataUrl,
+          provider: hit.provider,
+        },
+      ];
+    });
+    const fromCache = missing.length === 0;
 
-    if (segmentCache.size >= 150) {
-      const oldestKey = segmentCache.keys().next().value;
-      if (oldestKey) segmentCache.delete(oldestKey);
-    }
-    segmentCache.set(cacheKey, dubbedSegments);
+    console.log(
+      `[ovozchi-dub] ${videoId} t=${currentTime.toFixed(1)} source=${source} segs=${upcoming.length} ` +
+        `cached=${upcoming.length - missing.length} failed=${failedCount} ` +
+        `translate=${translateMs}ms tts=${ttsMs}ms total=${Date.now() - t0}ms`
+    );
 
     return NextResponse.json(
       {
         videoId,
         status: "ready",
         source,
-        cached: false,
+        cached: fromCache,
         voice,
-        duckingVolume: 0.15,
         playbackRate,
         hasMore,
         nextOffsetTime,
         segments: dubbedSegments,
       },
-      { headers: CORS_HEADERS }
+      { headers: corsHeaders(request) }
     );
   } catch (err) {
-    const message =
-      err instanceof Error
-        ? err.message
-        : "Dublyaj jarayonida kutilmagan xatolik yuz berdi.";
-    return NextResponse.json(
-      { error: message },
-      { status: 500, headers: CORS_HEADERS }
-    );
+    return handleRouteError(request, err);
   }
+}
+
+function cleanContextText(value: unknown, maxLength: number): string {
+  return typeof value === "string"
+    ? value.replace(/\s+/g, " ").trim().slice(0, maxLength)
+    : "";
+}
+
+function textsBefore(window: CaptionSegment[], seg: CaptionSegment): string[] {
+  const idx = window.indexOf(seg);
+  return idx > 0 ? window.slice(Math.max(0, idx - 2), idx).map((s) => s.text) : [];
+}
+
+function textsAfter(window: CaptionSegment[], seg: CaptionSegment): string[] {
+  const idx = window.indexOf(seg);
+  return idx >= 0 ? window.slice(idx + 1, idx + 2).map((s) => s.text) : [];
 }

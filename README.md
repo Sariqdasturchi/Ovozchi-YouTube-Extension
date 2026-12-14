@@ -1,36 +1,219 @@
-This is a [Next.js](https://nextjs.org) project bootstrapped with [`create-next-app`](https://nextjs.org/docs/app/api-reference/cli/create-next-app).
+# Ovozchi — YouTube O‘zbekcha Real-Time AI Dublyaj
 
-## Getting Started
+**Ovozchi** — xorijiy tildagi YouTube videolarini (dasturlash darslari, texnologik ma’ruzalar, podkastlar va kurslarni) **real vaqtda, tabiiy o‘zbek ovozida sinxron dublyaj qiluvchi** Chrome kengaytmasi (Manifest V3) va Next.js 16 full-stack platformasi.
 
-First, run the development server:
+- **Veb-sayt:** `ovozchi.uz`
+- **Telegram kanal:** `@ovozchiuz`
+- **Instagram:** `@ovozchi.uz`
+- **Maxfiylik siyosati:** `ovozchi.uz/privacy`
 
-```bash
-npm run dev
-# or
-yarn dev
-# or
-pnpm dev
-# or
-bun dev
+---
+
+## Asosiy imkoniyatlar
+
+- **Real vaqtda sinxron dublyaj:** Videoni yuklab olish yoki uzoq kutish shart emas — YouTube pleerining o‘zidagi **Ovozchi** tugmasini 1 marta bosish kifoya.
+- **Subtitrli va subtitrsiz videolar:** Avval YouTube subtitrlarini o‘qiydi; agar videoda subtitr bo‘lmasa, avtomatik ravishda **Groq Whisper** orqali audioni matnga aylantiradi (birinchi 60 soniya ~3–4 soniyada ishga tushadi, qolgan qismi fonda parallel yuklanadi).
+- **IT va texnik atamalar glossariysi:** `React`, `API`, `Hook`, `State`, `Deploy`, `Backend`, `Prompt` kabi dasturlash atamalarini sun’iy ravishda buzmasdan, o‘zbek tilidagi tabiiy kontekstda saqlab tarjima qiladi.
+- **Tabiiy o‘zbekcha AI ovozlar:** Erkak (**Sardor**) va ayol (**Madina**) ovozlarini tanlash imkoniyati — bepul **Microsoft Edge Neural TTS** hamda tabiiy inson ovoziga yaqin **VoiceLab** ovozlari.
+- **Aqlli audio sinxronizatsiya va ducking:** Dublyaj gapirayotganda original video ovozi avtomatik pasaytiriladi (0%–50%), gap uzunligiga qarab o‘qish tezligi (`1.0x–1.45x`) moslashtiriladi va oldindan keshlash (lookahead preloading) orqali kechikishning oldi olinadi.
+- **Maxfiylikka hurmat:** Ro‘yxatdan o‘tish talab qilinmaydi, foydalanuvchi tarixi yoki shaxsiy ma’lumotlari yig‘ilmaydi va uchinchi tomonlarga sotilmaydi.
+
+---
+
+## Qanday ishlaydi (Arxitektura)
+
+Loyiha **Thin-Client Chrome Extension + Next.js Backend** arxitekturasida qurilgan. Barcha API kalitlar, glossariy, tarjima va ovozlashtirish mantiqi xavfsiz tarzda serverda ishlaydi.
+
+```text
+YouTube sahifasi (extension/content.js)
+        │  1. Video ID, vaqt (currentTime) va brauzer subtitrlarini yuboradi
+        ▼
+Service Worker (extension/background.js)
+        │  2. POST /api/dub  (batch: dastlabki 2 segment, keyin 5 tadan lookahead)
+        ▼
+Next.js API (src/app/api/dub/route.ts)
+        ├── Subtitrlar (captions.ts) ──▶ Subtitr yo‘q bo‘lsa: Groq Whisper (whisper.ts)
+        ├── Tarjima (translate.ts)   ──▶ Google Gemini + IT Glossariy (glossary.ts)
+        └── Ovoz (tts.ts)            ──▶ Edge TTS (Sardor/Madina) yoki VoiceLab
+        │
+        ▼  3. Sinxronlangan o‘zbekcha segmentlar + MP3 audio (base64 / /api/dub-audio)
+YouTube pleeri (extension/content.js)
+        └── Original ovozni pasaytiradi (ducking), dublyajni aniq vaqtda ijro etadi
 ```
 
-Open [http://localhost:3000](http://localhost:3000) with your browser to see the result.
+---
 
-You can start editing the page by modifying `app/page.tsx`. The page auto-updates as you edit the file.
+## Ishlatilgan texnologiyalar (Tech Stack)
 
-This project uses [`next/font`](https://nextjs.org/docs/app/building-your-application/optimizing/fonts) to automatically optimize and load [Geist](https://vercel.com/font), a new font family for Vercel.
+### Frontend & Full-Stack Framework
+- **Next.js `16.5.1`** (App Router, Server Components, Metadata API, OpenGraph Image Generation)
+- **React `19.3.1`** & **TypeScript `5`**
+- **Tailwind CSS `4.3.3`** (`@tailwindcss/turbopack`)
+- **UI komponentlar:** `shadcn`, `@base-ui/react`, `class-variance-authority`, `lucide-react`, `tw-animate-css`
+- **Animatsiyalar:** `framer-motion`
 
-## Learn More
+### AI, Tarjima & Ovoz (Dubbing Pipeline)
+- **Google Gemini (`@google/genai`)** — `gemini-3.5-flash-lite` modeli orqali vaqt oralig‘iga (`durationSec` / `maxChars`) moslashtirilgan, IT glossariy bilan boyitilgan o‘zbekcha tarjima
+- **Groq Whisper API** — subtitrsiz YouTube videolari uchun tezkor nutqni tanish (STT) va fonda parallel audio chunk yuklash
+- **Microsoft Edge Neural TTS (`msedge-tts`)** — `uz-UZ-SardorNeural` va `uz-UZ-MadinaNeural` o‘zbekcha ovozlari
+- **VoiceLab API** — tabiiy o‘zbekcha erkak/ayol ovozlar (ixtiyoriy, kalit bo‘lmasa yoki kredit tugasa avtomatik Edge TTS’ga o‘tadi)
 
-To learn more about Next.js, take a look at the following resources:
+### Chrome Extension
+- **Chrome Extension Manifest V3** (`storage`, `activeTab` ruxsatlari)
+- **esbuild `0.28.2`** — Chrome Web Store talablariga to‘liq mos minifikatsiya va yig‘ish (`npm run build:extension`)
 
-- [Next.js Documentation](https://nextjs.org/docs) - learn about Next.js features and API.
-- [Learn Next.js](https://nextjs.org/learn) - an interactive Next.js tutorial.
+### SEO, Brend & Deploy
+- **Vercel** — production hosting va domen marshrutizatsiyasi (`ovozchi.uz`)
+- **SEO:** Dinamik `opengraph-image.tsx` (`1200×630`), `robots.ts`, `sitemap.ts`, `manifest.ts`, JSON-LD (`SoftwareApplication` + `FAQPage`), Google Search Console tasdiqlash
+- **Dizayn tizimi:**
+  - Ranglar: Obsidian (`#09090B`), Card (`#111114`), EVOS Green (`#309B42`, hover `#278537`, accent `#43B856`, light `#5AD26E`)
+  - Shriftlar: `Unbounded` (sarlavhalar), `Plus Jakarta Sans` (asosiy matn), `JetBrains Mono` (kod/texnik elementlar)
+  - Logotip: 3 ta pasayuvchi oq tovush to‘lqini (Play-Wave)
 
-You can check out [the Next.js GitHub repository](https://github.com/vercel/next.js) - your feedback and contributions are welcome!
+---
 
-## Deploy on Vercel
+## Loyiha tuzilmasi
 
-The easiest way to deploy your Next.js app is to use the [Vercel Platform](https://vercel.com/new?utm_medium=default-template&filter=next.js&utm_source=create-next-app&utm_campaign=create-next-app-readme) from the creators of Next.js.
+```text
+ovozchi/
+├── extension/                       # Chrome kengaytmasi (Manifest V3) manba fayllari
+│   ├── manifest.json                # Kengaytma konfiguratsiyasi va ruxsatlar
+│   ├── background.js                # Service worker — backend API bilan aloqa
+│   ├── content.js                   # YouTube pleeriga tugma qo‘shish, audio sinxronizatsiya va ducking
+│   ├── popup.html / popup.css / popup.js  # Kengaytma sozlamalari oynasi (ovoz, balandlik)
+│   └── icons/                       # 16, 32, 48, 128 px PNG ikonkalar
+│
+├── src/
+│   ├── app/
+│   │   ├── page.tsx                 # Asosiy landing sahifa + JSON-LD (SoftwareApplication, FAQPage)
+│   │   ├── layout.tsx               # Global metadata, shriftlar, OpenGraph, verification
+│   │   ├── globals.css              # Obsidian + EVOS Green tema tokenlari
+│   │   ├── privacy/page.tsx         # Maxfiylik siyosati (O‘zbekcha + Inglizcha)
+│   │   ├── opengraph-image.tsx      # 1200×630 dinamik ijtimoiy tarmoq muqovasi
+│   │   ├── icon.svg                 # SVG favicon
+│   │   ├── robots.ts / sitemap.ts / manifest.ts
+│   │   └── api/
+│   │       ├── dub/route.ts         # Asosiy dublyaj endpointi (subtitr/Whisper → tarjima → TTS)
+│   │       ├── dub-audio/route.ts   # Alohida segment uchun TTS audio generatsiya
+│   │       └── health/route.ts      # API holatini tekshirish
+│   │
+│   ├── components/
+│   │   ├── brand/ovozchi-logo.tsx   # Brend logotipi komponenti
+│   │   ├── landing/                 # Navbar, Hero, Features, HowItWorks, FAQ, DownloadCTA, Footer
+│   │   └── ui/                      # Qayta ishlatiluvchi UI komponentlar (Button, Card, Tabs, ...)
+│   │
+│   └── lib/
+│       ├── constants.ts             # Sayt va Chrome Web Store URL konstantalari
+│       └── dubbing/
+│           ├── captions.ts          # YouTube subtitrlarini olish va 5s/135-belgi segmentlarga birlashtirish
+│           ├── whisper.ts           # Subtitrsiz videolar uchun Groq Whisper + parallel audio chunking
+│           ├── translate.ts         # Gemini orqali vaqtga moslangan o‘zbekcha tarjima
+│           ├── glossary.ts          # IT va texnik atamalar lug‘ati
+│           └── tts.ts               # Edge TTS va VoiceLab sintezatori
+│
+├── public/                          # Statik aktivlar (animatsiyali SVG/GIF logo, verification fayl)
+├── dist/                            # Yig‘ilgan kengaytma (dist/extension, ovozchi-extension.zip, store-assets)
+├── package.json
+└── next.config.ts
+```
 
-Check out our [Next.js deployment documentation](https://nextjs.org/docs/app/building-your-application/deploying) for more details.
+---
+
+## API endpointlar
+
+| Endpoint | Metod | Vazifasi |
+| --- | --- | --- |
+| `/api/dub` | `POST` | `videoId`, `currentTime`, `voice`, ixtiyoriy `captions` qabul qiladi; kerakli batch’ni tarjima qilib, o‘zbekcha matn va audio bilan qaytaradi |
+| `/api/dub-audio` | `POST` | Berilgan o‘zbekcha matn (`textUz`) va `voice` bo‘yicha MP3 audio (`data:audio/mp3;base64,...`) yaratadi |
+| `/api/health` | `GET` | Server ishlayotganini tekshiradi (`{ service: "ovozchi-api", status: "ok", version: "1.0.0" }`) |
+
+---
+
+## Muhit o‘zgaruvchilari (`.env.local`)
+
+Loyihani ishga tushirish uchun ildiz papkada `.env.local` faylini yarating:
+
+```env
+# Majburiy — tarjima va subtitrsiz videolar uchun
+GEMINI_API_KEY=your_gemini_api_key
+GROQ_API_KEY=your_groq_api_key
+
+# Sayt va Chrome Web Store havolalari
+NEXT_PUBLIC_SITE_URL=http://localhost:3000
+NEXT_PUBLIC_CHROME_STORE_URL=
+
+
+# Ixtiyoriy — VoiceLab (o'zbekcha tabiiy ovozlar), https://docs.voicelab.uz
+VOICELAB_API_KEY=
+# Bo'sh qolsa, /v1/voices?language=uz ro'yxatidan avtomatik tanlanadi
+VOICELAB_VOICE_MALE=
+VOICELAB_VOICE_FEMALE=
+VOICELAB_MODEL_ID=
+# Matn yozuvi: ascii (o'), modifier (oʻ) yoki cyrillic — namunalarni eshitib tanlang
+VOICELAB_TEXT_STYLE=ascii
+
+# Ixtiyoriy — doimiy dublyaj keshi (Supabase). Sxema: supabase/schema.sql
+# Faqat serverda ishlatiladi, hech qachon NEXT_PUBLIC_ bilan boshlamang.
+SUPABASE_URL=
+SUPABASE_SERVICE_ROLE_KEY=
+
+# Ixtiyoriy — API faqat shu Chrome kengaytma ID'lariga ochiq bo'ladi (vergul bilan).
+# Bo'sh bo'lsa, har qanday chrome-extension:// manbasiga ruxsat beriladi.
+ALLOWED_EXTENSION_IDS=
+
+# Ixtiyoriy — qidiruv tizimlari tasdiqlash kodlari
+NEXT_PUBLIC_GOOGLE_SITE_VERIFICATION=
+NEXT_PUBLIC_YANDEX_VERIFICATION=
+```
+
+---
+
+## Ishga tushirish va yig‘ish
+
+### 1. Veb-ilova va backendni ishga tushirish
+
+```bash
+npm install
+npm run dev
+```
+
+Ilova `http://localhost:3000` manzilida ochiladi.
+
+### 2. Production build va tekshiruv
+
+```bash
+npx tsc --noEmit
+npm run lint
+npm run build
+npm run start
+```
+
+### 3. Chrome kengaytmasini yig‘ish
+
+```bash
+npm run build:extension
+```
+
+Bu buyruq `extension/` fayllarini `esbuild` yordamida minifikatsiya qilib `dist/extension/` papkasiga yig‘adi.
+
+- **Mahalliy sinov uchun:** Chrome’da `chrome://extensions` sahifasini oching → **Developer mode** ni yoqing → **Load unpacked** bosib `dist/extension` papkasini tanlang.
+- **Chrome Web Store uchun ZIP tayyorlash:**
+  ```bash
+  cd dist/extension && zip -r ../ovozchi-extension.zip .
+  ```
+
+---
+
+## Kelajakdagi rejalar (Roadmap)
+
+- [x] Real vaqtda YouTube o‘zbekcha AI dublyaj (subtitrli va subtitrsiz videolar)
+- [x] Chrome Web Store v1.0.0 nashrga tayyorlash va yuborish
+- [x] `ovozchi.uz` production landing, SEO va Maxfiylik siyosati
+- [ ] Mashhur videolar dublyajini keshlash (Redis / Cloudflare R2)
+- [ ] Telegram Bot va Telegram Mini App orqali video havolalarini dublyaj qilish
+
+---
+
+## Muallif
+
+**Suhrob Bozorov** — `ovozchi.uz`

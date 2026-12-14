@@ -1,28 +1,65 @@
 import { MsEdgeTTS, OUTPUT_FORMAT } from "msedge-tts";
+import { withTimeout } from "@/lib/api/guard";
+import {
+  parseSpeechTextStyle,
+  prepareUzbekSpeechText,
+} from "@/lib/dubbing/speech-text.mjs";
 
 export type VoiceOption =
   | "edge-male"
   | "edge-female"
-  | "elevenlabs-male"
-  | "elevenlabs-female";
+  | "voicelab-male"
+  | "voicelab-female";
+
+export type TtsProvider = "edge" | "voicelab";
 
 export interface SynthesizeResult {
   audioDataUrl: string;
-  provider: "elevenlabs" | "edge";
+  provider: TtsProvider;
 }
 
 const VALID_VOICES = new Set<VoiceOption>([
   "edge-male",
   "edge-female",
-  "elevenlabs-male",
-  "elevenlabs-female",
+  "voicelab-male",
+  "voicelab-female",
 ]);
+
+const EDGE_TIMEOUT_MS = 12_000;
+const VOICELAB_TIMEOUT_MS = 25_000;
+const VOICELAB_BASE_URL = "https://api.voicelab.uz";
 
 export function normalizeVoiceOption(input?: string): VoiceOption {
   if (input && VALID_VOICES.has(input as VoiceOption)) {
     return input as VoiceOption;
   }
+  // ElevenLabs was removed; old extension settings move to VoiceLab.
+  if (input === "elevenlabs-male") return "voicelab-male";
+  if (input === "elevenlabs-female") return "voicelab-female";
   return "edge-male";
+}
+
+function getVoiceLabKey(): string | undefined {
+  return (
+    process.env.VOICELAB_API_KEY?.trim() || process.env.AISHA_API_KEY?.trim()
+  );
+}
+
+// When VoiceLab says credits are exhausted (402), stop calling it for a while
+// so a video is not dubbed in two different voices.
+let voiceLabDisabledUntil = 0;
+const VOICELAB_COOLDOWN_MS = 10 * 60 * 1000;
+
+/** Whether VoiceLab (Uzbek-native voices) is configured and usable now. */
+export function isVoiceLabAvailable(): boolean {
+  return Boolean(getVoiceLabKey()) && Date.now() >= voiceLabDisabledUntil;
+}
+
+function escapeXml(text: string): string {
+  return text
+    .replace(/&/g, "&amp;")
+    .replace(/</g, "&lt;")
+    .replace(/>/g, "&gt;");
 }
 
 async function synthesizeWithEdgeTts(
@@ -32,91 +69,195 @@ async function synthesizeWithEdgeTts(
   const edgeVoice =
     gender === "female" ? "uz-UZ-MadinaNeural" : "uz-UZ-SardorNeural";
   const tts = new MsEdgeTTS();
-  await tts.setMetadata(edgeVoice, OUTPUT_FORMAT.AUDIO_24KHZ_48KBITRATE_MONO_MP3);
 
-  const { audioStream } = tts.toStream(textUz);
+  try {
+    const run = async () => {
+      await tts.setMetadata(
+        edgeVoice,
+        OUTPUT_FORMAT.AUDIO_24KHZ_48KBITRATE_MONO_MP3
+      );
+      // The text goes into an SSML (XML) template, so &, < and > must be
+      // escaped; otherwise Edge silently returns no audio.
+      const { audioStream } = tts.toStream(escapeXml(textUz));
 
-  const chunks: Buffer[] = [];
-  await new Promise<void>((resolve, reject) => {
-    audioStream.on("data", (chunk: Buffer | Uint8Array) => {
-      chunks.push(Buffer.isBuffer(chunk) ? chunk : Buffer.from(chunk));
-    });
-    audioStream.on("end", () => resolve());
-    audioStream.on("error", (err: Error) => reject(err));
-  });
+      const chunks: Buffer[] = [];
+      await new Promise<void>((resolve, reject) => {
+        audioStream.on("data", (chunk: Buffer | Uint8Array) => {
+          chunks.push(Buffer.isBuffer(chunk) ? chunk : Buffer.from(chunk));
+        });
+        audioStream.on("end", () => resolve());
+        audioStream.on("error", (err: Error) => reject(err));
+      });
 
-  const audioBuffer = Buffer.concat(chunks);
-  return `data:audio/mp3;base64,${audioBuffer.toString("base64")}`;
+      const audioBuffer = Buffer.concat(chunks);
+      if (!audioBuffer.byteLength) {
+        throw new Error(
+          `Edge TTS bo'sh audio qaytardi (matn: "${textUz.slice(0, 80)}").`
+        );
+      }
+      return `data:audio/mp3;base64,${audioBuffer.toString("base64")}`;
+    };
+
+    return await withTimeout(
+      run(),
+      EDGE_TIMEOUT_MS,
+      () => new Error("Edge TTS javob bermadi (timeout).")
+    );
+  } finally {
+    try {
+      tts.close();
+    } catch {
+      // socket already closed
+    }
+  }
 }
 
-async function synthesizeWithElevenLabs(
+// --- VoiceLab (https://docs.voicelab.uz) ---
+
+interface VoiceLabVoice {
+  id: string;
+  name: string;
+  gender: string;
+}
+
+let voiceLabVoicesPromise: Promise<VoiceLabVoice[]> | null = null;
+
+/** Lists Uzbek voices once per server instance. */
+function listVoiceLabVoices(apiKey: string): Promise<VoiceLabVoice[]> {
+  if (!voiceLabVoicesPromise) {
+    voiceLabVoicesPromise = (async () => {
+      const res = await fetch(`${VOICELAB_BASE_URL}/v1/voices?language=uz`, {
+        headers: { Authorization: `Bearer ${apiKey}` },
+        signal: AbortSignal.timeout(10_000),
+      });
+      if (!res.ok) {
+        throw new Error(`VoiceLab ovozlar ro'yxati xatosi (${res.status})`);
+      }
+      const data = (await res.json()) as unknown;
+      const list = Array.isArray(data)
+        ? data
+        : ((data as Record<string, unknown>).voices ??
+            (data as Record<string, unknown>).data ??
+            (data as Record<string, unknown>).items ??
+            []);
+      return (list as Array<Record<string, unknown>>).map((v) => {
+        const labels = (v.labels ?? {}) as Record<string, unknown>;
+        return {
+          id: String(v.voice_id ?? v.id ?? ""),
+          name: String(v.name ?? ""),
+          gender: String(v.gender ?? labels.gender ?? "").toLowerCase(),
+        };
+      }).filter((v) => v.id);
+    })().catch((err) => {
+      voiceLabVoicesPromise = null; // retry next time
+      throw err;
+    });
+  }
+  return voiceLabVoicesPromise;
+}
+
+async function resolveVoiceLabVoiceId(
+  apiKey: string,
+  gender: "male" | "female"
+): Promise<string> {
+  const fromEnv =
+    gender === "female"
+      ? process.env.VOICELAB_VOICE_FEMALE?.trim()
+      : process.env.VOICELAB_VOICE_MALE?.trim();
+  if (fromEnv) return fromEnv;
+
+  const voices = await listVoiceLabVoices(apiKey);
+  const match =
+    voices.find((v) => v.gender.startsWith(gender)) ?? voices[0];
+  if (!match) throw new Error("VoiceLab'da o'zbekcha ovoz topilmadi.");
+  return match.id;
+}
+
+async function synthesizeWithVoiceLab(
   textUz: string,
-  voiceId: string,
+  gender: "male" | "female",
   apiKey: string
 ): Promise<string> {
-  const modelId =
-    process.env.ELEVENLABS_MODEL_ID || "eleven_multilingual_v2";
+  const voiceId = await resolveVoiceLabVoiceId(apiKey, gender);
+  const body: Record<string, unknown> = {
+    text: textUz.slice(0, 1000),
+    voice_id: voiceId,
+    language: "uz",
+    speed: 1,
+  };
+  const model = process.env.VOICELAB_MODEL_ID?.trim();
+  if (model) body.model_id = model;
 
-  const response = await fetch(
-    `https://api.elevenlabs.io/v1/text-to-speech/${encodeURIComponent(voiceId)}?output_format=mp3_44100_128`,
-    {
-      method: "POST",
-      headers: {
-        "xi-api-key": apiKey,
-        "Content-Type": "application/json",
-        Accept: "audio/mpeg",
-      },
-      body: JSON.stringify({
-        text: textUz,
-        model_id: modelId,
-        voice_settings: {
-          stability: 0.45,
-          similarity_boost: 0.78,
-          style: 0.25,
-          use_speaker_boost: true,
-        },
-      }),
-    }
-  );
+  const response = await fetch(`${VOICELAB_BASE_URL}/v1/tts`, {
+    method: "POST",
+    headers: {
+      Authorization: `Bearer ${apiKey}`,
+      "Content-Type": "application/json",
+    },
+    body: JSON.stringify(body),
+    signal: AbortSignal.timeout(VOICELAB_TIMEOUT_MS),
+  });
 
-  if (!response.ok) {
+  if (response.status !== 200) {
     const errText = await response.text().catch(() => "");
-    throw new Error(`ElevenLabs xatosi (${response.status}): ${errText.slice(0, 120)}`);
+    if (response.status === 402 || response.status === 401 || response.status === 403) {
+      voiceLabDisabledUntil = Date.now() + VOICELAB_COOLDOWN_MS;
+    }
+    throw new Error(
+      `VoiceLab xatosi (${response.status}): ${errText.slice(0, 200)}`
+    );
   }
 
-  const arrayBuffer = await response.arrayBuffer();
-  const base64 = Buffer.from(arrayBuffer).toString("base64");
-  return `data:audio/mp3;base64,${base64}`;
+  const bytes = Buffer.from(await response.arrayBuffer());
+  if (!bytes.byteLength) throw new Error("VoiceLab bo'sh audio qaytardi.");
+  return `data:audio/wav;base64,${bytes.toString("base64")}`;
 }
 
 /**
- * Synthesizes natural Uzbek speech via ElevenLabs (custom male/female voice clones)
- * or Edge TTS (free neural fallback).
+ * Synthesizes natural Uzbek speech via VoiceLab (Uzbek-native voices) or
+ * Edge TTS (free neural voices). VoiceLab failures fall back to Edge TTS,
+ * and Edge TTS is retried once before giving up.
  */
 export async function synthesizeUzbekSpeech(
   textUz: string,
   voice: VoiceOption = "edge-male"
 ): Promise<SynthesizeResult> {
   const gender = voice.endsWith("female") ? "female" : "male";
+  // Clean the text for speech: apostrophes, numbers, code symbols. VoiceLab's
+  // spelling style is configurable until we pick the one that sounds best.
+  const edgeText = prepareUzbekSpeechText(textUz, "ascii") || textUz;
 
-  if (voice === "elevenlabs-male" || voice === "elevenlabs-female") {
-    const apiKey = process.env.ELEVENLABS_API_KEY?.trim();
-    const voiceId =
-      voice === "elevenlabs-female"
-        ? process.env.ELEVENLABS_VOICE_FEMALE?.trim()
-        : process.env.ELEVENLABS_VOICE_MALE?.trim();
-
-    if (apiKey && voiceId) {
-      const audioDataUrl = await synthesizeWithElevenLabs(
-        textUz,
-        voiceId,
-        apiKey
-      );
-      return { audioDataUrl, provider: "elevenlabs" };
+  if (voice === "voicelab-male" || voice === "voicelab-female") {
+    const apiKey = getVoiceLabKey();
+    if (apiKey && isVoiceLabAvailable()) {
+      try {
+        return {
+          audioDataUrl: await synthesizeWithVoiceLab(
+            prepareUzbekSpeechText(
+              textUz,
+              parseSpeechTextStyle(process.env.VOICELAB_TEXT_STYLE)
+            ) || textUz,
+            gender,
+            apiKey
+          ),
+          provider: "voicelab",
+        };
+      } catch (err) {
+        console.warn("[ovozchi-tts] VoiceLab failed, using Edge TTS:", err);
+      }
     }
   }
 
-  // Automatic fallback to Edge TTS if ElevenLabs keys/voiceIds are not configured yet
-  const audioDataUrl = await synthesizeWithEdgeTts(textUz, gender);
-  return { audioDataUrl, provider: "edge" };
+  try {
+    return {
+      audioDataUrl: await synthesizeWithEdgeTts(edgeText, gender),
+      provider: "edge",
+    };
+  } catch (firstErr) {
+    console.warn("[ovozchi-tts] Edge TTS failed, retrying once:", firstErr);
+    return {
+      audioDataUrl: await synthesizeWithEdgeTts(edgeText, gender),
+      provider: "edge",
+    };
+  }
 }

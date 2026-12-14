@@ -1,22 +1,29 @@
-import { NextResponse } from "next/server";
+import { NextRequest, NextResponse } from "next/server";
+import { corsHeaders } from "@/lib/api/guard";
+import { isVoiceLabAvailable } from "@/lib/dubbing/tts";
+import { isPersistentCacheEnabled } from "@/lib/cache/dub-cache";
 
-const CORS_HEADERS = {
-  "Access-Control-Allow-Origin": "*",
-  "Access-Control-Allow-Methods": "GET, OPTIONS",
-  "Access-Control-Allow-Headers": "Content-Type",
-};
-
-export async function OPTIONS() {
-  return new NextResponse(null, { status: 204, headers: CORS_HEADERS });
+export async function OPTIONS(request: NextRequest) {
+  return new NextResponse(null, {
+    status: 204,
+    headers: corsHeaders(request, "GET, OPTIONS"),
+  });
 }
 
-export async function GET() {
+export async function GET(request: NextRequest) {
   return NextResponse.json(
     {
       service: "ovozchi-api",
       status: "ok",
       version: "1.0.0",
+      persistentCache: isPersistentCacheEnabled(),
+      voices: {
+        "edge-male": true,
+        "edge-female": true,
+        "voicelab-male": isVoiceLabAvailable(),
+        "voicelab-female": isVoiceLabAvailable(),
+      },
     },
-    { headers: CORS_HEADERS }
+    { headers: corsHeaders(request, "GET, OPTIONS") }
   );
 }

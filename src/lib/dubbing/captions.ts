@@ -40,6 +40,7 @@ async function fetchCaptionTracksViaInnertube(
         },
       }),
       cache: "no-store",
+      signal: AbortSignal.timeout(6_000),
     }
   );
 
@@ -65,6 +66,7 @@ async function fetchCaptionTracksViaWatchPage(
       "Accept-Language": "en-US,en;q=0.9",
     },
     cache: "no-store",
+      signal: AbortSignal.timeout(6_000),
   });
 
   if (!watchRes.ok) return [];
@@ -111,6 +113,7 @@ export async function fetchYouTubeCaptions(
       "User-Agent": "com.google.android.youtube/19.29.37 (Linux; U; Android 14)",
     },
     cache: "no-store",
+      signal: AbortSignal.timeout(6_000),
   });
 
   if (!captionRes.ok) {

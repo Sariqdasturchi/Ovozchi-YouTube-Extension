@@ -76,6 +76,30 @@ export default function PrivacyPage() {
 
           <section className="space-y-2.5">
             <h2 className="font-display text-lg font-medium text-white">
+              Qaysi xizmatlarga uzatiladi?
+            </h2>
+            <p>
+              Dublyaj yaratish uchun serverimiz yuqoridagi ma&apos;lumotlarni
+              quyidagi xizmatlarga yuboradi. Ular faqat tarjima va ovoz yaratish
+              uchun ishlatiladi:
+            </p>
+            <ul className="list-disc space-y-1.5 pl-5 text-zinc-400">
+              <li>Google Gemini — matn yoki audio parchani tarjima qilish;</li>
+              <li>
+                Groq (Whisper) — subtitri yo&apos;q videolarda nutqni matnga
+                aylantirish;
+              </li>
+              <li>Microsoft Edge TTS yoki VoiceLab — o&apos;zbekcha ovoz yaratish.</li>
+            </ul>
+            <p>
+              Serverimiz ma&apos;lumotlarni faqat qisqa muddat xotirada (kesh)
+              saqlaydi va so&apos;rovlarni cheklash (rate limit) uchun IP
+              manzilingizdan vaqtincha foydalanadi.
+            </p>
+          </section>
+
+          <section className="space-y-2.5">
+            <h2 className="font-display text-lg font-medium text-white">
               2. Nimalar yig&apos;ilmaydi?
             </h2>
             <p>
@@ -96,10 +120,6 @@ export default function PrivacyPage() {
                 ovoz va fon balandligi sozlamalarini eslab qolish uchun;
               </li>
               <li>
-                <strong className="text-zinc-200">activeTab</strong> — faqat
-                faol YouTube sahifasida dublyaj tugmasini boshqarish uchun;
-              </li>
-              <li>
                 <strong className="text-zinc-200">youtube.com</strong> — video
                 pleyerga sinxron o&apos;zbekcha audio qatlamini qo&apos;shish
                 uchun.
@@ -115,7 +135,12 @@ export default function PrivacyPage() {
               Ovozchi only runs on YouTube when explicitly activated by the
               user. It sends only the active video ID, title, playback position,
               and caption/audio segment to Ovozchi&apos;s backend strictly to
-              generate real-time Uzbek voice dubbing. User preferences (voice
+              generate real-time Uzbek voice dubbing. To do so, this data is
+              processed by Google Gemini (translation), Groq Whisper
+              (speech-to-text for videos without captions) and Microsoft Edge
+              TTS or VoiceLab (speech synthesis). The server keeps data only
+              in a short-lived in-memory cache and uses the IP address
+              temporarily for rate limiting. User preferences (voice
               selection and background volume) are stored locally via{" "}
               <code>chrome.storage.sync</code>. Ovozchi does not collect
               browsing history, personal credentials, or personally identifiable

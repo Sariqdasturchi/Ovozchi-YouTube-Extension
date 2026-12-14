@@ -16,7 +16,7 @@
   let isLoading = false;
   let activeMode = null; // "timelock" | "live-audio" | null
   let duckingVolume = 0.15;
-  let selectedVoice = "elevenlabs-male";
+  let selectedVoice = "edge-male";
 
   // Time-Lock timeline state (0ms sync engine)
   let dubTimeline = [];
@@ -28,7 +28,11 @@
   let lastSyncTime = 0;
   let hasMoreSegments = true;
   let isFetchingAhead = false;
+  let lookaheadFailures = 0;
+  let nextLookaheadAt = 0;
   let cachedBrowserCaptions = [];
+  let unduckTimer = null;
+  let errorResetTimer = null;
   let syncInterval = null;
 
   // Playback state
@@ -120,6 +124,34 @@
     video.volume = enable ? Math.max(0.15, duckingVolume) : 1.0;
   }
 
+  /** Lowers the original audio while dubbed speech is playing. */
+  function duckWhileSpeaking(video) {
+    if (unduckTimer) {
+      clearTimeout(unduckTimer);
+      unduckTimer = null;
+    }
+    if (!isAdPlaying()) applyAudioDucking(video, true);
+  }
+
+  /** Restores the original audio shortly after dubbed speech stops. */
+  function scheduleUnduck(video) {
+    if (unduckTimer) clearTimeout(unduckTimer);
+    unduckTimer = setTimeout(() => {
+      unduckTimer = null;
+      if (!dubAudio || dubAudio.paused) applyAudioDucking(video, false);
+    }, 450);
+  }
+
+  function showError(btn, message) {
+    if (!btn) return;
+    setButtonState(btn, message, "error");
+    if (errorResetTimer) clearTimeout(errorResetTimer);
+    errorResetTimer = setTimeout(() => {
+      errorResetTimer = null;
+      if (!isActive) setButtonState(btn, "Ovozchi", "idle");
+    }, 5000);
+  }
+
   function getCurrentRms() {
     if (!analyser) return 1;
     const buffer = new Float32Array(analyser.fftSize);
@@ -139,7 +171,11 @@
 
   function setButtonState(btn, label, mode = "idle") {
     if (!btn) return;
-    btn.innerHTML = `${buildButtonIcon(mode)}<span>${label}</span>`;
+    btn.innerHTML = buildButtonIcon(mode);
+    const labelEl = document.createElement("span");
+    labelEl.textContent = label;
+    btn.appendChild(labelEl);
+    btn.title = mode === "error" ? label : "";
 
     if (mode === "active") {
       btn.style.background = "#309B42";
@@ -214,6 +250,10 @@
     fetchedUpToTime = 0;
     hasMoreSegments = true;
     isFetchingAhead = false;
+    lookaheadFailures = 0;
+    nextLookaheadAt = 0;
+    timelineEpoch += 1;
+    seekBuffering = null;
     liveAudioQueue = [];
     isPlayingLiveQueue = false;
 
@@ -237,21 +277,52 @@
     activeRecorder = null;
 
     stopCurrentAudio();
+    if (unduckTimer) {
+      clearTimeout(unduckTimer);
+      unduckTimer = null;
+    }
     applyAudioDucking(video, false);
     if (btn) setButtonState(btn, "Ovozchi", "idle");
   }
 
   /**
-   * Fetches a batch of dubbed segments starting from `fromTime`
-   * (works identically for YouTube captions and Groq Whisper server transcripts).
+   * Fetches a batch of dubbed segments starting from `fromTime`.
+   * When captions were read in the browser, only the small upcoming window is
+   * sent; otherwise the server finds captions itself (YouTube or Whisper).
+   * Resolves to { ok, data, code, error }.
    */
   function fetchDubBatch(
     videoId,
     video,
     fromTime,
-    includeCaptions = false,
     maxSegments = LOOKAHEAD_BATCH_SEGMENTS
   ) {
+    let captions;
+    let captionsHasMore = false;
+    let contextBefore = "";
+    let contextAfter = "";
+    if (cachedBrowserCaptions.length) {
+      const remaining = cachedBrowserCaptions.filter(
+        (seg) => seg.end > fromTime + 0.15
+      );
+      captions = remaining.slice(0, maxSegments);
+      captionsHasMore = remaining.length > captions.length;
+      // Neighbouring sentences help Gemini keep the meaning across segments.
+      const firstIdx = cachedBrowserCaptions.indexOf(captions[0]);
+      contextBefore = cachedBrowserCaptions
+        .slice(Math.max(0, firstIdx - 2), Math.max(0, firstIdx))
+        .map((seg) => seg.text)
+        .join(" ")
+        .slice(-400);
+      contextAfter = (remaining[captions.length]?.text || "").slice(0, 300);
+      if (!captions.length) {
+        return Promise.resolve({
+          ok: true,
+          data: { segments: [], hasMore: false, nextOffsetTime: fromTime },
+        });
+      }
+    }
+
     return new Promise((resolve) => {
       chrome.runtime.sendMessage(
         {
@@ -261,18 +332,43 @@
           currentTime: fromTime,
           playbackRate: video.playbackRate,
           maxSegments,
-          captions: includeCaptions ? cachedBrowserCaptions : undefined,
+          captions,
+          captionsHasMore,
+          contextBefore,
+          contextAfter,
           voice: selectedVoice,
         },
         (response) => {
-          if (chrome.runtime.lastError || !response || !response.ok) {
-            resolve(null);
+          if (chrome.runtime.lastError || !response) {
+            resolve({
+              ok: false,
+              code: "NETWORK_ERROR",
+              error: "Kengaytma serverga ulana olmadi.",
+            });
             return;
           }
-          resolve(response.data);
+          resolve(response);
         }
       );
     });
+  }
+
+  /** Drops segments far behind the playhead so their audio can be freed. */
+  function pruneTimeline(now) {
+    if (dubTimeline.length < 40) return;
+    const keepFrom = now - 60;
+    const kept = [];
+    for (const seg of dubTimeline) {
+      if (seg.end < keepFrom && seg.id !== currentSegmentId) {
+        const audio = preloadedAudios.get(seg.id);
+        if (audio) audio.src = "";
+        preloadedAudios.delete(seg.id);
+        playedSegmentIds.delete(seg.id);
+      } else {
+        kept.push(seg);
+      }
+    }
+    dubTimeline = kept;
   }
 
   function mergeTimelineSegments(newSegments) {
@@ -308,14 +404,34 @@
     audio.currentTime = 0;
     dubAudio = audio;
 
+    // When entering a segment late (after a seek), skip the same share of the
+    // dubbed audio so speech stays aligned with the video instead of lagging.
+    let lateStartApplied = false;
+    const applyLateStart = () => {
+      if (lateStartApplied) return;
+      lateStartApplied = true;
+      const slot = seg.end - seg.start;
+      const late = video.currentTime - seg.start;
+      if (late > 0.6 && slot > 0 && Number.isFinite(audio.duration)) {
+        const share = Math.min(0.9, late / slot);
+        try {
+          audio.currentTime = audio.duration * share;
+        } catch {
+          // not seekable yet
+        }
+      }
+    };
+
     const applyFitRate = () => {
       if (!audio.duration || !Number.isFinite(audio.duration)) {
         currentFitRatio = 1.0;
         audio.playbackRate = video.playbackRate;
         return;
       }
+      applyLateStart();
       const remainingSlot = Math.max(1.0, seg.end - video.currentTime);
-      currentFitRatio = Math.min(1.45, Math.max(1.0, audio.duration / remainingSlot));
+      const remainingAudio = Math.max(0.1, audio.duration - audio.currentTime);
+      currentFitRatio = Math.min(1.45, Math.max(1.0, remainingAudio / remainingSlot));
       audio.playbackRate = Math.min(2.0, Math.max(0.75, currentFitRatio * video.playbackRate));
     };
 
@@ -324,11 +440,13 @@
         currentSegmentId = null;
         currentFitRatio = 1.0;
         dubAudio = null;
+        scheduleUnduck(video);
       }
     };
 
     audio.addEventListener("loadedmetadata", applyFitRate, { once: true });
     audio.addEventListener("playing", applyFitRate, { once: true });
+    audio.addEventListener("playing", () => duckWhileSpeaking(video));
     audio.addEventListener("ended", clearActive, { once: true });
     audio.addEventListener("error", clearActive, { once: true });
 
@@ -343,8 +461,23 @@
     }
   }
 
+  // Bumped on every seek, so responses requested before the seek are ignored.
+  let timelineEpoch = 0;
+  // Set after a seek into an unbuffered part: the video waits for dubbing.
+  let seekBuffering = null; // { pausedByUs: boolean, until: number } | null
+  const SEEK_BUFFER_MAX_MS = 15000;
+
+  function finishSeekBuffering(video, btn) {
+    if (!seekBuffering) return;
+    const { pausedByUs } = seekBuffering;
+    seekBuffering = null;
+    setButtonState(btn, "Ovozchi • Sinxron", "active");
+    if (pausedByUs && video.paused) video.play().catch(() => {});
+  }
+
   /**
-   * Starts the 0ms Time-Lock Sync Loop + Lookahead Pre-fetching + Hard Catch-up.
+   * Starts the time-lock sync loop: plays each dubbed segment in its exact
+   * video slot and keeps fetching ahead of the playhead.
    */
   function startTimeLockEngine(videoId, video, btn) {
     activeMode = "timelock";
@@ -354,73 +487,157 @@
     if (syncInterval) clearInterval(syncInterval);
     syncInterval = setInterval(async () => {
       if (!isActive || activeMode !== "timelock") return;
-      if (video.paused || isAdPlaying()) return;
 
       const now = video.currentTime;
-      lastSyncTime = now;
+      const playing = !video.paused && !isAdPlaying();
 
-      // 1. Hard Catch-up: if current segment overran > 0.45s into the next slot, cut to next immediately
-      if (currentSegmentId) {
-        const overdueNext = dubTimeline.find(
-          (seg) =>
-            !playedSegmentIds.has(seg.id) &&
-            now >= seg.start + 0.45 &&
-            now < seg.end - 0.3
-        );
-        if (overdueNext) {
-          playTimeLockedSegment(overdueNext, video);
-        }
-      } else {
-        // 2. Trigger exact segment matching video.currentTime
-        const match = dubTimeline.find(
-          (seg) =>
-            !playedSegmentIds.has(seg.id) &&
-            now >= seg.start - 0.15 &&
-            now < seg.end - 0.25
-        );
-        if (match) {
-          playTimeLockedSegment(match, video);
+      if (playing) {
+        lastSyncTime = now;
+
+        if (currentSegmentId) {
+          // Hard catch-up: if the current segment overran into the next slot, cut to it
+          const overdueNext = dubTimeline.find(
+            (seg) =>
+              !playedSegmentIds.has(seg.id) &&
+              now >= seg.start + 0.45 &&
+              now < seg.end - 0.3
+          );
+          if (overdueNext) playTimeLockedSegment(overdueNext, video);
+        } else {
+          const match = dubTimeline.find(
+            (seg) =>
+              !playedSegmentIds.has(seg.id) &&
+              now >= seg.start - 0.15 &&
+              now < seg.end - 0.25
+          );
+          if (match) playTimeLockedSegment(match, video);
         }
       }
 
-      // 3. Lookahead Pre-fetch: silently fetch next 5 segments well before buffer runs out
+      // Give up waiting after a seek if the server is too slow.
+      if (seekBuffering && Date.now() > seekBuffering.until) {
+        finishSeekBuffering(video, btn);
+      }
+
+      // Lookahead: runs while paused too, so a seek can buffer before playing.
+      // Never request text that is already behind the playhead.
+      const fromTime = Math.max(fetchedUpToTime, now);
       if (
         hasMoreSegments &&
         !isFetchingAhead &&
-        fetchedUpToTime - now <= LOOKAHEAD_SECONDS
+        Date.now() >= nextLookaheadAt &&
+        fromTime - now <= LOOKAHEAD_SECONDS
       ) {
+        const epoch = timelineEpoch;
         isFetchingAhead = true;
-        const data = await fetchDubBatch(
+        const result = await fetchDubBatch(
           videoId,
           video,
-          fetchedUpToTime,
-          false,
-          LOOKAHEAD_BATCH_SEGMENTS
+          fromTime,
+          seekBuffering ? INITIAL_BATCH_SEGMENTS : LOOKAHEAD_BATCH_SEGMENTS
         );
+        if (epoch !== timelineEpoch) return; // user seeked meanwhile
         isFetchingAhead = false;
 
         if (!isActive || activeMode !== "timelock") return;
-        if (data && Array.isArray(data.segments) && data.segments.length > 0) {
-          mergeTimelineSegments(data.segments);
-          const nextOffset = Number(data.nextOffsetTime ?? fetchedUpToTime);
-          if (nextOffset > fetchedUpToTime + 0.1) {
-            fetchedUpToTime = nextOffset;
-            hasMoreSegments = Boolean(data.hasMore);
-          } else {
-            hasMoreSegments = false;
+
+        if (!result.ok) {
+          // Temporary failure: retry later instead of stopping dubbing.
+          lookaheadFailures += 1;
+          const delay = Math.min(30000, 2000 * 2 ** (lookaheadFailures - 1));
+          nextLookaheadAt = Date.now() + delay;
+          if (lookaheadFailures >= 3) {
+            setButtonState(btn, "Ovozchi • Qayta ulanmoqda...", "loading");
           }
+          return;
+        }
+
+        if (lookaheadFailures >= 3 && !seekBuffering) {
+          setButtonState(btn, "Ovozchi • Sinxron", "active");
+        }
+        lookaheadFailures = 0;
+        nextLookaheadAt = 0;
+
+        const data = result.data || {};
+        if (Array.isArray(data.segments) && data.segments.length > 0) {
+          mergeTimelineSegments(data.segments);
+        }
+        const nextOffset = Number(data.nextOffsetTime ?? fromTime);
+        if (nextOffset > fromTime + 0.1) {
+          fetchedUpToTime = nextOffset;
+          hasMoreSegments = Boolean(data.hasMore);
         } else {
+          fetchedUpToTime = fromTime;
           hasMoreSegments = false;
         }
+
+        finishSeekBuffering(video, btn);
       }
+
+      pruneTimeline(now);
     }, 80);
+  }
+
+  /**
+   * Handles a user seek: works out how much dubbing is already buffered from
+   * the new position and, if none, pauses the video until the next batch is ready.
+   */
+  function handleSeek(video, btn) {
+    if (!isActive || activeMode !== "timelock") return;
+
+    const targetTime = video.currentTime;
+    if (Math.abs(targetTime - lastSyncTime) < 1.5) return;
+    lastSyncTime = targetTime;
+
+    timelineEpoch += 1;
+    isFetchingAhead = false;
+    lookaheadFailures = 0;
+    nextLookaheadAt = 0;
+    hasMoreSegments = true;
+
+    stopCurrentAudio();
+    scheduleUnduck(video);
+
+    for (const seg of dubTimeline) {
+      if (seg.end >= targetTime) playedSegmentIds.delete(seg.id);
+    }
+
+    // Continue from the end of the contiguous buffered run at the new position.
+    let bufferedTo = null;
+    for (const seg of dubTimeline) {
+      if (seg.end <= targetTime) continue;
+      if (bufferedTo === null) {
+        if (seg.start - targetTime > 1.0) break;
+        bufferedTo = seg.end;
+      } else if (seg.start - bufferedTo <= 3) {
+        bufferedTo = Math.max(bufferedTo, seg.end);
+      } else {
+        break;
+      }
+    }
+
+    if (bufferedTo !== null) {
+      fetchedUpToTime = bufferedTo;
+      return;
+    }
+
+    fetchedUpToTime = targetTime;
+    const pausedByUs = !video.paused;
+    if (pausedByUs) video.pause();
+    seekBuffering = { pausedByUs, until: Date.now() + SEEK_BUFFER_MAX_MS };
+    setButtonState(btn, "Buferlanmoqda...", "loading");
   }
 
   // --- Tier 3 Fallback: Live Web Audio + VAD (only if no captions AND no GROQ_API_KEY) ---
 
-  function enqueueLiveAudio(audioSrc, video) {
+  // Live mode is always a few seconds behind; these limits stop the delay
+  // from growing over time.
+  const LIVE_MAX_LAG_SECONDS = 14;
+  const LIVE_MAX_RATE = 1.5;
+
+  function enqueueLiveAudio(audioSrc, video, chunkVideoTime) {
     if (!audioSrc || !isActive) return;
-    liveAudioQueue.push(audioSrc);
+    liveAudioQueue.push({ src: audioSrc, videoTime: chunkVideoTime });
     if (!isPlayingLiveQueue) {
       playNextLiveInQueue(video);
     }
@@ -429,15 +646,37 @@
   function playNextLiveInQueue(video) {
     if (!isActive || !liveAudioQueue.length) {
       isPlayingLiveQueue = false;
+      if (video) scheduleUnduck(video);
       return;
     }
+    // Drop translations that are already too far behind the video.
+    while (
+      liveAudioQueue.length > 1 &&
+      video &&
+      Number.isFinite(liveAudioQueue[0].videoTime) &&
+      video.currentTime - liveAudioQueue[0].videoTime > LIVE_MAX_LAG_SECONDS
+    ) {
+      liveAudioQueue.shift();
+    }
+
     isPlayingLiveQueue = true;
-    const src = liveAudioQueue.shift();
-    dubAudio = new Audio(src);
-    dubAudio.playbackRate = video ? video.playbackRate : 1;
-    dubAudio.addEventListener("ended", () => playNextLiveInQueue(video), {
-      once: true,
-    });
+    const item = liveAudioQueue.shift();
+    dubAudio = new Audio(item.src);
+    // Speed up when items are waiting, so the queue catches up.
+    const catchUp = Math.min(LIVE_MAX_RATE, 1 + 0.15 * liveAudioQueue.length);
+    dubAudio.playbackRate = Math.min(
+      2,
+      (video ? video.playbackRate : 1) * catchUp
+    );
+    dubAudio.addEventListener("playing", () => duckWhileSpeaking(video));
+    dubAudio.addEventListener(
+      "ended",
+      () => {
+        scheduleUnduck(video);
+        playNextLiveInQueue(video);
+      },
+      { once: true }
+    );
     if (video && !video.paused && !isAdPlaying()) {
       dubAudio.play().catch(() => playNextLiveInQueue(video));
     } else {
@@ -469,8 +708,7 @@
 
     if (!stream || !stream.getAudioTracks().length) {
       stopAllDubbing(video, btn);
-      setButtonState(btn, "Xato: Audio oqim yo'q", "error");
-      setTimeout(() => setButtonState(btn, "Ovozchi", "idle"), 4000);
+      showError(btn, "Xato: Audio oqim yo'q");
       return;
     }
 
@@ -494,12 +732,13 @@
         recorder = new MediaRecorder(stream, { mimeType: preferredMime });
       } catch {
         stopAllDubbing(video, btn);
-        setButtonState(btn, "Xato: MediaRecorder", "error");
+        showError(btn, "Xato: MediaRecorder");
         return;
       }
 
       activeRecorder = recorder;
       const startedAt = Date.now();
+      const chunkVideoTime = video.currentTime;
       let silenceStartedAt = null;
 
       recorder.ondataavailable = (e) => {
@@ -531,8 +770,13 @@
             },
             (res) => {
               if (!isActive || activeMode !== "live-audio") return;
+              if (res && res.code === "RATE_LIMITED") {
+                showError(btn, "Limit: birozdan keyin urinib ko'ring");
+                stopAllDubbing(video, null);
+                return;
+              }
               if (res && res.ok && res.data?.audioDataUrl) {
-                enqueueLiveAudio(res.data.audioDataUrl, video);
+                enqueueLiveAudio(res.data.audioDataUrl, video, chunkVideoTime);
               }
             }
           );
@@ -576,9 +820,202 @@
     recordNextChunk();
   }
 
+  // --- Captions captured from the YouTube player (see page-hook.js) ---
+
+  const playerCaptions = new Map(); // videoId -> merged segments
+  const captionWaiters = new Set();
+
+  // Caption lines are rebuilt into whole sentences so Gemini never translates
+  // half a sentence. A caption line often holds the end of one sentence and
+  // the start of the next ("names. Now, this is how it would look"), so lines
+  // are split into words with interpolated times and regrouped on sentence
+  // ends. Tracks without punctuation (auto captions) are split on speech
+  // pauses. Hard limits keep each segment short enough to dub in time.
+  const SENTENCE_END_RE = /[.!?\u2026][\u201d"')\]]*$/;
+  const CLAUSE_END_RE = /[,;:\u2014-]$/;
+  const MERGE_MAX_SECONDS = 9;
+  const MERGE_MAX_CHARS = 220;
+  const MERGE_MIN_SECONDS = 1.2;
+  const UNPUNCTUATED_TARGET_SECONDS = 5;
+  const PAUSE_GAP_SECONDS = 0.4;
+
+  function captionWords(raw) {
+    const words = [];
+    raw.forEach((seg, lineIdx) => {
+      const parts = seg.text.split(/\s+/).filter(Boolean);
+      const total = parts.reduce((n, w) => n + w.length + 1, 0) || 1;
+      const span = Math.max(0.1, seg.end - seg.start);
+      const next = raw[lineIdx + 1];
+      let offset = 0;
+      parts.forEach((word, i) => {
+        const start = seg.start + (offset / total) * span;
+        offset += word.length + 1;
+        words.push({
+          word,
+          start,
+          end: seg.start + (offset / total) * span,
+          // Pause after this word (only known at caption line ends).
+          gapAfter:
+            i === parts.length - 1 && next ? next.start - seg.end : 0,
+        });
+      });
+    });
+    return words;
+  }
+
+  function mergeRawCaptions(raw) {
+    const punctuated =
+      raw.length > 0 &&
+      raw.filter((seg) => /[.!?\u2026]/.test(seg.text)).length / raw.length > 0.15;
+    const words = captionWords(raw);
+    const merged = [];
+    let cur = null;
+    let lastClauseIdx = -1; // word index inside cur after which a comma falls
+
+    const flush = (upTo) => {
+      // Emit cur.words[0..upTo] and keep the rest as the start of a new segment.
+      const head = cur.words.slice(0, upTo + 1);
+      const tail = cur.words.slice(upTo + 1);
+      merged.push({
+        start: head[0].start,
+        end: head[head.length - 1].end,
+        text: head.map((w) => w.word).join(" "),
+      });
+      cur = tail.length ? { words: tail } : null;
+      lastClauseIdx = -1;
+    };
+
+    for (const w of words) {
+      if (!cur) cur = { words: [] };
+      cur.words.push(w);
+      const idx = cur.words.length - 1;
+      if (CLAUSE_END_RE.test(w.word)) lastClauseIdx = idx;
+
+      const duration = w.end - cur.words[0].start;
+      const chars = cur.words.reduce((n, x) => n + x.word.length + 1, 0);
+      const boundary = punctuated
+        ? SENTENCE_END_RE.test(w.word) && duration >= MERGE_MIN_SECONDS
+        : duration >= UNPUNCTUATED_TARGET_SECONDS && w.gapAfter >= PAUSE_GAP_SECONDS;
+
+      if (boundary) {
+        flush(idx);
+      } else if (duration > MERGE_MAX_SECONDS || chars > MERGE_MAX_CHARS) {
+        // Too long: cut at the last comma if there is one, else here.
+        flush(lastClauseIdx > 0 ? lastClauseIdx : idx);
+      }
+    }
+    if (cur && cur.words.length) flush(cur.words.length - 1);
+    return merged;
+  }
+
+  /** Parses a timedtext body in json3 or srv3/XML format. */
+  function parseTimedText(body) {
+    const raw = [];
+    const trimmed = body.trim();
+
+    if (trimmed.startsWith("{")) {
+      const json = JSON.parse(trimmed);
+      for (const ev of json.events || []) {
+        if (!ev.segs || typeof ev.tStartMs !== "number") continue;
+        const text = ev.segs
+          .map((s) => s.utf8 || "")
+          .join("")
+          .replace(/\s+/g, " ")
+          .trim();
+        if (!text) continue;
+        const start = ev.tStartMs / 1000;
+        raw.push({ start, end: start + (ev.dDurationMs || 2500) / 1000, text });
+      }
+    } else if (trimmed.startsWith("<")) {
+      const doc = new DOMParser().parseFromString(trimmed, "text/xml");
+      // srv3: <p t="ms" d="ms">, srv1: <text start="s" dur="s">
+      for (const p of doc.querySelectorAll("p")) {
+        const text = (p.textContent || "").replace(/\s+/g, " ").trim();
+        const t = Number(p.getAttribute("t"));
+        if (!text || !Number.isFinite(t)) continue;
+        const d = Number(p.getAttribute("d")) || 2500;
+        raw.push({ start: t / 1000, end: (t + d) / 1000, text });
+      }
+      for (const node of doc.querySelectorAll("text")) {
+        const text = (node.textContent || "").replace(/\s+/g, " ").trim();
+        const start = Number(node.getAttribute("start"));
+        if (!text || !Number.isFinite(start)) continue;
+        const dur = Number(node.getAttribute("dur")) || 2.5;
+        raw.push({ start, end: start + dur, text });
+      }
+    }
+
+    raw.sort((a, b) => a.start - b.start);
+    return mergeRawCaptions(raw);
+  }
+
+  window.addEventListener("message", (event) => {
+    if (event.source !== window) return;
+    const data = event.data;
+    if (!data || data.source !== "ovozchi-hook") return;
+    if (data.type === "CAPTIONS_REQUESTED" && !data.ok) {
+      // The player has no caption tracks: stop waiting right away.
+      for (const waiter of captionWaiters) waiter(null);
+      return;
+    }
+    if (data.type !== "TIMEDTEXT") return;
+    try {
+      const url = new URL(data.url, window.location.origin);
+      const videoId = url.searchParams.get("v");
+      if (!videoId) return;
+      const segments = parseTimedText(String(data.body || ""));
+      if (!segments.length) return;
+      playerCaptions.set(videoId, segments);
+      for (const waiter of captionWaiters) waiter(videoId);
+    } catch {
+      // ignore unparsable caption bodies
+    }
+  });
+
+  /**
+   * Gets captions for the video: from what the player already loaded, or by
+   * asking the player to load a track; falls back to a direct fetch.
+   */
+  async function getCaptionsForVideo(videoId) {
+    const known = playerCaptions.get(videoId);
+    if (known && known.length) return known;
+
+    const captured = await new Promise((resolve) => {
+      let done = false;
+      const finish = (value) => {
+        if (done) return;
+        done = true;
+        captionWaiters.delete(onCaptions);
+        clearTimeout(timer);
+        window.postMessage(
+          { source: "ovozchi-content", type: "RESTORE_CAPTIONS" },
+          window.location.origin
+        );
+        resolve(value);
+      };
+      const onCaptions = (id) => {
+        if (id === null) finish([]);
+        else if (id === videoId) finish(playerCaptions.get(videoId) || []);
+      };
+      const timer = setTimeout(() => finish([]), 5000);
+      captionWaiters.add(onCaptions);
+      window.postMessage(
+        {
+          source: "ovozchi-content",
+          type: "LOAD_CAPTIONS",
+          requestId: `${videoId}-${Date.now()}`,
+        },
+        window.location.origin
+      );
+    });
+
+    if (captured.length) return captured;
+    return extractBrowserCaptions(videoId);
+  }
+
   async function extractBrowserCaptions(videoId) {
     const controller = new AbortController();
-    const timer = setTimeout(() => controller.abort(), 1400);
+    const timer = setTimeout(() => controller.abort(), 3000);
     try {
       const res = await fetch(`https://www.youtube.com/watch?v=${videoId}`, {
         credentials: "include",
@@ -622,21 +1059,7 @@
         raw.push({ start, end, text });
       }
 
-      const merged = [];
-      let cur = null;
-      for (const seg of raw) {
-        if (!cur) {
-          cur = { ...seg };
-        } else if (Math.max(cur.end, seg.end) - cur.start <= 5 && cur.text.length < 135) {
-          cur.end = Math.max(cur.end, seg.end);
-          cur.text = `${cur.text} ${seg.text}`.trim();
-        } else {
-          merged.push(cur);
-          cur = { ...seg };
-        }
-      }
-      if (cur) merged.push(cur);
-      return merged;
+      return mergeRawCaptions(raw);
     } catch {
       return [];
     } finally {
@@ -660,10 +1083,10 @@
 
     const stored = await chrome.storage.sync.get({
       duckingVolume: 0.15,
-      selectedVoice: "elevenlabs-male",
+      selectedVoice: "edge-male",
     });
     duckingVolume = Number(stored.duckingVolume ?? 0.15);
-    selectedVoice = stored.selectedVoice || "elevenlabs-male";
+    selectedVoice = stored.selectedVoice || "edge-male";
 
     ensureAudioGraph(video);
 
@@ -674,22 +1097,19 @@
     }
     setButtonState(btn, "Buferlanmoqda...", "loading");
 
-    // Try browser captions first, then pass to /api/dub (which also handles Groq Whisper!)
-    cachedBrowserCaptions = await extractBrowserCaptions(videoId);
-    const data = await fetchDubBatch(
+    // Read captions in the browser first; the server finds them itself otherwise
+    cachedBrowserCaptions = await getCaptionsForVideo(videoId);
+    const result = await fetchDubBatch(
       videoId,
       video,
       video.currentTime,
-      true,
       INITIAL_BATCH_SEGMENTS
     );
 
     isLoading = false;
     if (!isActive) return;
 
-    if (!isAdPlaying()) {
-      applyAudioDucking(video, true);
-    }
+    const data = result.ok ? result.data || {} : null;
 
     if (data && Array.isArray(data.segments) && data.segments.length > 0) {
       dubTimeline = [];
@@ -698,8 +1118,10 @@
       mergeTimelineSegments(data.segments);
       fetchedUpToTime = Number(data.nextOffsetTime ?? video.currentTime);
       hasMoreSegments = Boolean(data.hasMore);
+      lookaheadFailures = 0;
+      nextLookaheadAt = 0;
 
-      // Resume video and start exact 0ms Time-Lock engine together!
+      // Resume video and start the time-lock engine together
       if (wasPlaying) {
         video.play().catch(() => {});
       }
@@ -707,11 +1129,45 @@
       return;
     }
 
-    // Tier 3 Fallback: if no captions AND no GROQ_API_KEY configured on server
-    if (wasPlaying) {
-      video.play().catch(() => {});
+    if (data) {
+      // Nothing left to dub from this position (e.g. end of video)
+      stopAllDubbing(video, null);
+      if (wasPlaying) video.play().catch(() => {});
+      showError(btn, "Bu joydan keyin nutq topilmadi");
+      return;
     }
-    startLiveAudioListening(video, btn);
+
+    // Live audio fallback only when the server could not get any text.
+    if (result.code === "NO_CAPTIONS") {
+      if (wasPlaying) {
+        video.play().catch(() => {});
+      }
+      startLiveAudioListening(video, btn);
+      return;
+    }
+
+    stopAllDubbing(video, null);
+    if (wasPlaying) video.play().catch(() => {});
+    showError(btn, describeError(result));
+  }
+
+  function describeError(result) {
+    switch (result && result.code) {
+      case "RATE_LIMITED":
+        return "Limit: birozdan keyin urinib ko'ring";
+      case "NETWORK_ERROR":
+      case "TIMEOUT":
+        return "Server bilan aloqa yo'q";
+      case "TRANSLATION_FAILED":
+        return "Tarjima vaqtincha ishlamayapti";
+      case "TTS_FAILED":
+        return "Ovoz yaratish vaqtincha ishlamayapti";
+      default: {
+        // Show the code so problems can be reported precisely.
+        const detail = (result && (result.code || result.status)) || "?";
+        return `Xatolik (${detail}). Qayta urinib ko'ring`;
+      }
+    }
   }
 
   function attachVideoSyncListeners(video) {
@@ -729,6 +1185,7 @@
 
     video.addEventListener("pause", () => {
       if (dubAudio) dubAudio.pause();
+      if (isActive) scheduleUnduck(video);
     });
 
     video.addEventListener("play", () => {
@@ -738,47 +1195,8 @@
     });
 
     // Seek handling: only re-sync when user actually scrubs >= 1.5s (ignore YouTube internal buffer seeks)
-    video.addEventListener("seeked", async () => {
-      if (!isActive || activeMode !== "timelock") return;
-      const videoId = getVideoId();
-      if (!videoId) return;
-
-      const targetTime = video.currentTime;
-      if (Math.abs(targetTime - lastSyncTime) < 1.5) return;
-      lastSyncTime = targetTime;
-
-      stopCurrentAudio();
-
-      // Clear played markers for segments at/after the manual seek position
-      for (const seg of dubTimeline) {
-        if (seg.end >= targetTime) {
-          playedSegmentIds.delete(seg.id);
-        }
-      }
-
-      // If user jumped beyond our buffered timeline, fetch from new position immediately
-      const hasMatch = dubTimeline.some(
-        (s) => targetTime >= s.start - 0.5 && targetTime < s.end
-      );
-      if (!hasMatch && !isFetchingAhead) {
-        isFetchingAhead = true;
-        const data = await fetchDubBatch(videoId, video, targetTime, false);
-        isFetchingAhead = false;
-        if (
-          isActive &&
-          activeMode === "timelock" &&
-          data &&
-          Array.isArray(data.segments) &&
-          data.segments.length > 0
-        ) {
-          mergeTimelineSegments(data.segments);
-          fetchedUpToTime = Math.max(
-            fetchedUpToTime,
-            Number(data.nextOffsetTime ?? targetTime)
-          );
-          hasMoreSegments = Boolean(data.hasMore);
-        }
-      }
+    video.addEventListener("seeked", () => {
+      handleSeek(video, document.querySelector(`#${CONTAINER_ID} button`));
     });
 
     const player = getPlayerElement();
@@ -788,9 +1206,8 @@
         if (isAdPlaying()) {
           if (dubAudio) dubAudio.pause();
           applyAudioDucking(video, false);
-        } else {
-          applyAudioDucking(video, true);
-          if (dubAudio && !video.paused) dubAudio.play().catch(() => {});
+        } else if (dubAudio && !video.paused) {
+          dubAudio.play().catch(() => {});
         }
       });
       adObserver.observe(player, {
