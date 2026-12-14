@@ -1,4 +1,4 @@
-const DEFAULT_API_BASE = "http://localhost:3000";
+const DEFAULT_API_BASE = "https://ovozchi.uz";
 
 async function getApiBase() {
   const { apiBase } = await chrome.storage.sync.get({

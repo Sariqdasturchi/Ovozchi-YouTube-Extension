@@ -5,8 +5,13 @@
 }
 
 body {
-  width: 310px;
+  width: 320px;
   background: #09090b;
+  background-image: radial-gradient(
+    ellipse 90% 45% at 50% -10%,
+    rgba(48, 155, 66, 0.22) 0%,
+    transparent 75%
+  );
   color: #fafafa;
   font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", sans-serif;
 }
@@ -22,32 +27,59 @@ body {
   display: flex;
   align-items: center;
   justify-content: space-between;
+  gap: 10px;
+}
+
+.brand-wrap {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+}
+
+.brand-logo {
+  flex-shrink: 0;
+  filter: drop-shadow(0 4px 12px rgba(48, 155, 66, 0.35));
+}
+
+.brand-text {
+  display: flex;
+  flex-direction: column;
+  gap: 1px;
 }
 
 .brand {
-  font-size: 16px;
+  font-size: 15px;
   font-weight: 700;
   letter-spacing: -0.02em;
+  line-height: 1.1;
+}
+
+.subtitle {
+  font-size: 10px;
+  color: #a1a1aa;
+  letter-spacing: 0.01em;
 }
 
 .status {
   font-size: 11px;
+  font-weight: 500;
   color: #a1a1aa;
-  padding: 3px 8px;
+  padding: 4px 9px;
   border-radius: 999px;
   border: 1px solid rgba(255, 255, 255, 0.1);
   background: rgba(255, 255, 255, 0.04);
+  white-space: nowrap;
 }
 
 .status.online {
-  color: #43b856;
-  border-color: rgba(48, 155, 66, 0.4);
-  background: rgba(48, 155, 66, 0.12);
+  color: #5ad26e;
+  border-color: rgba(48, 155, 66, 0.45);
+  background: rgba(48, 155, 66, 0.14);
 }
 
 .control {
-  padding: 12px;
-  border-radius: 12px;
+  padding: 13px;
+  border-radius: 14px;
   border: 1px solid rgba(255, 255, 255, 0.08);
   background: rgba(255, 255, 255, 0.03);
   display: flex;
@@ -60,34 +92,41 @@ body {
   justify-content: space-between;
   align-items: center;
   font-size: 12px;
-  color: #d4d4d8;
+  font-weight: 500;
+  color: #e4e4e7;
 }
 
 .badge {
   font-size: 10px;
-  color: #a1a1aa;
+  color: #5ad26e;
+  padding: 2px 7px;
+  border-radius: 999px;
+  background: rgba(48, 155, 66, 0.14);
+  border: 1px solid rgba(48, 155, 66, 0.3);
 }
 
 .select {
   width: 100%;
   height: 36px;
   padding: 0 10px;
-  border-radius: 8px;
-  border: 1px solid rgba(255, 255, 255, 0.14);
-  background: #141417;
+  border-radius: 9px;
+  border: 1px solid rgba(255, 255, 255, 0.12);
+  background: #121215;
   color: #fafafa;
   font-size: 12px;
   outline: none;
   cursor: pointer;
+  transition: border-color 0.18s ease;
 }
 
 .select:focus {
-  border-color: rgba(48, 155, 66, 0.65);
+  border-color: #309b42;
 }
 
 .mono {
   font-family: ui-monospace, SFMono-Regular, monospace;
-  color: #43b856;
+  font-weight: 600;
+  color: #5ad26e;
 }
 
 input[type="range"] {
@@ -99,6 +138,7 @@ input[type="range"] {
 .footer {
   display: flex;
   justify-content: space-between;
+  align-items: center;
   padding-top: 10px;
   border-top: 1px solid rgba(255, 255, 255, 0.08);
   font-size: 11px;
@@ -106,10 +146,11 @@ input[type="range"] {
 }
 
 .footer a {
-  color: #a1a1aa;
+  color: #43b856;
+  font-weight: 500;
   text-decoration: none;
 }
 
 .footer a:hover {
-  color: #fafafa;
+  color: #5ad26e;
 }

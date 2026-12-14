@@ -7,7 +7,7 @@
     "build": "next build",
     "start": "next start",
     "lint": "eslint",
-    "build:extension": "rm -rf dist/extension && mkdir -p dist/extension && npx esbuild extension/background.js extension/content.js extension/popup.js --outdir=dist/extension --minify --drop:console --legal-comments=none --target=chrome115 && npx esbuild extension/popup.css --outdir=dist/extension --minify && cp extension/manifest.json extension/popup.html dist/extension/"
+    "build:extension": "rm -rf dist/extension && mkdir -p dist/extension && npx esbuild extension/background.js extension/content.js extension/popup.js --outdir=dist/extension --minify --drop:console --legal-comments=none --target=chrome115 && npx esbuild extension/popup.css --outdir=dist/extension --minify && cp extension/manifest.json extension/popup.html dist/extension/ && cp -r extension/icons dist/extension/"
   },
   "dependencies": {
     "@base-ui/react": "^1.9.0",

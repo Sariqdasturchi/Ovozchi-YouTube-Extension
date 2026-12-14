@@ -131,19 +131,25 @@
     return Math.sqrt(sum / buffer.length);
   }
 
+  function buildButtonIcon(mode) {
+    const barColor = mode === "error" ? "#FECACA" : "#FFFFFF";
+    const badgeBg = mode === "active" ? "rgba(255,255,255,0.18)" : mode === "error" ? "rgba(248,113,113,0.2)" : "#309B42";
+    return `<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 64 64" width="18" height="18" style="flex-shrink:0;display:block;"><rect x="1" y="1" width="62" height="62" rx="16" fill="${badgeBg}"/><rect x="17" y="15" width="7.5" height="34" rx="3.75" fill="${barColor}"/><rect x="28" y="21" width="7.5" height="22" rx="3.75" fill="${barColor}"/><rect x="39" y="26" width="7.5" height="12" rx="3.75" fill="${barColor}"/></svg>`;
+  }
+
   function setButtonState(btn, label, mode = "idle") {
     if (!btn) return;
-    btn.textContent = label;
+    btn.innerHTML = `${buildButtonIcon(mode)}<span>${label}</span>`;
 
     if (mode === "active") {
       btn.style.background = "#309B42";
       btn.style.color = "#FFFFFF";
-      btn.style.borderColor = "rgba(90, 210, 110, 0.55)";
-      btn.style.boxShadow = "0 4px 20px rgba(48, 155, 66, 0.42)";
+      btn.style.borderColor = "rgba(90, 210, 110, 0.6)";
+      btn.style.boxShadow = "0 4px 20px rgba(48, 155, 66, 0.45)";
     } else if (mode === "loading") {
-      btn.style.background = "rgba(24, 24, 27, 0.92)";
+      btn.style.background = "rgba(15, 23, 18, 0.92)";
       btn.style.color = "#E4E4E7";
-      btn.style.borderColor = "rgba(255,255,255,0.28)";
+      btn.style.borderColor = "rgba(48, 155, 66, 0.45)";
       btn.style.boxShadow = "0 4px 16px rgba(0,0,0,0.45)";
     } else if (mode === "error") {
       btn.style.background = "rgba(127, 29, 29, 0.92)";
@@ -151,9 +157,9 @@
       btn.style.borderColor = "rgba(248, 113, 113, 0.5)";
       btn.style.boxShadow = "0 4px 16px rgba(0,0,0,0.45)";
     } else {
-      btn.style.background = "rgba(9, 9, 11, 0.86)";
+      btn.style.background = "rgba(9, 9, 11, 0.88)";
       btn.style.color = "#FAFAFA";
-      btn.style.borderColor = "rgba(255,255,255,0.22)";
+      btn.style.borderColor = "rgba(48, 155, 66, 0.4)";
       btn.style.boxShadow = "0 4px 18px rgba(0,0,0,0.45)";
     }
   }
@@ -827,10 +833,11 @@
       display: "inline-flex",
       alignItems: "center",
       justifyContent: "center",
-      height: "34px",
-      padding: "0 14px",
+      gap: "7px",
+      height: "36px",
+      padding: "0 14px 0 9px",
       borderRadius: "9999px",
-      border: "1px solid rgba(255,255,255,0.22)",
+      border: "1px solid rgba(48, 155, 66, 0.4)",
       fontSize: "12px",
       fontWeight: "600",
       letterSpacing: "-0.01em",

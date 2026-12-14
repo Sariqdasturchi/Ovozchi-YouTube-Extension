@@ -25,6 +25,9 @@ export function Footer() {
             <a href="#faq" className="transition-colors hover:text-white">
               Savollar
             </a>
+            <a href="/privacy" className="transition-colors hover:text-white">
+              Maxfiylik
+            </a>
           </div>
         </div>
 
