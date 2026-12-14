@@ -1,0 +1,25 @@
+{
+  "manifest_version": 3,
+  "name": "Ovozchi — YouTube O'zbekcha Dublyaj",
+  "version": "1.0.0",
+  "description": "Xorijiy YouTube videolarini real vaqtda o'zbek tilida tinglang.",
+  "permissions": ["storage", "activeTab"],
+  "host_permissions": [
+    "https://www.youtube.com/*",
+    "http://localhost:3000/*"
+  ],
+  "background": {
+    "service_worker": "background.js"
+  },
+  "action": {
+    "default_popup": "popup.html",
+    "default_title": "Ovozchi"
+  },
+  "content_scripts": [
+    {
+      "matches": ["https://www.youtube.com/*"],
+      "js": ["content.js"],
+      "run_at": "document_idle"
+    }
+  ]
+}

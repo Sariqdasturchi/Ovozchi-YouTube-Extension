@@ -1,0 +1,22 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 512 512" width="512" height="512" role="img" aria-label="Ovozchi animated logo">
+  <style>
+    .bar {
+      fill: #FFFFFF;
+      transform-box: fill-box;
+      transform-origin: center;
+      animation: ovozchiPulse 1.44s cubic-bezier(0.45, 0.05, 0.55, 0.95) infinite;
+    }
+    .bar-1 { animation-delay: 0s; }
+    .bar-2 { animation-delay: 0.18s; }
+    .bar-3 { animation-delay: 0.36s; }
+    @keyframes ovozchiPulse {
+      0%, 100% { transform: scaleY(0.84); opacity: 0.9; }
+      50% { transform: scaleY(1.16); opacity: 1; }
+    }
+  </style>
+  <rect width="512" height="512" fill="#09090B" />
+  <rect x="104" y="104" width="304" height="304" rx="68" fill="#309B42" stroke="#43B856" stroke-width="2" />
+  <rect class="bar bar-1" x="186" y="170" width="36" height="172" rx="18" />
+  <rect class="bar bar-2" x="238" y="198" width="36" height="116" rx="18" />
+  <rect class="bar bar-3" x="290" y="224" width="36" height="64" rx="18" />
+</svg>

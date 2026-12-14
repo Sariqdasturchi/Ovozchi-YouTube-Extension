@@ -1,0 +1,46 @@
+<!doctype html>
+<html lang="uz">
+  <head>
+    <meta charset="UTF-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+    <title>Ovozchi</title>
+    <link rel="stylesheet" href="popup.css" />
+  </head>
+  <body>
+    <main class="panel">
+      <header class="header">
+        <div class="brand">Ovozchi</div>
+        <span id="status" class="status">Tekshirilmoqda...</span>
+      </header>
+
+      <div class="control">
+        <div class="control-row">
+          <label for="voice-select">Dublyaj ovozi</label>
+          <span class="badge">Studio / Bepul</span>
+        </div>
+        <select id="voice-select" class="select">
+          <option value="elevenlabs-male">ElevenLabs — Erkak (Studio)</option>
+          <option value="elevenlabs-female">ElevenLabs — Ayol (Studio)</option>
+          <option value="edge-male">Edge TTS — Sardor (Bepul)</option>
+          <option value="edge-female">Edge TTS — Madina (Bepul)</option>
+        </select>
+      </div>
+
+      <div class="control">
+        <div class="control-row">
+          <label for="ducking">Original fon ovozi</label>
+          <span id="ducking-value" class="mono">15%</span>
+        </div>
+        <input id="ducking" type="range" min="0" max="40" step="5" value="15" />
+      </div>
+
+      <footer class="footer">
+        <span>v1.0.0</span>
+        <a href="http://localhost:3000" target="_blank" rel="noopener noreferrer">
+          ovozchi.uz
+        </a>
+      </footer>
+    </main>
+    <script src="popup.js"></script>
+  </body>
+</html>
