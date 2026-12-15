@@ -16,6 +16,7 @@ import {
   getDubCacheStore,
   type CachedDub,
 } from "@/lib/cache/dub-cache";
+import { recordDubUsage } from "@/lib/analytics/dub-usage";
 import {
   ApiError,
   corsHeaders,
@@ -400,6 +401,21 @@ export async function POST(request: NextRequest) {
       ];
     });
     const fromCache = missing.length === 0;
+
+    if (dubbedSegments.length) {
+      after(() =>
+        recordDubUsage({
+          videoId,
+          voice,
+          source,
+          segments: dubbedSegments.length,
+          cachedSegments: upcoming.length - missing.length,
+          failedSegments: failedCount,
+        }).catch((err) => {
+          console.warn("[ovozchi-dub] usage write failed:", err);
+        })
+      );
+    }
 
     console.log(
       `[ovozchi-dub] ${videoId} t=${currentTime.toFixed(1)} source=${source} segs=${upcoming.length} ` +
