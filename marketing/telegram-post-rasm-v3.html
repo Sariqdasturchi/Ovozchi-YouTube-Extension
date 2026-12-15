@@ -1,0 +1,79 @@
+<!DOCTYPE html>
+<html lang="uz"><head><meta charset="utf-8">
+<link href="https://fonts.googleapis.com/css2?family=Plus+Jakarta+Sans:wght@400;500;600&family=Roboto:wght@400;500;700&display=swap" rel="stylesheet">
+<style>
+*{margin:0;padding:0;box-sizing:border-box}
+html,body{width:1280px;height:720px;overflow:hidden}
+body{background:#F3F2EE;font-family:'Plus Jakarta Sans',sans-serif;color:#18181B;position:relative}
+.top{position:absolute;left:0;right:0;top:40px;text-align:center}
+.brand{display:inline-flex;align-items:center;gap:9px;font-size:15px;font-weight:600;color:#3F3F46}
+.logo{width:22px;height:22px;border-radius:6px;background:#309B42;display:flex;align-items:center;justify-content:center;gap:2px}
+.logo i{display:block;width:3px;border-radius:2px;background:#fff}
+h1{margin-top:16px;font-size:36px;font-weight:600;letter-spacing:-1px;line-height:1.15}
+.sub{margin-top:12px;font-size:17px;color:#71717A;font-weight:500}
+
+/* browser window */
+.win{position:absolute;left:50%;top:196px;width:1000px;margin-left:-500px;height:560px;background:#fff;border-radius:14px 14px 0 0;
+ border:1px solid rgba(24,24,27,.09);box-shadow:0 30px 70px -24px rgba(24,24,27,.28);overflow:hidden;font-family:Roboto,sans-serif}
+.chrome{height:36px;background:#F1F1F1;border-bottom:1px solid #e4e4e4;display:flex;align-items:center;padding:0 14px;gap:7px}
+.chrome .d{width:11px;height:11px;border-radius:50%;background:#d9d9d9}
+.url{margin-left:18px;flex:0 0 380px;height:22px;border-radius:11px;background:#fff;border:1px solid #e3e3e3;font-size:12px;color:#606060;display:flex;align-items:center;padding-left:12px}
+.yt{height:46px;display:flex;align-items:center;padding:0 20px;gap:16px}
+.burger{width:18px;display:flex;flex-direction:column;gap:3.5px}.burger i{height:2px;background:#0f0f0f;border-radius:1px}
+.ytlogo{display:flex;align-items:center;gap:4px;font-weight:700;font-size:17px;letter-spacing:-.6px;color:#0f0f0f}
+.ytlogo .p{width:26px;height:18px;border-radius:5px;background:#FF0033;position:relative}
+.ytlogo .p:after{content:"";position:absolute;left:10px;top:5px;border-left:7px solid #fff;border-top:4px solid transparent;border-bottom:4px solid transparent}
+.search{margin-left:150px;width:360px;height:32px;border:1px solid #d3d3d3;border-radius:16px;font-size:13px;color:#909090;display:flex;align-items:center;padding-left:14px}
+.avatar{margin-left:auto;width:26px;height:26px;border-radius:50%;background:#7c6cd8}
+.main{display:flex;gap:18px;padding:8px 20px 0}
+.player{width:660px;flex:0 0 660px}
+.video{position:relative;width:660px;height:371px;border-radius:10px;overflow:hidden;background:#000}
+.video img{position:absolute;width:671px;left:0;top:-12px}
+.ctrl{position:absolute;left:0;right:0;bottom:0;height:46px;background:linear-gradient(transparent,rgba(0,0,0,.55))}
+.ctrl .bar{position:absolute;left:12px;right:12px;bottom:36px;height:3px;background:rgba(255,255,255,.35)}
+.ctrl .bar:before{content:"";position:absolute;left:0;top:0;bottom:0;width:41%;background:#FF0033}
+.ctrl .bar:after{content:"";position:absolute;left:41%;top:-4px;width:11px;height:11px;margin-left:-5px;border-radius:50%;background:#FF0033}
+.ctrl .row{position:absolute;left:16px;right:16px;bottom:9px;display:flex;align-items:center;gap:16px;color:#fff;font-size:12px}
+.pl{border-left:11px solid #fff;border-top:7px solid transparent;border-bottom:7px solid transparent}
+.vol{width:14px;height:10px;background:#fff;clip-path:polygon(0 30%,35% 30%,75% 0,75% 100%,35% 70%,0 70%)}
+.cc{margin-left:auto;border:1.5px solid #fff;border-radius:3px;font-size:9px;font-weight:700;padding:0 3px;line-height:12px}
+.gear{width:13px;height:13px;border-radius:50%;border:2.5px solid #fff}
+.full{width:13px;height:11px;border:2px solid #fff;border-radius:1px}
+.title{margin-top:10px;font-size:17px;font-weight:700;color:#0f0f0f;letter-spacing:-.2px}
+.ch{margin-top:10px;display:flex;align-items:center;gap:10px;font-size:13px}
+.ch .a{width:32px;height:32px;border-radius:50%;background:#1f2937}
+.ch b{font-weight:500;color:#0f0f0f;display:block}.ch small{color:#606060;font-size:11px}
+.subbtn{margin-left:10px;background:#0f0f0f;color:#fff;border-radius:16px;padding:7px 14px;font-weight:500;font-size:12px}
+.side{flex:1;display:flex;flex-direction:column;gap:10px}
+.rec{display:flex;gap:8px}
+.th{flex:0 0 132px;height:74px;border-radius:7px;background:#ececec}
+.ln{flex:1;padding-top:2px}.ln i{display:block;height:9px;border-radius:4px;background:#ececec;margin-bottom:7px}
+</style></head><body>
+<div class="top">
+  <div class="brand"><div class="logo"><i style="height:10px"></i><i style="height:7px"></i><i style="height:4px"></i></div>Ovozchi</div>
+  <h1>YouTube darslarini o‘zbek tilida tinglang</h1>
+  <p class="sub">Brauzer uchun bepul kengaytma &nbsp;·&nbsp; ovozchi.uz</p>
+</div>
+<div class="win">
+  <div class="chrome"><span class="d"></span><span class="d"></span><span class="d"></span><div class="url">youtube.com/watch</div></div>
+  <div class="yt">
+    <div class="burger"><i></i><i></i><i></i></div>
+    <div class="ytlogo"><span class="p"></span>YouTube</div>
+    <div class="search">Qidirish</div>
+    <div class="avatar"></div>
+  </div>
+  <div class="main">
+    <div class="player">
+      <div class="video"><img src="youtube-skrinshot.png">
+      </div>
+      <div class="title">Every React Concept Explained in 15 Minutes</div>
+    </div>
+    <div class="side">
+      <div class="rec"><div class="th"></div><div class="ln"><i></i><i style="width:70%"></i><i style="width:45%"></i></div></div>
+      <div class="rec"><div class="th"></div><div class="ln"><i></i><i style="width:80%"></i><i style="width:40%"></i></div></div>
+      <div class="rec"><div class="th"></div><div class="ln"><i></i><i style="width:65%"></i><i style="width:50%"></i></div></div>
+      <div class="rec"><div class="th"></div><div class="ln"><i></i><i style="width:75%"></i><i style="width:35%"></i></div></div>
+    </div>
+  </div>
+</div>
+</body></html>

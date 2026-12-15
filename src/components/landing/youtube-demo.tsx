@@ -1,6 +1,7 @@
 "use client";
 
 import { useEffect, useRef, useState } from "react";
+import Image from "next/image";
 import { AnimatePresence, motion } from "framer-motion";
 import {
   Maximize,
@@ -40,6 +41,30 @@ const IDLE_MS = 2600;
 const CLICK_MS = 700;
 const LOADING_MS = 1500;
 const LINE_MS = 3400;
+
+// VS Code (Dark+) ranglari bilan kod
+const K = "text-[#C586C0]"; // import/await/if/return
+const D = "text-[#569CD6]"; // const/async/function
+const F = "text-[#DCDCAA]"; // funksiya nomlari
+const V = "text-[#9CDCFE]"; // o'zgaruvchilar
+const T = "text-[#4EC9B0]"; // turlar
+const S = "text-[#CE9178]"; // satrlar
+const C = "text-[#6A9955]"; // izohlar
+const P = "text-[#D4D4D4]"; // qolganlari
+
+const CODE: [string, string][][] = [
+  [[K, "import"], [P, " { "], [V, "edge"], [P, " } "], [K, "from"], [S, " \"./edge\""], [P, ";"]],
+  [],
+  [[C, "// Audio bo‘laklarini edge keshda saqlaymiz"]],
+  [[K, "export"], [D, " async function"], [F, " getChunk"], [P, "("], [V, "id"], [P, ": "], [T, "string"], [P, ") {"]],
+  [[D, "  const"], [V, " cached"], [P, " = "], [K, "await"], [V, " edge"], [P, "."], [F, "get"], [P, "("], [V, "id"], [P, ");"]],
+  [[K, "  if"], [P, " ("], [V, "cached"], [P, ") "], [K, "return"], [V, " cached"], [P, ";"]],
+  [],
+  [[D, "  const"], [V, " audio"], [P, " = "], [K, "await"], [F, " synthesize"], [P, "("], [V, "id"], [P, ");"]],
+  [[K, "  await"], [V, " edge"], [P, "."], [F, "put"], [P, "("], [V, "id"], [P, ", "], [V, "audio"], [P, ", { "], [V, "ttl"], [P, ": "], ["text-[#B5CEA8]", "3600"], [P, " });"]],
+  [[K, "  return"], [V, " audio"], [P, ";"]],
+  [[P, "}"]],
+]
 
 const STEPS = [
   { id: 1, label: "Videoni oching" },
@@ -154,34 +179,105 @@ export function YoutubeDemo() {
 
         {/* YouTube pleyeri */}
         <div className="relative aspect-[4/3] overflow-hidden rounded-b-xl sm:aspect-video border border-white/[0.07] bg-black">
-          {/* Video kadri: ma'ruza slaydi */}
-          <div className="absolute inset-0 bg-[radial-gradient(ellipse_at_30%_20%,#1b2a4a_0%,#0b0f1a_55%,#050608_100%)]">
-            <div className="absolute top-[20%] left-[7%] max-w-[60%] text-left sm:top-[12%] sm:max-w-[55%]">
-              <p className="font-mono text-[10px] tracking-widest text-sky-300/70 uppercase sm:text-xs">
-                Lecture 4
-              </p>
-              <p className="mt-2 font-display text-lg leading-tight font-semibold text-white sm:text-3xl">
-                Edge caching for
-                <br />
-                real-time audio
-              </p>
-              <div className="mt-4 hidden space-y-1.5 font-mono text-[11px] text-zinc-400 sm:block">
-                <p>
-                  <span className="text-pink-400">const</span> chunk ={" "}
-                  <span className="text-sky-300">await</span> cache.get(id)
+          {/* Video kadri: VS Code’da mavzu tushuntirilayotgan dars */}
+          <div className="absolute inset-0 flex flex-col bg-[#1E1E1E] font-mono">
+            {/* Sarlavha qatori */}
+            <div className="flex h-[6%] min-h-5 items-center justify-center border-b border-black/40 bg-[#181818] text-[9px] text-zinc-500 sm:text-[11px]">
+              cache.ts — ovozchi-server — Visual Studio Code
+            </div>
+            <div className="flex min-h-0 flex-1">
+              {/* Activity bar */}
+              <div className="flex w-[4.5%] min-w-5 flex-col items-center gap-[9%] bg-[#181818] pt-[2%]">
+                {[1, 0, 0, 0].map((on, i) => (
+                  <span
+                    key={i}
+                    className={`block aspect-square w-[45%] rounded-[3px] ${
+                      on ? "bg-zinc-300/80" : "bg-zinc-600/60"
+                    }`}
+                  />
+                ))}
+              </div>
+              {/* Explorer */}
+              <div className="hidden w-[19%] flex-col gap-1 border-r border-black/40 bg-[#181818] px-2 pt-2 text-[11px] text-zinc-400 sm:flex">
+                <p className="text-[10px] tracking-wider text-zinc-500 uppercase">
+                  Explorer
                 </p>
-                <p>
-                  <span className="text-pink-400">if</span> (!chunk) stream
-                  .fetch(segment)
+                <p className="text-zinc-300">▾ src</p>
+                <p className="pl-3">▾ lib</p>
+                <p className="rounded-sm bg-[#37373D] pl-6 text-white">
+                  <span className="text-[#3178C6]">TS</span> cache.ts
                 </p>
+                <p className="pl-6">
+                  <span className="text-[#3178C6]">TS</span> stream.ts
+                </p>
+                <p className="pl-6">
+                  <span className="text-[#3178C6]">TS</span> tts.ts
+                </p>
+                <p className="pl-3">
+                  <span className="text-[#3178C6]">TS</span> server.ts
+                </p>
+                <p className="pl-3 text-zinc-500">package.json</p>
+              </div>
+              {/* Muharrir */}
+              <div className="flex min-w-0 flex-1 flex-col">
+                <div className="flex h-[8%] min-h-5 items-end bg-[#181818] text-[9px] sm:text-[11px]">
+                  <span className="flex h-full items-center gap-1.5 border-t border-t-[#0078D4] bg-[#1E1E1E] px-3 text-white">
+                    <span className="text-[#3178C6]">TS</span> cache.ts
+                  </span>
+                  <span className="flex h-full items-center gap-1.5 px-3 text-zinc-500">
+                    <span className="text-[#3178C6]">TS</span> stream.ts
+                  </span>
+                </div>
+                <div className="relative flex-1 overflow-hidden pt-[2%] text-[8.5px] leading-[1.65] sm:text-[12.5px]">
+                  {CODE.map((ln, i) => (
+                    <div
+                      key={i}
+                      className={`flex whitespace-pre ${
+                        i === 5 ? "bg-white/[0.06]" : ""
+                      }`}
+                    >
+                      <span className="w-[2.6em] shrink-0 pr-[1em] text-right text-[#6E7681]">
+                        {i + 1}
+                      </span>
+                      <span>
+                        {ln.map(([cls, t], j) => (
+                          <span key={j} className={cls}>
+                            {t}
+                          </span>
+                        ))}
+                        {i === 5 && (
+                          <motion.span
+                            className="ml-px inline-block h-[1.1em] w-[1.5px] translate-y-[0.2em] bg-white"
+                            animate={{ opacity: [1, 0, 1] }}
+                            transition={{ duration: 1, repeat: Infinity }}
+                          />
+                        )}
+                      </span>
+                    </div>
+                  ))}
+                </div>
               </div>
             </div>
-            {/* Spiker */}
-            <div className="absolute right-[8%] bottom-0 h-[62%] w-[26%]">
-              <div className="absolute bottom-0 left-1/2 h-[58%] w-full -translate-x-1/2 rounded-t-[45%] bg-gradient-to-t from-[#1d2433] to-[#2c3548]" />
-              <div className="absolute bottom-[50%] left-1/2 aspect-square w-[42%] -translate-x-1/2 rounded-full bg-gradient-to-b from-[#3a4356] to-[#262d3c]" />
-            </div>
           </div>
+
+          {/* Spiker — green screen uslubida kod ustida (striming darslikdagidek) */}
+          <motion.div
+            className="pointer-events-none absolute right-[2%] bottom-0 z-[5] aspect-square w-[34%] origin-bottom sm:w-[27%]"
+            animate={{ y: [0, -1.5, 0, -0.5, 0], rotate: [0, 0.4, 0, -0.3, 0], scale: [1, 1.006, 1, 1.004, 1] }}
+            transition={{ duration: 5.5, repeat: Infinity, ease: "easeInOut" }}
+          >
+            <Image
+              src="/demo/presenter.png"
+              alt="Darslikni tushuntirayotgan spiker"
+              fill
+              sizes="(min-width: 640px) 280px, 34vw"
+              className={`object-contain object-bottom brightness-[0.88] contrast-[1.06] saturate-[0.92] transition-[filter] duration-500 ${
+                isActive
+                  ? "drop-shadow-[0_0_14px_rgba(67,184,86,0.35)]"
+                  : "drop-shadow-[0_8px_24px_rgba(0,0,0,0.55)]"
+              }`}
+            />
+          </motion.div>
 
           {/* Ovozchi tugmasi — kengaytma qo'yadigan joyda (o'ng yuqori) */}
           <div className="absolute top-3 right-3 z-20 sm:top-4 sm:right-4">
@@ -227,7 +323,7 @@ export function YoutubeDemo() {
           </div>
 
           {/* Subtitr / o'zbekcha ovoz matni */}
-          <div className="absolute inset-x-0 bottom-[17%] z-10 flex justify-center px-4 sm:bottom-[15%]">
+          <div className="absolute right-[30%] bottom-[17%] left-0 z-10 flex justify-center px-3 sm:right-[24%] sm:bottom-[15%]">
             <AnimatePresence mode="wait">
               {isActive ? (
                 <motion.div
@@ -236,7 +332,7 @@ export function YoutubeDemo() {
                   animate={{ opacity: 1, y: 0 }}
                   exit={{ opacity: 0, y: -6 }}
                   transition={{ duration: 0.25 }}
-                  className="flex max-w-[85%] items-center gap-2.5 rounded-lg bg-black/75 px-3 py-1.5 text-left"
+                  className="flex max-w-full items-center gap-2.5 rounded-lg bg-black/75 px-3 py-1.5 text-left"
                 >
                   <span className="flex h-4 shrink-0 items-end gap-[2px]">
                     {[0.5, 1, 0.7].map((h, i) => (
@@ -252,7 +348,7 @@ export function YoutubeDemo() {
                       />
                     ))}
                   </span>
-                  <span className="text-xs leading-snug text-white sm:text-base">
+                  <span className="text-[11px] leading-snug text-white sm:text-base">
                     {current.uz}
                   </span>
                 </motion.div>
@@ -262,7 +358,7 @@ export function YoutubeDemo() {
                   initial={{ opacity: 0 }}
                   animate={{ opacity: 1 }}
                   exit={{ opacity: 0 }}
-                  className="max-w-[85%] rounded bg-black/75 px-2.5 py-1 text-xs leading-snug text-zinc-100 sm:text-base"
+                  className="max-w-full rounded bg-black/75 px-2.5 py-1 text-xs leading-snug text-zinc-100 sm:text-base"
                 >
                   {LINES[0].en}
                 </motion.div>
