@@ -6,7 +6,7 @@ import { OvozchiLogo } from "@/components/brand/ovozchi-logo";
 export const metadata: Metadata = {
   title: "Maxfiylik siyosati",
   description:
-    "Ovozchi Chrome kengaytmasi va veb-platformasining maxfiylik siyosati hamda foydalanuvchi ma'lumotlarini himoya qilish qoidalari.",
+    "Ovozchi Chrome kengaytmasi va veb-platformasining maxfiylik siyosati hamda foydalanuvchi ma’lumotlarini himoya qilish qoidalari.",
   alternates: {
     canonical: "/privacy",
   },
@@ -41,19 +41,19 @@ export default function PrivacyPage() {
           Maxfiylik siyosati
         </h1>
         <p className="mt-3 text-sm text-zinc-400">
-          Oxirgi yangilanish: 14-dekabr, 2026-yil
+          Oxirgi yangilanish: 2026-yil 14-dekabr
         </p>
 
         <div className="mt-10 space-y-8 text-sm leading-relaxed text-zinc-300">
           <section className="space-y-2.5">
             <h2 className="font-display text-lg font-medium text-white">
-              1. Qaysi ma&apos;lumotlar qayta ishlanadi?
+              1. Qaysi ma’lumotlar qayta ishlanadi?
             </h2>
             <p>
               Ovozchi Chrome kengaytmasi faqat siz YouTube pleyeridagi{" "}
               <strong className="text-white">Ovozchi</strong> tugmasini
               bosganingizda faollashadi. Dublyaj yaratish uchun quyidagi
-              minimal texnik ma&apos;lumotlar serverimizga yuboriladi:
+              minimal texnik ma’lumotlar serverimizga yuboriladi:
             </p>
             <ul className="list-disc space-y-1.5 pl-5 text-zinc-400">
               <li>
@@ -61,8 +61,8 @@ export default function PrivacyPage() {
                 va joriy vaqt belgisi (timestamp);
               </li>
               <li>
-                Videodagi subtitr matni yoki (subtitr bo&apos;lmaganda) qisqa
-                audio parcha — faqat uni o&apos;zbek tiliga tarjima qilish va
+                Videodagi subtitr matni yoki (subtitr bo‘lmaganda) qisqa
+                audio parcha — faqat uni o‘zbek tiliga tarjima qilish va
                 ovoz sintez qilish uchun;
               </li>
               <li>
@@ -76,43 +76,43 @@ export default function PrivacyPage() {
 
           <section className="space-y-2.5">
             <h2 className="font-display text-lg font-medium text-white">
-              Qaysi xizmatlarga uzatiladi?
+              2. Ma’lumotlar qaysi xizmatlarga uzatiladi?
             </h2>
             <p>
-              Dublyaj yaratish uchun serverimiz yuqoridagi ma&apos;lumotlarni
+              Dublyaj yaratish uchun serverimiz yuqoridagi ma’lumotlarni
               quyidagi xizmatlarga yuboradi. Ular faqat tarjima va ovoz yaratish
               uchun ishlatiladi:
             </p>
             <ul className="list-disc space-y-1.5 pl-5 text-zinc-400">
               <li>Google Gemini — matn yoki audio parchani tarjima qilish;</li>
               <li>
-                Groq (Whisper) — subtitri yo&apos;q videolarda nutqni matnga
+                Groq (Whisper) — subtitri yo‘q videolarda nutqni matnga
                 aylantirish;
               </li>
-              <li>Microsoft Edge TTS yoki VoiceLab — o&apos;zbekcha ovoz yaratish.</li>
+              <li>Microsoft Edge TTS yoki VoiceLab — o‘zbekcha ovoz yaratish.</li>
             </ul>
             <p>
-              Serverimiz ma&apos;lumotlarni faqat qisqa muddat xotirada (kesh)
-              saqlaydi va so&apos;rovlarni cheklash (rate limit) uchun IP
+              Serverimiz ma’lumotlarni faqat qisqa muddat xotirada (kesh)
+              saqlaydi va so‘rovlarni cheklash (rate limit) uchun IP
               manzilingizdan vaqtincha foydalanadi.
             </p>
           </section>
 
           <section className="space-y-2.5">
             <h2 className="font-display text-lg font-medium text-white">
-              2. Nimalar yig&apos;ilmaydi?
+              3. Nimalar yig‘ilmaydi?
             </h2>
             <p>
               Ovozchi brauzer tarixingizni, YouTube/Google akkaunt
-              ma&apos;lumotlaringizni, parollarni, cookie fayllarni yoki shaxsiy
-              xabarlaringizni yig&apos;maydi va saqlamaydi. Ma&apos;lumotlar
+              ma’lumotlaringizni, parollarni, cookie fayllarni yoki shaxsiy
+              xabarlaringizni yig‘maydi va saqlamaydi. Ma’lumotlar
               reklama tarmoqlariga yoki uchinchi tomon brokerlariga sotilmaydi.
             </p>
           </section>
 
           <section className="space-y-2.5">
             <h2 className="font-display text-lg font-medium text-white">
-              3. Ruxsatlar (Chrome Permissions)
+              4. Ruxsatlar (Chrome permissions)
             </h2>
             <ul className="list-disc space-y-1.5 pl-5 text-zinc-400">
               <li>
@@ -121,8 +121,12 @@ export default function PrivacyPage() {
               </li>
               <li>
                 <strong className="text-zinc-200">youtube.com</strong> — video
-                pleyerga sinxron o&apos;zbekcha audio qatlamini qo&apos;shish
-                uchun.
+                pleyerga sinxron o‘zbekcha audio qatlamini qo‘shish
+                uchun;
+              </li>
+              <li>
+                <strong className="text-zinc-200">ovozchi.uz</strong> — dublyaj
+                yaratuvchi Ovozchi serveriga ulanish uchun.
               </li>
             </ul>
           </section>
@@ -134,7 +138,7 @@ export default function PrivacyPage() {
             <p className="text-xs leading-relaxed text-zinc-400">
               Ovozchi only runs on YouTube when explicitly activated by the
               user. It sends only the active video ID, title, playback position,
-              and caption/audio segment to Ovozchi&apos;s backend strictly to
+              and caption/audio segment to Ovozchi’s backend strictly to
               generate real-time Uzbek voice dubbing. To do so, this data is
               processed by Google Gemini (translation), Groq Whisper
               (speech-to-text for videos without captions) and Microsoft Edge

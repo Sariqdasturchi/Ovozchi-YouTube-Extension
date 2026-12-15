@@ -12,37 +12,37 @@ const FAQS = [
     id: "free",
     question: "Ovozchi kengaytmasidan foydalanish bepulmi?",
     answer:
-      "Ha, hozirgi Beta bosqichida Ovozchi to'liq bepul. Kelajakda yanada tabiiy Pro ovozlar va uzun videolar uchun qo'shimcha tariflar ham taqdim etiladi.",
+      "Ha, hozirgi beta bosqichida Ovozchi to‘liq bepul. Kelajakda yanada tabiiy Pro ovozlar va uzun videolar uchun qo‘shimcha tariflar ham joriy etiladi.",
   },
   {
     id: "videos",
     question: "Qaysi videolarda eng yuqori sifatda ishlaydi?",
     answer:
-      "Bir spikerli dasturlash darsliklari, universitet ma'ruzalari, texnik sharhlar va ta'limiy videolarda eng aniq va tabiiy natijani beradi.",
+      "Bitta spiker gapiradigan dasturlash darsliklari, universitet ma’ruzalari, texnik sharhlar va ta’limiy videolarda eng aniq va tabiiy natija beradi.",
   },
   {
     id: "browsers",
-    question: "Qaysi brauzerlarni qo'llab-quvvatlaydi?",
+    question: "Qaysi brauzerlarni qo‘llab-quvvatlaydi?",
     answer:
-      "Google Chrome, Microsoft Edge, Brave, Arc va Opera kabi barcha Chromium asosidagi kompyuter brauzerlarida ishlaydi.",
+      "Google Chrome, Microsoft Edge, Brave, Arc va Opera kabi Chromium asosidagi barcha kompyuter brauzerlarida ishlaydi.",
   },
   {
     id: "speed",
-    question: "1.5x yoki 2x tezlikda ko'rsam ovoz ortda qolmaydimi?",
+    question: "1.5x yoki 2x tezlikda ko‘rsam, ovoz ortda qolib ketmaydimi?",
     answer:
-      "Yo'q. Ovozchi Web Audio API orqali dublyaj tezligini YouTube pleyerining joriy tezligiga avtomatik sinxronlashtirib boradi.",
+      "Yo‘q. Ovozchi Web Audio API orqali dublyaj tezligini YouTube pleyerining joriy tezligiga avtomatik moslab boradi.",
   },
   {
     id: "mobile",
     question: "Mobil telefonda ham ishlatish mumkinmi?",
     answer:
-      "Hozircha kompyuter brauzerlari uchun kengaytma ustida ishlamoqdamiz. Ikkinchi bosqichda telefonlar uchun Telegram Bot va Telegram Mini App chiqariladi.",
+      "Hozircha kengaytma faqat kompyuter brauzerlari uchun. Ikkinchi bosqichda telefonlar uchun Telegram bot va Telegram Mini App chiqariladi.",
   },
   {
     id: "privacy",
-    question: "Shaxsiy ma'lumotlarim xavfsizmi?",
+    question: "Shaxsiy ma’lumotlarim xavfsizmi?",
     answer:
-      "Albatta. Kengaytma faqat siz dublyaj tugmasini bosgan YouTube videosining ID raqamini serverga yuboradi. Brauzer tarixi yoki shaxsiy akkaunt ma'lumotlari yig'ilmaydi.",
+      "Albatta. Kengaytma faqat siz Ovozchi tugmasini bosganingizda ishlaydi va serverga faqat dublyaj uchun zarur ma’lumotlarni yuboradi: video ID raqami, sarlavhasi, joriy vaqt hamda subtitr matni yoki qisqa audio parcha. Brauzer tarixi va akkaunt ma’lumotlaringiz yig‘ilmaydi.",
   },
 ];
 
@@ -60,10 +60,10 @@ export function FaqSection() {
                 Savollar
               </p>
               <h2 className="mt-3 bg-gradient-to-b from-white to-zinc-400 bg-clip-text font-display text-2xl font-semibold tracking-[-0.02em] text-transparent sm:text-3xl">
-                Ko&apos;p beriladigan savollar
+                Ko‘p beriladigan savollar
               </h2>
               <p className="mt-4 text-sm leading-relaxed text-zinc-400">
-                Ovozchi qanday ishlashi, brauzer mosligi va maxfiylik haqidagi
+                Ovozchi qanday ishlashi, brauzerlarga mosligi va maxfiylik haqidagi
                 eng muhim javoblar.
               </p>
             </div>

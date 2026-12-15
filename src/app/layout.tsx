@@ -21,9 +21,9 @@ const jetbrainsMono = JetBrains_Mono({
   weight: ["400", "500"],
 });
 
-const TITLE = "Ovozchi — YouTube videolarini real vaqtda o'zbek tilida tinglang";
+const TITLE = "Ovozchi — YouTube videolarini real vaqtda o‘zbek tilida tinglang";
 const DESCRIPTION =
-  "Xorijiy YouTube darsliklari, dasturlash kurslari va ma'ruzalarni real vaqtda, tabiiy o'zbek ovozida sinxron dublyaj qiluvchi bepul Chrome kengaytmasi.";
+  "Xorijiy YouTube darsliklari, dasturlash kurslari va ma’ruzalarni real vaqtda tabiiy o‘zbek ovozida sinxron dublyaj qiluvchi bepul Chrome kengaytmasi.";
 
 export const viewport: Viewport = {
   themeColor: "#309B42",

@@ -18,7 +18,7 @@ const JSON_LD = {
       url: SITE_URL,
       inLanguage: "uz",
       description:
-        "Xorijiy YouTube darsliklari, dasturlash kurslari va ma'ruzalarni real vaqtda tabiiy o'zbek ovozida dublyaj qiluvchi bepul Chrome kengaytmasi.",
+        "Xorijiy YouTube darsliklari, dasturlash kurslari va ma’ruzalarni real vaqtda tabiiy o‘zbek ovozida dublyaj qiluvchi bepul Chrome kengaytmasi.",
       offers: {
         "@type": "Offer",
         price: "0",
@@ -33,23 +33,23 @@ const JSON_LD = {
           name: "Ovozchi kengaytmasidan foydalanish bepulmi?",
           acceptedAnswer: {
             "@type": "Answer",
-            text: "Ha, hozirgi Beta bosqichida Ovozchi to'liq bepul. Kelajakda yanada tabiiy Pro ovozlar va uzun videolar uchun qo'shimcha tariflar ham taqdim etiladi.",
+            text: "Ha, hozirgi beta bosqichida Ovozchi to‘liq bepul. Kelajakda yanada tabiiy Pro ovozlar va uzun videolar uchun qo‘shimcha tariflar ham joriy etiladi.",
           },
         },
         {
           "@type": "Question",
-          name: "Qaysi brauzerlarni qo'llab-quvvatlaydi?",
+          name: "Qaysi brauzerlarni qo‘llab-quvvatlaydi?",
           acceptedAnswer: {
             "@type": "Answer",
-            text: "Google Chrome, Microsoft Edge, Brave, Arc va Opera kabi barcha Chromium asosidagi kompyuter brauzerlarida ishlaydi.",
+            text: "Google Chrome, Microsoft Edge, Brave, Arc va Opera kabi Chromium asosidagi barcha kompyuter brauzerlarida ishlaydi.",
           },
         },
         {
           "@type": "Question",
-          name: "1.5x yoki 2x tezlikda ko'rsam ovoz ortda qolmaydimi?",
+          name: "1.5x yoki 2x tezlikda ko‘rsam, ovoz ortda qolib ketmaydimi?",
           acceptedAnswer: {
             "@type": "Answer",
-            text: "Yo'q. Ovozchi Web Audio API orqali dublyaj tezligini YouTube pleyerining joriy tezligiga avtomatik sinxronlashtirib boradi.",
+            text: "Yo‘q. Ovozchi Web Audio API orqali dublyaj tezligini YouTube pleyerining joriy tezligiga avtomatik moslab boradi.",
           },
         },
       ],

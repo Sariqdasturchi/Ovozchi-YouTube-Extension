@@ -1,20 +1,33 @@
 "use client";
 
-import { useState } from "react";
-import { motion } from "framer-motion";
-import { ArrowUpRight, Globe, Monitor, ShieldCheck, Smartphone } from "lucide-react";
+import { useEffect, useState } from "react";
+import { AnimatePresence, motion } from "framer-motion";
+import {
+  ArrowUpRight,
+  Clock,
+  Globe,
+  Monitor,
+  ShieldCheck,
+  Smartphone,
+} from "lucide-react";
 import { CHROME_WEB_STORE_URL, IS_STORE_LIVE } from "@/lib/constants";
 
-export function DownloadCtaSection() {
-  const [notice, setNotice] = useState(false);
+const BUTTON_CLASS =
+  "inline-flex h-12 items-center justify-center gap-2 rounded-full bg-[#309B42] px-8 text-sm font-semibold text-white shadow-[0_0_40px_rgba(48,155,66,0.38)] transition-colors hover:bg-[#278537]";
 
-  const handleClick = (e: React.MouseEvent<HTMLAnchorElement>) => {
-    if (!IS_STORE_LIVE) {
-      e.preventDefault();
-      setNotice(true);
-      setTimeout(() => setNotice(false), 4000);
-    }
-  };
+export function DownloadCtaSection() {
+  const [showNotice, setShowNotice] = useState(false);
+
+  // Sarlavha/navbardagi tugma shu bo'limga olib kelganda ham xabarni ko'rsatamiz.
+  useEffect(() => {
+    if (IS_STORE_LIVE) return;
+    const onHash = () => {
+      if (window.location.hash === "#yuklab-olish") setShowNotice(true);
+    };
+    onHash();
+    window.addEventListener("hashchange", onHash);
+    return () => window.removeEventListener("hashchange", onHash);
+  }, []);
 
   return (
     <section id="yuklab-olish" className="scroll-mt-20 py-20 sm:py-28">
@@ -33,38 +46,59 @@ export function DownloadCtaSection() {
 
           <div className="relative z-10 mx-auto max-w-2xl">
             <h2 className="bg-gradient-to-b from-white via-white to-zinc-400 bg-clip-text font-display text-3xl leading-tight font-semibold tracking-[-0.02em] text-transparent sm:text-4xl">
-              Bugunoq o&apos;zbek tilida tinglashni boshlang
+              Bugunoq o‘zbek tilida tinglashni boshlang
             </h2>
 
             <p className="mx-auto mt-4 max-w-lg text-sm leading-relaxed text-zinc-400 sm:text-base">
-              Ovozchi kengaytmasini bir klikda brauzeringizga qo&apos;shing va
-              xorijiy kurslarni ona tilingizda qulay o&apos;rganing.
+              Ovozchini bir bosishda brauzeringizga qo‘shing va xorijiy
+              kurslarni ona tilingizda qulay o‘rganing.
             </p>
 
             <div className="mt-9 flex justify-center">
-              <motion.a
-                href={IS_STORE_LIVE ? CHROME_WEB_STORE_URL : "#yuklab-olish"}
-                target={IS_STORE_LIVE ? "_blank" : undefined}
-                rel={IS_STORE_LIVE ? "noopener noreferrer" : undefined}
-                onClick={handleClick}
-                whileHover={{ scale: 1.02 }}
-                whileTap={{ scale: 0.98 }}
-                className="inline-flex h-12 items-center justify-center gap-2 rounded-full bg-[#309B42] px-8 text-sm font-semibold text-white shadow-[0_0_40px_rgba(48,155,66,0.38)] transition-colors hover:bg-[#278537]"
-              >
-                Chrome&apos;ga qo&apos;shish — Bepul
-                <ArrowUpRight className="size-4" />
-              </motion.a>
+              {IS_STORE_LIVE ? (
+                <motion.a
+                  href={CHROME_WEB_STORE_URL}
+                  target="_blank"
+                  rel="noopener noreferrer"
+                  whileHover={{ scale: 1.02 }}
+                  whileTap={{ scale: 0.98 }}
+                  className={BUTTON_CLASS}
+                >
+                  Ovozchini brauzerga qo‘shish — bepul
+                  <ArrowUpRight className="size-4" />
+                </motion.a>
+              ) : (
+                <motion.button
+                  type="button"
+                  onClick={() => setShowNotice(true)}
+                  whileHover={{ scale: 1.02 }}
+                  whileTap={{ scale: 0.98 }}
+                  className={BUTTON_CLASS}
+                >
+                  Ovozchini brauzerga qo‘shish — bepul
+                  <ArrowUpRight className="size-4" />
+                </motion.button>
+              )}
             </div>
 
-            {notice && (
-              <p className="mt-3 text-xs text-zinc-400">
-                Chrome Web Store havolasi{" "}
-                <code className="font-mono text-zinc-200">
-                  NEXT_PUBLIC_CHROME_STORE_URL
-                </code>{" "}
-                orqali ulanishi bilan 1 klikda o&apos;rnatish faollashadi.
-              </p>
-            )}
+            <AnimatePresence>
+              {!IS_STORE_LIVE && showNotice && (
+                <motion.p
+                  role="status"
+                  initial={{ opacity: 0, y: -6 }}
+                  animate={{ opacity: 1, y: 0 }}
+                  exit={{ opacity: 0 }}
+                  className="mx-auto mt-5 flex max-w-md items-start justify-center gap-2 text-sm leading-relaxed text-zinc-300"
+                >
+                  <Clock className="mt-1 size-3.5 shrink-0 text-[#43B856]" />
+                  <span>
+                    Ovozchi hozir Chrome Web Store’da tekshiruvdan o‘tmoqda.
+                    Tez orada shu tugma orqali uni bir bosishda qo‘shishingiz
+                    mumkin bo‘ladi.
+                  </span>
+                </motion.p>
+              )}
+            </AnimatePresence>
 
             <div className="mt-10 flex flex-wrap items-center justify-center gap-x-7 gap-y-3 text-xs text-zinc-400">
               <span className="inline-flex items-center gap-1.5">
@@ -77,11 +111,13 @@ export function DownloadCtaSection() {
               </span>
               <span className="inline-flex items-center gap-1.5">
                 <ShieldCheck className="size-3.5 text-[#43B856]" />
-                Rasmiy Chrome Web Store
+                {IS_STORE_LIVE
+                  ? "Rasmiy Chrome Web Store"
+                  : "Chrome Web Store’da tekshiruvda"}
               </span>
               <span className="inline-flex items-center gap-1.5">
                 <Smartphone className="size-3.5 text-zinc-300" />
-                Tez kunda: Telegram Mini App
+                Tez orada: Telegram Mini App
               </span>
             </div>
           </div>

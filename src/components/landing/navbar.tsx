@@ -3,19 +3,19 @@
 import { useState } from "react";
 import { motion, AnimatePresence } from "framer-motion";
 import { ArrowUpRight, Menu, X } from "lucide-react";
-import { CHROME_WEB_STORE_URL, IS_STORE_LIVE } from "@/lib/constants";
+import { INSTALL_HREF, IS_STORE_LIVE } from "@/lib/constants";
 import { OvozchiLogo } from "@/components/brand/ovozchi-logo";
 
 const NAV_LINKS = [
   { href: "#imkoniyatlar", label: "Imkoniyatlar" },
   { href: "#qanday-ishlaydi", label: "Qanday ishlaydi" },
-  { href: "#yuklab-olish", label: "O'rnatish" },
+  { href: "#yuklab-olish", label: "Qo‘shish" },
   { href: "#faq", label: "Savollar" },
 ];
 
 export function Navbar() {
   const [mobileOpen, setMobileOpen] = useState(false);
-  const ctaHref = IS_STORE_LIVE ? CHROME_WEB_STORE_URL : "#yuklab-olish";
+  const ctaLabel = "Brauzerga qo‘shish";
 
   return (
     <header className="sticky top-0 z-50 w-full border-b border-white/[0.07] bg-[#09090B]/75 backdrop-blur-xl">
@@ -45,7 +45,7 @@ export function Navbar() {
 
         <div className="hidden md:block">
           <motion.a
-            href={ctaHref}
+            href={INSTALL_HREF}
             target={IS_STORE_LIVE ? "_blank" : undefined}
             rel={IS_STORE_LIVE ? "noopener noreferrer" : undefined}
             whileHover={{ scale: 1.02 }}
@@ -53,7 +53,7 @@ export function Navbar() {
             transition={{ duration: 0.18 }}
             className="inline-flex h-9 items-center gap-1.5 rounded-full bg-[#309B42] px-4 text-xs font-semibold text-white shadow-[0_0_24px_rgba(48,155,66,0.34)] transition-colors hover:bg-[#278537]"
           >
-            Chrome&apos;ga qo&apos;shish
+            {ctaLabel}
             <ArrowUpRight className="size-3.5" />
           </motion.a>
         </div>
@@ -89,13 +89,13 @@ export function Navbar() {
                 </a>
               ))}
               <a
-                href={ctaHref}
+                href={INSTALL_HREF}
                 target={IS_STORE_LIVE ? "_blank" : undefined}
                 rel={IS_STORE_LIVE ? "noopener noreferrer" : undefined}
                 onClick={() => setMobileOpen(false)}
                 className="mt-2 inline-flex h-10 items-center justify-center gap-1.5 rounded-full bg-[#309B42] text-xs font-semibold text-white hover:bg-[#278537]"
               >
-                Chrome&apos;ga qo&apos;shish
+                {ctaLabel}
                 <ArrowUpRight className="size-3.5" />
               </a>
             </div>

@@ -1,0 +1,165 @@
+[
+ {
+  "bg": "dark",
+  "segs": [
+   [
+    0.0,
+    2.45,
+    "Eng zoʻr *IT* *darslar* — ingliz tilida."
+   ]
+  ],
+  "st": "yt"
+ },
+ {
+  "bg": "green",
+  "segs": [
+   [
+    2.78,
+    4.78,
+    "Tushunmasangiz... *oʻtkazib* *yuborasiz.*"
+   ]
+  ],
+  "fs": 84
+ },
+ {
+  "bg": "dark",
+  "segs": [
+   [
+    5.06,
+    7.36,
+    "Subtitr oʻqiysiz — kodni *koʻrmaysiz.*"
+   ]
+  ],
+  "st": "x"
+ },
+ {
+  "bg": "light",
+  "segs": [
+   [
+    7.64,
+    9.61,
+    "Avto-tarjima esa... *tushunarsiz.*"
+   ]
+  ],
+  "st": "x"
+ },
+ {
+  "bg": "green",
+  "segs": [
+   [
+    9.91,
+    13.33,
+    "Tanishing — *Ovozchi!* YouTube endi oʻzbekcha gapiradi."
+   ]
+  ],
+  "st": "logo",
+  "small": true
+ },
+ {
+  "bg": "dark",
+  "segs": [
+   [
+    13.6,
+    16.58,
+    "Bitta tugma — va video *oʻzbek* *tilida* gapira boshlaydi."
+   ]
+  ],
+  "st": "toggle",
+  "small": true
+ },
+ {
+  "bg": "light",
+  "segs": [
+   [
+    16.85,
+    20.38,
+    "Original ovoz fonda qoladi, tezlikni oshirsangiz ham — *sinxron.*"
+   ]
+  ],
+  "st": "speed",
+  "small": true
+ },
+ {
+  "bg": "dark",
+  "segs": [
+   [
+    20.65,
+    22.08,
+    "*IT* *atamalari* buzilmaydi."
+   ]
+  ],
+  "st": "terms"
+ },
+ {
+  "bg": "green",
+  "segs": [
+   [
+    22.33,
+    23.92,
+    "Reklamada oʻzi *pauza* qiladi."
+   ]
+  ],
+  "st": "pause"
+ },
+ {
+  "bg": "dark",
+  "segs": [
+   [
+    24.16,
+    26.26,
+    "Mashhur kurslar esa — *bir* *zumda* ochiladi."
+   ]
+  ],
+  "st": "bolt"
+ },
+ {
+  "bg": "green",
+  "segs": [
+   [
+    26.53,
+    27.08,
+    "Natija?"
+   ]
+  ],
+  "big": true,
+  "fs": 200
+ },
+ {
+  "bg": "dark",
+  "segs": [
+   [
+    27.37,
+    28.51,
+    "Koʻzingiz — *kodda...*"
+   ],
+   [
+    28.74,
+    30.22,
+    "qulogʻingiz — *oʻzbekchada.*"
+   ]
+  ]
+ },
+ {
+  "bg": "green",
+  "segs": [
+   [
+    30.5,
+    32.57,
+    "Ovozchi — Chrome uchun *bepul!*"
+   ]
+  ],
+  "st": "logo"
+ },
+ {
+  "bg": "dark",
+  "segs": [
+   [
+    32.84,
+    34.25,
+    "*ovozchi.uz*"
+   ]
+  ],
+  "st": "cta",
+  "end": 35.5
+ }
+]

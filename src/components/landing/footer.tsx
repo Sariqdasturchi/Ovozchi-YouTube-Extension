@@ -20,7 +20,7 @@ export function Footer() {
               Qanday ishlaydi
             </a>
             <a href="#yuklab-olish" className="transition-colors hover:text-white">
-              Yuklab olish
+              Qo‘shish
             </a>
             <a href="#faq" className="transition-colors hover:text-white">
               Savollar
@@ -33,7 +33,7 @@ export function Footer() {
 
         <div className="mt-10 flex flex-col justify-between gap-2 border-t border-white/[0.06] pt-6 text-xs text-zinc-500 sm:flex-row">
           <span>© 2026 Ovozchi. Barcha huquqlar himoyalangan.</span>
-          <span>O&apos;zbekistonda yaratilgan</span>
+          <span>O‘zbekistonda yaratilgan</span>
         </div>
       </div>
     </footer>

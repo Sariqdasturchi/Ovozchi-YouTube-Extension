@@ -5,21 +5,21 @@ import { motion } from "framer-motion";
 const STEPS = [
   {
     number: "01",
-    title: "Chrome'ga qo'shing",
+    title: "Chrome’ga qo‘shing",
     description:
-      "Chrome Web Store sahifasida bir marta «Add to Chrome» tugmasini bosing — kengaytma darhol brauzeringizga o'rnatiladi.",
+      "Chrome Web Store sahifasida «Add to Chrome» («Chrome’ga qo‘shish») tugmasini bir marta bosing — kengaytma darhol brauzeringizga o‘rnatiladi.",
   },
   {
     number: "02",
     title: "YouTube videosini oching",
     description:
-      "Istalgan xorijiy darslik, texnik kurs yoki ma'ruzani oching — pleyerda Ovozchi tugmasi avtomatik paydo bo'ladi.",
+      "Istalgan xorijiy darslik, texnik kurs yoki ma’ruzani oching — pleyerda Ovozchi tugmasi avtomatik paydo bo‘ladi.",
   },
   {
     number: "03",
     title: "Bir bosishda tinglang",
     description:
-      "Ovozchi tugmasini yoqing va videoni real vaqtda, pleyer tezligi bilan sinxron o'zbek ovozida tomosha qiling.",
+      "Ovozchi tugmasini yoqing va videoni real vaqtda, pleyer tezligiga mos o‘zbekcha ovoz bilan tomosha qiling.",
   },
 ];
 
@@ -38,8 +38,7 @@ export function HowItWorksSection() {
             3 ta oddiy qadamda ishga tushadi
           </h2>
           <p className="mt-4 text-base text-zinc-400">
-            Hech qanday arxiv, qo&apos;lda sozlash yoki texnik bilim talab
-            etilmaydi.
+            Arxivni ochish, qo‘lda sozlash yoki texnik bilim talab etilmaydi.
           </p>
         </div>
 

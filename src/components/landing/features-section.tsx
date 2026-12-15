@@ -15,37 +15,37 @@ const FEATURES = [
     icon: AudioLines,
     title: "Real vaqtda tabiiy dublyaj",
     description:
-      "Videoni yuklab olish yoki navbat kutish shart emas. Tugmani bosishingiz bilan o'zbekcha audio oqim darhol boshlanadi.",
+      "Videoni yuklab olish yoki navbat kutish shart emas. Tugmani bosishingiz bilan o‘zbekcha ovoz darhol yangray boshlaydi.",
   },
   {
     icon: BookOpenCheck,
     title: "IT atamalari aniq saqlanadi",
     description:
-      "API, React, Docker, Backend kabi xalqaro atamalarni sun'iy tarjima qilmasdan, kontekstga mos va tushunarli talaffuzda o'qiydi.",
+      "API, React, Docker, backend kabi xalqaro atamalarni zo‘rma-zo‘raki tarjima qilmay, kontekstga mos va tushunarli talaffuzda o‘qiydi.",
   },
   {
     icon: SlidersHorizontal,
-    title: "Aqlli Audio Ducking",
+    title: "Asl ovozni aqlli pasaytirish",
     description:
-      "Dublyaj paytida original spiker ovozi 15–20% gacha pasaytiriladi — jonli fon saqlanadi, o'zbekcha ovoz esa tiniq ustun turadi.",
+      "Dublyaj paytida spikerning asl ovozi 15–20% gacha pasaytiriladi (audio ducking): jonli fon saqlanib qoladi, o‘zbekcha ovoz esa tiniq va aniq eshitiladi.",
   },
   {
     icon: Gauge,
-    title: "Video tezligiga to'liq sinxron",
+    title: "Video tezligiga to‘liq mos",
     description:
-      "Darsliklarni 1.25x, 1.5x yoki 2x tezlikda ko'rasizmi? Ovozchi audio tezligini pleyer bilan bir zumda moslashtiradi.",
+      "Darsliklarni 1.25x, 1.5x yoki 2x tezlikda ko‘rasizmi? Ovozchi ovoz tezligini pleyerga bir zumda moslashtiradi.",
   },
   {
     icon: ShieldCheck,
     title: "Reklamada avtomatik pauza",
     description:
-      "YouTube reklamasi chiqqanda dublyaj o'z-o'zidan to'xtaydi, asosiy video qaytgan zahoti aniq o'sha soniyadan davom etadi.",
+      "YouTube reklamasi chiqqanda dublyaj o‘z-o‘zidan to‘xtaydi va asosiy video qaytishi bilan aynan o‘sha soniyadan davom etadi.",
   },
   {
     icon: Zap,
     title: "Tezkor bulutli kesh",
     description:
-      "Oldin tarjima qilingan ommabop kurs va ma'ruzalar keshdan bir zumda uzatiladi — har safar qayta kutish yo'q.",
+      "Avval tarjima qilingan ommabop kurs va ma’ruzalar keshdan bir zumda yuklanadi — har safar qayta kutish shart emas.",
   },
 ];
 
@@ -64,7 +64,7 @@ export function FeaturesSection() {
             Nima uchun Ovozchi?
           </h2>
           <p className="mt-4 text-base text-zinc-400">
-            Oddiy tarjimon emas — YouTube dagi uzoq darsliklar va texnik
+            Oddiy tarjimon emas — YouTube’dagi uzun darsliklar va texnik
             kurslarni charchamasdan tinglash uchun yaratilgan aniq ovoz tizimi.
           </p>
         </div>

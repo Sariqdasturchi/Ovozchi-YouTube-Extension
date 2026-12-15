@@ -3,10 +3,10 @@ import { SITE_NAME } from "@/lib/constants";
 
 export default function manifest(): MetadataRoute.Manifest {
   return {
-    name: `${SITE_NAME} — YouTube O'zbekcha Dublyaj`,
+    name: `${SITE_NAME} — YouTube o‘zbekcha dublyaj`,
     short_name: SITE_NAME,
     description:
-      "YouTube videolarini real vaqtda tabiiy o'zbek ovozida dublyaj qiluvchi Chrome kengaytmasi.",
+      "YouTube videolarini real vaqtda tabiiy o‘zbek ovozida dublyaj qiluvchi Chrome kengaytmasi.",
     start_url: "/",
     display: "standalone",
     background_color: "#09090B",
