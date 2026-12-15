@@ -96,6 +96,13 @@ export default function PrivacyPage() {
               saqlaydi va so‘rovlarni cheklash (rate limit) uchun IP
               manzilingizdan vaqtincha foydalanadi.
             </p>
+            <p>
+              Xizmatni yaxshilash uchun anonim statistika yuritamiz: qaysi
+              video (YouTube ID), qaysi ovoz va nechta jumla dublyaj
+              qilingani. Unda IP manzil, brauzer ma’lumoti yoki subtitr matni
+              saqlanmaydi. Sayt tashriflari esa cookie ishlatmaydigan Vercel
+              Analytics orqali umumiy holda hisoblanadi.
+            </p>
           </section>
 
           <section className="space-y-2.5">

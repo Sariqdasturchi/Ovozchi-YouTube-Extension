@@ -1,4 +1,5 @@
 import type { Metadata, Viewport } from "next";
+import { Analytics } from "@vercel/analytics/next";
 import { JetBrains_Mono, Plus_Jakarta_Sans, Unbounded } from "next/font/google";
 import { SITE_NAME, SITE_URL } from "@/lib/constants";
 import "./globals.css";
@@ -105,6 +106,7 @@ export default function RootLayout({
         className="min-h-full flex flex-col bg-[#09090B] text-[#FAFAFA] selection:bg-[#309B42] selection:text-white"
       >
         {children}
+        <Analytics />
       </body>
     </html>
   );
