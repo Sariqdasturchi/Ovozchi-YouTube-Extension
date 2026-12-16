@@ -1,41 +1,30 @@
 /**
- * Server-side IT & technical phonetic glossary.
- * Stays strictly on the Next.js backend so translation rules are never exposed to the extension.
+ * IT atamalari bo'yicha Gemini uchun qoida. Atamalarning o'qilishi endi
+ * deterministik tarzda `pronunciation.mjs` lug'ati orqali ovozdan oldin
+ * to'g'rilanadi, shuning uchun model atamalarni asl yozilishida qoldiradi.
+ * Server tomonida qoladi, kengaytmaga hech qachon yuborilmaydi.
  */
-export const IT_PHONETIC_GLOSSARY: Record<string, string> = {
-  API: "ey-pi-ay",
-  SDK: "es-di-key",
-  SSR: "es-es-ar",
-  CSR: "si-es-ar",
-  UI: "yu-ay",
-  UX: "yu-eks",
-  CLI: "si-el-ay",
-  SQL: "es-kyu-el",
-  JSON: "jeyson",
-  JWT: "jey-dablyu-ti",
-  HTTP: "eych-ti-ti-pi",
-  HTTPS: "eych-ti-ti-pi-es",
-  URL: "yu-ar-el",
-  HTML: "eych-ti-em-el",
-  CSS: "si-es-es",
-  React: "Reakt",
-  "Next.js": "Nekst jey-es",
-  TypeScript: "Taypskript",
-  JavaScript: "Javaskript",
-  Docker: "Doker",
-  Kubernetes: "Kubernetis",
-  Backend: "Bekend",
-  Frontend: "Frontend",
-  Deploy: "Deploy",
-  Cache: "Kesh",
-  Component: "Komponent",
-  Hook: "Xuk",
-  Middleware: "Midlver",
-  Repository: "Repozitoriy",
-};
+const KEEP_AS_IS_EXAMPLES = [
+  "React",
+  "Next.js",
+  "JSX",
+  "API",
+  "JSON",
+  "useState",
+  "props",
+  "state",
+  "username",
+  "Docker",
+  "GitHub",
+  "console.log",
+];
 
 export function buildGlossaryPromptBlock(): string {
-  return Object.entries(IT_PHONETIC_GLOSSARY)
-    .map(([term, reading]) => `- ${term} → ${reading}`)
+  return [
+    `Dasturlash atamalari, kutubxona/framework nomlari, kod identifikatorlari va qisqartmalarni TARJIMA QILMA va o'zing fonetik yozma — ularni asl inglizcha yozilishida qoldir (masalan: ${KEEP_AS_IS_EXAMPLES.join(", ")}). Ularning to'g'ri o'qilishini tizim o'zi ta'minlaydi.`,
+    `O'zbek qo'shimchasini atamaga apostrof bilan qo'sh: React'da, username'ni, props'lar.`,
+    `Oddiy so'zlarni esa o'zbekchaga tarjima qil (value → qiymat, list → ro'yxat, function → funksiya).`,
+  ]
+    .map((line) => `- ${line}`)
     .join("\n");
 }

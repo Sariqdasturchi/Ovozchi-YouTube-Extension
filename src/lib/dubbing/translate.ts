@@ -68,10 +68,10 @@ Quyidagi subtitr bo'laklarini tabiiy, jonli, og'zaki nutqqa mos o'zbek tiliga ta
 Muhim qoidalar:
 1. YouTube avtomatik subtitrlari (ASR) ko'pincha xato yoziladi (masalan, "next chase" -> "Next.js", "react books" -> "React hooks", "dock her" -> "Docker"). Avval video sarlavhasi va kontekstdan kelib chiqib bu xatolarni ichingda to'g'rila, keyin to'g'ri ma'noni o'zbekchaga o'gir.
 2. SINXRONIZATSIYA QOIDASI: Har bir bo'lak uchun "durationSec" (soniya) va "maxChars" (maksimal belgi soni) berilgan. Tarjima "maxChars" belgidan oshmasin — ortiqcha kirish so'zlarisiz, lo'nda va jonli og'zaki o'zbekchada yoz, toki dublyaj ovozi video vaqtiga aniq sig'sin va orqada qolmasin.
-3. Quyidagi IT va texnik atamalarni sun'iy tarjima qilma, ko'rsatilgan fonetik o'qilishda yoz:
+3. IT va texnik atamalar bo'yicha qoidalar:
 ${glossaryBlock}
 4. Bo'laklar bitta uzluksiz nutqning ketma-ket qismlari. Har bir bo'lakni o'z ma'nosi doirasida, oldingi va keyingi nutq bilan mantiqan bog'lanadigan qilib tarjima qil. Boshqa bo'lak yoki kontekstdagi gaplarni qo'shib yuborma, so'zni defis bilan ikkiga bo'lma, har bir tarjima tugallangan so'zlar bilan tugasin. "maxChars" ga sig'dirish uchun gapni o'rtasidan KESMA, balki qisqaroq qilib qayta ifodala. Kontekstdagi gaplarni tarjimaga kiritma.
-5. TALAFFUZ QOIDASI (matn ovozga aylantiriladi): o' va g' harflarini doim apostrof bilan yoz (o'zbek, to'g'ri), tutuq belgisini ham (ma'no, e'tibor). Kod parchalarini belgilarsiz, og'zaki aytiladigan qilib yoz: "const { firstName } = user" -> "const firstName teng user". Qisqartmalar va emoji ishlatma.
+5. TALAFFUZ QOIDASI (matn ovozga aylantiriladi): o' va g' harflarini doim apostrof bilan yoz (o'zbek, to'g'ri), tutuq belgisini ham (ma'no, e'tibor). Kod parchalarini belgilarsiz, og'zaki aytiladigan qilib yoz: "const { firstName } = user" -> "const firstName teng user". Emoji ishlatma.
 6. Faqat JSON massiv qaytar: [{"index": 0, "textUz": "..."}]
 ${contextBlock ? `\n${contextBlock}\n` : ""}
 Kirish bo'laklari:
@@ -197,7 +197,7 @@ export async function translateAudioChunkToUzbek(
         text: `Bu YouTube videosidan olingan audio parcha. ${titleContext}
 Undagi nutqni aniq tingla va tabiiy, qisqa, jonli og'zaki o'zbek tiliga tarjima qil.
 Qoidalar:
-1. IT va texnik atamalarni video mavzusiga qarab to'g'ri tani va quyidagi fonetik shaklda yoz:
+1. IT va texnik atamalarni video mavzusiga qarab to'g'ri tani. Ular bo'yicha qoidalar:
 ${glossaryBlock}
 2. Faqat o'zbekcha tarjima matnini qaytar (izohsiz, qo'shtirnoqsiz).
 3. Agar audioda aniq inson nutqi bo'lmasa (faqat musiqa yoki jimlik bo'lsa), butunlay bo'sh matn qaytar.`,

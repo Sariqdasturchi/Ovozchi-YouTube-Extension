@@ -4,6 +4,8 @@
 //
 // Plain ESM JavaScript so scripts/voice-samples.mjs can import it too.
 
+import { applyPronunciation } from "./pronunciation.mjs";
+
 /** @typedef {"ascii" | "modifier" | "cyrillic"} SpeechTextStyle */
 
 const APOSTROPHES = /[’‘`´ʻʼʹ′]/g;
@@ -124,9 +126,14 @@ function toCyrillic(text) {
  */
 export function prepareUzbekSpeechText(text, style = "ascii") {
   let out = String(text || "").replace(APOSTROPHES, "'");
+  // IT atamalari: avval butun tokenlar (useState, Next.js, JSX), so'ng
+  // camelCase bo'lingandan keyin qolgan so'zlar (first name, user).
+  out = applyPronunciation(out);
   out = codeToSpeech(out);
+  out = applyPronunciation(out);
   // Keep apostrophes only inside words (o'zi, ma'no); drop quote marks.
-  out = out.replace(/'(?![A-Za-z])|(?<![A-Za-z])'/g, "");
+  // bog', tog' kabi so'z oxiridagi g'/o' saqlanadi.
+  out = out.replace(/(?<![oOgG])'(?![A-Za-z])|(?<![A-Za-z])'/g, "");
   out = numbersToWords(out);
   out = out.replace(/\s+([,.!?:])/g, "$1").replace(/\s+/g, " ").trim();
   if (style === "modifier") return toModifierLetters(out);
