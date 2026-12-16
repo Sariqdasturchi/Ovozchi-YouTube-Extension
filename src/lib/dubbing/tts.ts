@@ -64,7 +64,8 @@ function escapeXml(text: string): string {
 
 async function synthesizeWithEdgeTts(
   textUz: string,
-  gender: "male" | "female"
+  gender: "male" | "female",
+  rate = 1
 ): Promise<string> {
   const edgeVoice =
     gender === "female" ? "uz-UZ-MadinaNeural" : "uz-UZ-SardorNeural";
@@ -78,7 +79,11 @@ async function synthesizeWithEdgeTts(
       );
       // The text goes into an SSML (XML) template, so &, < and > must be
       // escaped; otherwise Edge silently returns no audio.
-      const { audioStream } = tts.toStream(escapeXml(textUz));
+      const percent = Math.round((rate - 1) * 100);
+      const { audioStream } = tts.toStream(
+        escapeXml(textUz),
+        percent > 0 ? { rate: `+${percent}%` } : undefined
+      );
 
       const chunks: Buffer[] = [];
       await new Promise<void>((resolve, reject) => {
@@ -110,6 +115,54 @@ async function synthesizeWithEdgeTts(
       // socket already closed
     }
   }
+}
+
+// --- Ovozni video vaqtiga sig'dirish ---
+// Edge uz-UZ ovozi 1x tezlikda ~14 belgi/soniya o'qiydi.
+const EDGE_CHARS_PER_SECOND = 14;
+// Kengaytma o'zi yana 1.45x gacha tezlatadi; serverda shu oraliqda qolamiz.
+const EDGE_MAX_RATE = 1.6;
+// Audio slotdan shuncha uzun bo'lsa ham kengaytma bemalol sig'diradi.
+const FIT_TOLERANCE = 1.15;
+
+/** 48 kbit/s mono MP3 uchun audio davomiyligi (soniya). */
+function edgeMp3Seconds(dataUrl: string): number {
+  const base64 = dataUrl.slice(dataUrl.indexOf(",") + 1);
+  const bytes = Math.floor((base64.length * 3) / 4);
+  return (bytes * 8) / 48_000;
+}
+
+function clampRate(rate: number): number {
+  return Math.min(EDGE_MAX_RATE, Math.max(1, rate));
+}
+
+/**
+ * Edge TTS bilan ovoz yaratadi va u video slotiga sig'masa, tezlikni
+ * oshirib bir marta qayta yaratadi. Shunda kengaytma gapni o'rtasidan
+ * kesib keyingisiga o'tib ketmaydi.
+ */
+async function synthesizeEdgeFitted(
+  text: string,
+  gender: "male" | "female",
+  targetSeconds?: number
+): Promise<string> {
+  if (!targetSeconds || targetSeconds <= 0) {
+    return synthesizeWithEdgeTts(text, gender);
+  }
+  const estimated = text.length / EDGE_CHARS_PER_SECOND;
+  let rate = clampRate(estimated / (targetSeconds * FIT_TOLERANCE));
+  let audio = await synthesizeWithEdgeTts(text, gender, rate);
+
+  const actual = edgeMp3Seconds(audio);
+  if (actual > targetSeconds * FIT_TOLERANCE && rate < EDGE_MAX_RATE) {
+    rate = clampRate((rate * actual) / (targetSeconds * FIT_TOLERANCE));
+    try {
+      audio = await synthesizeWithEdgeTts(text, gender, rate);
+    } catch {
+      // birinchi variant qoladi
+    }
+  }
+  return audio;
 }
 
 // --- VoiceLab (https://docs.voicelab.uz) ---
@@ -220,7 +273,9 @@ async function synthesizeWithVoiceLab(
  */
 export async function synthesizeUzbekSpeech(
   textUz: string,
-  voice: VoiceOption = "edge-male"
+  voice: VoiceOption = "edge-male",
+  /** Video'dagi shu gap uchun ajratilgan vaqt (soniya), ma'lum bo'lsa. */
+  targetSeconds?: number
 ): Promise<SynthesizeResult> {
   const gender = voice.endsWith("female") ? "female" : "male";
   // Clean the text for speech: apostrophes, numbers, code symbols. VoiceLab's
@@ -250,7 +305,7 @@ export async function synthesizeUzbekSpeech(
 
   try {
     return {
-      audioDataUrl: await synthesizeWithEdgeTts(edgeText, gender),
+      audioDataUrl: await synthesizeEdgeFitted(edgeText, gender, targetSeconds),
       provider: "edge",
     };
   } catch (firstErr) {

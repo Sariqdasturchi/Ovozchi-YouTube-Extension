@@ -56,7 +56,9 @@ export async function translateSegmentsToUzbek(
 
   const segmentPayload = segments.map((s, index) => {
     const durationSec = Number(Math.max(1.2, s.end - s.start).toFixed(1));
-    const maxChars = Math.max(24, Math.round(durationSec * 14));
+    // Edge ovozi ~14 belgi/soniya o'qiydi. IT atamalari ovoz oldidan uzunroq
+    // yoziladi (JSX → "jey es eks"), shuning uchun zaxira qoldiramiz.
+    const maxChars = Math.max(22, Math.round(durationSec * 12));
     return { index, durationSec, maxChars, text: s.text };
   });
 

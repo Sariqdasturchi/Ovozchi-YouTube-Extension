@@ -332,7 +332,8 @@ export async function POST(request: NextRequest) {
         translated.map(async (seg) => {
           const { audioDataUrl, provider } = await synthesizeUzbekSpeech(
             seg.textUz,
-            voice
+            voice,
+            seg.end - seg.start
           );
           return {
             key: dubCacheKey(voice, seg.text),
