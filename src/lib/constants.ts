@@ -7,7 +7,7 @@ export const SITE_URL = (
 // Chrome Web Store sahifasi (kengaytma 2026-12-16 da tasdiqlandi).
 // Kerak bo'lsa NEXT_PUBLIC_CHROME_STORE_URL orqali almashtirish mumkin.
 const DEFAULT_CHROME_WEB_STORE_URL =
-  "https://chromewebstore.google.com/detail/iiephebiikokcnhhdkmafihpppfbhlkcd";
+  "https://chromewebstore.google.com/detail/ovozchi-%E2%80%94-youtube-ozbekch/iiephebiikocnhhdkmafihpppfbhlkcd";
 
 export const CHROME_WEB_STORE_URL = (
   process.env.NEXT_PUBLIC_CHROME_STORE_URL?.trim() ||
