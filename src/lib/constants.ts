@@ -4,11 +4,14 @@ export const SITE_URL = (
   process.env.NEXT_PUBLIC_SITE_URL || "http://localhost:3000"
 ).replace(/\/$/, "");
 
-// Chrome Web Store sahifasi. Kengaytma tasdiqlangach muhit o'zgaruvchisiga
-// to'liq havola yoziladi, masalan:
-// NEXT_PUBLIC_CHROME_STORE_URL=https://chromewebstore.google.com/detail/<ID>
+// Chrome Web Store sahifasi (kengaytma 2026-12-16 da tasdiqlandi).
+// Kerak bo'lsa NEXT_PUBLIC_CHROME_STORE_URL orqali almashtirish mumkin.
+const DEFAULT_CHROME_WEB_STORE_URL =
+  "https://chromewebstore.google.com/detail/iiephebiikokcnhhdkmafihpppfbhlkcd";
+
 export const CHROME_WEB_STORE_URL = (
-  process.env.NEXT_PUBLIC_CHROME_STORE_URL ?? ""
+  process.env.NEXT_PUBLIC_CHROME_STORE_URL?.trim() ||
+  DEFAULT_CHROME_WEB_STORE_URL
 ).trim();
 
 export const IS_STORE_LIVE = /^https:\/\//.test(CHROME_WEB_STORE_URL);
