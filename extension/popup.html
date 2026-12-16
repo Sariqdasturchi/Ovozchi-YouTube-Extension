@@ -40,16 +40,39 @@
         <span id="status" class="status">Tekshirilmoqda...</span>
       </header>
 
+      <div class="control" id="account">
+        <div class="control-row">
+          <span>Tarif</span>
+          <span id="plan-badge" class="badge">Bepul</span>
+        </div>
+        <div id="quota-text" class="quota-text">Yuklanmoqda...</div>
+        <div class="account-row">
+          <span id="account-email" class="account-email"></span>
+          <button id="auth-button" class="link-button" type="button" hidden>
+            Google bilan kirish
+          </button>
+        </div>
+        <a
+          id="upgrade-link"
+          class="upgrade"
+          href="https://ovozchi.uz/narxlar"
+          target="_blank"
+          rel="noopener noreferrer"
+          hidden
+          >Premium: tabiiy ovoz →</a
+        >
+      </div>
+
       <div class="control">
         <div class="control-row">
           <label for="voice-select">Dublyaj ovozi</label>
-          <span class="badge">Studio / Bepul</span>
+          <span class="badge">Edge / Premium</span>
         </div>
         <select id="voice-select" class="select">
           <option value="edge-male">Sardor — Erkak (Bepul)</option>
           <option value="edge-female">Madina — Ayol (Bepul)</option>
-          <option value="voicelab-male">VoiceLab — Erkak (tabiiy)</option>
-          <option value="voicelab-female">VoiceLab — Ayol (tabiiy)</option>
+          <option value="voicelab-male">VoiceLab — Erkak (Premium)</option>
+          <option value="voicelab-female">VoiceLab — Ayol (Premium)</option>
         </select>
       </div>
 
@@ -62,7 +85,7 @@
       </div>
 
       <footer class="footer">
-        <span>v1.0.0</span>
+        <span>v1.1.0</span>
         <a href="https://ovozchi.uz" target="_blank" rel="noopener noreferrer">
           ovozchi.uz ↗
         </a>

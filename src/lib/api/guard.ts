@@ -13,6 +13,8 @@ export type ApiErrorCode =
   | "PAYLOAD_TOO_LARGE"
   | "FORBIDDEN_ORIGIN"
   | "RATE_LIMITED"
+  | "LIMIT_REACHED"
+  | "PAYMENTS_NOT_READY"
   | "NO_CAPTIONS"
   | "TRANSLATION_FAILED"
   | "TTS_FAILED"
@@ -76,7 +78,7 @@ export function corsHeaders(
   const origin = request.headers.get("origin");
   const headers: Record<string, string> = {
     "Access-Control-Allow-Methods": methods,
-    "Access-Control-Allow-Headers": "Content-Type",
+    "Access-Control-Allow-Headers": "Content-Type, Authorization, X-Ovozchi-Install",
     Vary: "Origin",
   };
   if (origin && isOriginAllowed(origin)) {

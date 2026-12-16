@@ -1,6 +1,7 @@
-import { NextRequest, NextResponse } from "next/server";
+import { after, NextRequest, NextResponse } from "next/server";
 import { translateAudioChunkToUzbek } from "@/lib/dubbing/translate";
 import {
+  isVoiceLabAvailable,
   normalizeVoiceOption,
   synthesizeUzbekSpeech,
   type VoiceOption,
@@ -11,6 +12,17 @@ import {
   guardJsonRequest,
   handleRouteError,
 } from "@/lib/api/guard";
+import {
+  consumeQuota,
+  getQuotaStatus,
+  pickAllowedVoice,
+  quotaSummary,
+  resolveIdentity,
+} from "@/lib/billing/quota";
+
+/** Live mode has no caption timing: estimate speech length from the text. */
+const CHARS_PER_SECOND = 14;
+const MAX_BILLED_SECONDS = 15;
 
 export const maxDuration = 60;
 
@@ -61,7 +73,23 @@ export async function POST(request: NextRequest) {
       .replace(/\s*-\s*YouTube$/i, "")
       .trim()
       .slice(0, 200);
-    const voice: VoiceOption = normalizeVoiceOption(body.voice);
+    const identity = await resolveIdentity(request);
+    const quota = await getQuotaStatus(identity);
+    const allowedVoice = pickAllowedVoice(
+      normalizeVoiceOption(body.voice),
+      quota,
+      isVoiceLabAvailable()
+    );
+    if (!allowedVoice) {
+      throw new ApiError(
+        "LIMIT_REACHED",
+        quota.plan === "premium"
+          ? "Bugungi limit tugadi. Ertaga yana davom eting."
+          : "Bugungi bepul 30 daqiqa tugadi. Premium bilan ko'proq tinglang.",
+        402
+      );
+    }
+    const voice: VoiceOption = allowedVoice;
 
     const textUz = await translateAudioChunkToUzbek(
       audioBase64,
@@ -89,6 +117,16 @@ export async function POST(request: NextRequest) {
       );
     }
 
+    const billed = Math.min(
+      MAX_BILLED_SECONDS,
+      Math.max(1, textUz.length / CHARS_PER_SECOND)
+    );
+    const spentNatural = synthesized.provider === "voicelab" ? billed : 0;
+    const spentEdge = synthesized.provider === "voicelab" ? 0 : billed;
+    after(() =>
+      consumeQuota(identity, quota, { edgeSec: spentEdge, naturalSec: spentNatural })
+    );
+
     console.log(
       `[ovozchi-dub-audio] audio=${Math.round((audioBase64.length * 3) / 4 / 1024)}KB ` +
         `gemini=${geminiMs}ms tts=${Date.now() - t0 - geminiMs}ms total=${Date.now() - t0}ms`
@@ -98,6 +136,7 @@ export async function POST(request: NextRequest) {
         status: "ready",
         voice,
         provider: synthesized.provider,
+        quota: quotaSummary(quota, spentEdge, spentNatural),
         textUz,
         audioDataUrl: synthesized.audioDataUrl,
       },

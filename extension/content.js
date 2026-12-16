@@ -541,6 +541,13 @@
 
         if (!isActive || activeMode !== "timelock") return;
 
+        if (!result.ok && result.code === "LIMIT_REACHED") {
+          // Daily/monthly minutes are used up: stop and say why.
+          stopAllDubbing(video, null);
+          showError(btn, describeError(result));
+          return;
+        }
+
         if (!result.ok) {
           // Temporary failure: retry later instead of stopping dubbing.
           lookaheadFailures += 1;
@@ -770,6 +777,11 @@
             },
             (res) => {
               if (!isActive || activeMode !== "live-audio") return;
+              if (res && res.code === "LIMIT_REACHED") {
+                showError(btn, describeError(res));
+                stopAllDubbing(video, null);
+                return;
+              }
               if (res && res.code === "RATE_LIMITED") {
                 showError(btn, "Limit: birozdan keyin urinib ko'ring");
                 stopAllDubbing(video, null);
@@ -1155,6 +1167,8 @@
     switch (result && result.code) {
       case "RATE_LIMITED":
         return "Limit: birozdan keyin urinib ko'ring";
+      case "LIMIT_REACHED":
+        return "Bugungi daqiqalar tugadi • ovozchi.uz/narxlar";
       case "NETWORK_ERROR":
       case "TIMEOUT":
         return "Server bilan aloqa yo'q";

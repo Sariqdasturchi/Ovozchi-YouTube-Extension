@@ -33,7 +33,7 @@ const JSON_LD = {
           name: "Ovozchi kengaytmasidan foydalanish bepulmi?",
           acceptedAnswer: {
             "@type": "Answer",
-            text: "Ha, hozirgi beta bosqichida Ovozchi to‘liq bepul. Kelajakda yanada tabiiy Pro ovozlar va uzun videolar uchun qo‘shimcha tariflar ham joriy etiladi.",
+            text: "Ha. Bepul tarifda Edge ovozi bilan kuniga 30 daqiqa tinglash mumkin, ro‘yxatdan o‘tish shart emas. Tabiiy VoiceLab ovozi Premium obunada: oyiga 59 000 so‘m, 60 daqiqa. Batafsil: ovozchi.uz/narxlar.",
           },
         },
         {

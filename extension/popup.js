@@ -53,3 +53,70 @@ chrome.runtime.sendMessage({ type: "OVOZCHI_HEALTH" }, (res) => {
     chrome.storage.sync.set({ selectedVoice: voiceSelect.value });
   }
 });
+
+// --- Tarif va kirish ---
+
+const planBadge = document.getElementById("plan-badge");
+const quotaText = document.getElementById("quota-text");
+const accountEmail = document.getElementById("account-email");
+const authButton = document.getElementById("auth-button");
+const upgradeLink = document.getElementById("upgrade-link");
+let signedIn = false;
+
+function minutes(seconds) {
+  return Math.max(0, Math.floor(Number(seconds || 0) / 60));
+}
+
+function renderAccount(res) {
+  if (!res || !res.ok || !res.data) {
+    quotaText.textContent = "Tarif ma'lumotini olib bo'lmadi.";
+    authButton.hidden = true;
+    return;
+  }
+  const me = res.data;
+  signedIn = Boolean(me.signedIn);
+  const premium = me.plan === "premium";
+
+  planBadge.textContent = premium ? "Premium" : "Bepul";
+  planBadge.classList.toggle("premium", premium);
+
+  if (!me.enforced) {
+    quotaText.textContent = "Beta: hozircha limit yo'q.";
+  } else if (premium) {
+    const until = me.premiumUntil
+      ? new Date(me.premiumUntil).toLocaleDateString("uz-UZ")
+      : "";
+    quotaText.textContent =
+      `Tabiiy ovoz: ${minutes(me.naturalRemainingSec)} daqiqa qoldi` +
+      (me.extraSec ? ` (paket: ${minutes(me.extraSec)})` : "") +
+      `. Edge bugun: ${minutes(me.edgeRemainingTodaySec)} daqiqa.` +
+      (until ? ` ${until} gacha.` : "");
+  } else {
+    quotaText.textContent =
+      `Bugun ${minutes(me.edgeRemainingTodaySec)} / ` +
+      `${minutes(me.edgeDailyLimitSec)} daqiqa qoldi (Edge ovozi).`;
+  }
+
+  accountEmail.textContent = signedIn ? me.email || res.localEmail || "" : "";
+  authButton.hidden = false;
+  authButton.disabled = false;
+  authButton.textContent = signedIn ? "Chiqish" : "Google bilan kirish";
+  upgradeLink.hidden = premium;
+}
+
+function loadAccount() {
+  chrome.runtime.sendMessage({ type: "OVOZCHI_ME" }, renderAccount);
+}
+
+authButton.addEventListener("click", () => {
+  authButton.disabled = true;
+  const type = signedIn ? "OVOZCHI_SIGN_OUT" : "OVOZCHI_SIGN_IN";
+  chrome.runtime.sendMessage({ type }, (res) => {
+    if (res && res.ok === false && res.error) {
+      quotaText.textContent = res.error;
+    }
+    loadAccount();
+  });
+});
+
+loadAccount();

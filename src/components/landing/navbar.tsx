@@ -10,6 +10,7 @@ const NAV_LINKS = [
   { href: "#imkoniyatlar", label: "Imkoniyatlar" },
   { href: "#qanday-ishlaydi", label: "Qanday ishlaydi" },
   { href: "#yuklab-olish", label: "Qo‘shish" },
+  { href: "/narxlar", label: "Narxlar" },
   { href: "#faq", label: "Savollar" },
 ];
 

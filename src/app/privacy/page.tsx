@@ -41,7 +41,7 @@ export default function PrivacyPage() {
           Maxfiylik siyosati
         </h1>
         <p className="mt-3 text-sm text-zinc-400">
-          Oxirgi yangilanish: 2026-yil 14-dekabr
+          Oxirgi yangilanish: 2026-yil 16-dekabr
         </p>
 
         <div className="mt-10 space-y-8 text-sm leading-relaxed text-zinc-300">
@@ -107,10 +107,30 @@ export default function PrivacyPage() {
 
           <section className="space-y-2.5">
             <h2 className="font-display text-lg font-medium text-white">
-              3. Nimalar yig‘ilmaydi?
+              3. Tarif limiti va Google orqali kirish
             </h2>
             <p>
-              Ovozchi brauzer tarixingizni, YouTube/Google akkaunt
+              Bepul tarif limitini hisoblash uchun kengaytma o‘rnatilganda
+              tasodifiy anonim ID yaratiladi. Har bir so‘rov bilan shu ID
+              yuboriladi. Serverda IP manzilingiz ochiq holda emas, faqat
+              tuzli xesh ko‘rinishida saqlanadi. Bunga kunlik sarflangan
+              daqiqalar soni bog‘lanadi.
+            </p>
+            <p>
+              Premium uchun Google orqali kirsangiz, Supabase Auth xizmatida
+              e-pochta manzilingiz va Google hisobingiz ID si saqlanadi. Bu
+              obuna va daqiqa qoldig‘ini sizga bog‘lash uchun kerak. Biz
+              Google parolingizni, kontaktlaringizni yoki boshqa
+              ma’lumotlaringizni olmaymiz.
+            </p>
+          </section>
+
+          <section className="space-y-2.5">
+            <h2 className="font-display text-lg font-medium text-white">
+              4. Nimalar yig‘ilmaydi?
+            </h2>
+            <p>
+              Ovozchi brauzer tarixingizni, YouTube akkaunt
               ma’lumotlaringizni, parollarni, cookie fayllarni yoki shaxsiy
               xabarlaringizni yig‘maydi va saqlamaydi. Ma’lumotlar
               reklama tarmoqlariga yoki uchinchi tomon brokerlariga sotilmaydi.
@@ -119,12 +139,17 @@ export default function PrivacyPage() {
 
           <section className="space-y-2.5">
             <h2 className="font-display text-lg font-medium text-white">
-              4. Ruxsatlar (Chrome permissions)
+              5. Ruxsatlar (Chrome permissions)
             </h2>
             <ul className="list-disc space-y-1.5 pl-5 text-zinc-400">
               <li>
                 <strong className="text-zinc-200">storage</strong> — tanlangan
                 ovoz va fon balandligi sozlamalarini eslab qolish uchun;
+              </li>
+              <li>
+                <strong className="text-zinc-200">identity</strong> — faqat siz
+                «Google bilan kirish» tugmasini bosganingizda kirish oynasini
+                ochish uchun;
               </li>
               <li>
                 <strong className="text-zinc-200">youtube.com</strong> — video

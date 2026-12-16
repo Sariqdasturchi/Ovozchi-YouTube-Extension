@@ -7,6 +7,169 @@ async function getApiBase() {
   return String(apiBase || DEFAULT_API_BASE).replace(/\/$/, "");
 }
 
+// --- Anonymous install id (Bepul tarif limiti shu ID bo'yicha) ---
+
+async function getInstallId() {
+  const { installId } = await chrome.storage.local.get({ installId: "" });
+  if (installId) return installId;
+  const created = crypto.randomUUID();
+  await chrome.storage.local.set({ installId: created });
+  return created;
+}
+
+chrome.runtime.onInstalled.addListener(() => {
+  getInstallId().catch(() => {});
+});
+
+// --- Google sign-in (Supabase Auth), needed for Premium ---
+
+let authConfigPromise = null;
+
+async function getAuthConfig() {
+  if (!authConfigPromise) {
+    authConfigPromise = (async () => {
+      const apiBase = await getApiBase();
+      const res = await fetch(`${apiBase}/api/auth/config`, {
+        signal: AbortSignal.timeout(8000),
+      });
+      if (!res.ok) throw new Error("auth config failed");
+      return res.json();
+    })().catch((err) => {
+      authConfigPromise = null;
+      throw err;
+    });
+  }
+  return authConfigPromise;
+}
+
+async function saveSession(session) {
+  await chrome.storage.local.set({ authSession: session });
+}
+
+async function readSession() {
+  const { authSession } = await chrome.storage.local.get({ authSession: null });
+  return authSession;
+}
+
+function sessionFromParams(params) {
+  const accessToken = params.get("access_token");
+  const refreshToken = params.get("refresh_token");
+  if (!accessToken || !refreshToken) return null;
+  const expiresIn = Number(params.get("expires_in")) || 3600;
+  return {
+    accessToken,
+    refreshToken,
+    expiresAt: Date.now() + expiresIn * 1000,
+  };
+}
+
+async function refreshSession(session) {
+  const config = await getAuthConfig();
+  const res = await fetch(
+    `${config.supabaseUrl}/auth/v1/token?grant_type=refresh_token`,
+    {
+      method: "POST",
+      headers: {
+        apikey: config.supabaseAnonKey,
+        "Content-Type": "application/json",
+      },
+      body: JSON.stringify({ refresh_token: session.refreshToken }),
+      signal: AbortSignal.timeout(10000),
+    }
+  );
+  if (!res.ok) {
+    // Refresh token revoked or expired: sign out locally.
+    if (res.status === 400 || res.status === 401) await saveSession(null);
+    return null;
+  }
+  const data = await res.json();
+  const next = {
+    accessToken: data.access_token,
+    refreshToken: data.refresh_token,
+    expiresAt: Date.now() + (Number(data.expires_in) || 3600) * 1000,
+    email: (data.user && data.user.email) || session.email || null,
+  };
+  await saveSession(next);
+  return next;
+}
+
+let refreshPromise = null;
+
+/** Returns a valid access token, refreshing it when it is about to expire. */
+async function getAccessToken() {
+  const session = await readSession();
+  if (!session) return null;
+  if (session.expiresAt - Date.now() > 60_000) return session.accessToken;
+  if (!refreshPromise) {
+    refreshPromise = refreshSession(session)
+      .catch(() => null)
+      .finally(() => {
+        refreshPromise = null;
+      });
+  }
+  const next = await refreshPromise;
+  return next ? next.accessToken : null;
+}
+
+async function signInWithGoogle() {
+  const config = await getAuthConfig();
+  if (!config.authEnabled) {
+    return { ok: false, error: "Kirish hali yoqilmagan." };
+  }
+  const redirectTo = chrome.identity.getRedirectURL();
+  const url =
+    `${config.supabaseUrl}/auth/v1/authorize?provider=google` +
+    `&redirect_to=${encodeURIComponent(redirectTo)}`;
+
+  const resultUrl = await chrome.identity.launchWebAuthFlow({
+    url,
+    interactive: true,
+  });
+  const hash = new URL(resultUrl).hash.replace(/^#/, "");
+  const session = sessionFromParams(new URLSearchParams(hash));
+  if (!session) return { ok: false, error: "Kirish yakunlanmadi." };
+
+  // Read the email for display.
+  try {
+    const res = await fetch(`${config.supabaseUrl}/auth/v1/user`, {
+      headers: {
+        apikey: config.supabaseAnonKey,
+        Authorization: `Bearer ${session.accessToken}`,
+      },
+      signal: AbortSignal.timeout(8000),
+    });
+    if (res.ok) session.email = (await res.json()).email || null;
+  } catch {}
+
+  await saveSession(session);
+  return { ok: true, email: session.email || null };
+}
+
+async function signOut() {
+  const session = await readSession();
+  await saveSession(null);
+  if (!session) return;
+  try {
+    const config = await getAuthConfig();
+    await fetch(`${config.supabaseUrl}/auth/v1/logout`, {
+      method: "POST",
+      headers: {
+        apikey: config.supabaseAnonKey,
+        Authorization: `Bearer ${session.accessToken}`,
+      },
+      signal: AbortSignal.timeout(5000),
+    });
+  } catch {}
+}
+
+/** Headers that tell the server who is asking (for limits). */
+async function identityHeaders() {
+  const headers = { "X-Ovozchi-Install": await getInstallId() };
+  const token = await getAccessToken().catch(() => null);
+  if (token) headers.Authorization = `Bearer ${token}`;
+  return headers;
+}
+
 /**
  * POSTs JSON to the Ovozchi API with a timeout and returns a uniform result:
  * { ok, status, data, code, error }
@@ -19,7 +182,10 @@ async function postJson(path, payload, timeoutMs) {
   try {
     const response = await fetch(`${apiBase}${path}`, {
       method: "POST",
-      headers: { "Content-Type": "application/json" },
+      headers: {
+        "Content-Type": "application/json",
+        ...(await identityHeaders()),
+      },
       body: JSON.stringify(payload),
       signal: controller.signal,
     });
@@ -84,6 +250,42 @@ chrome.runtime.onMessage.addListener((message, _sender, sendResponse) => {
       },
       45000
     ).then(sendResponse);
+    return true;
+  }
+
+  if (message.type === "OVOZCHI_ME") {
+    (async () => {
+      try {
+        const apiBase = await getApiBase();
+        const res = await fetch(`${apiBase}/api/me`, {
+          headers: await identityHeaders(),
+          signal: AbortSignal.timeout(8000),
+        });
+        const data = await res.json();
+        const session = await readSession();
+        sendResponse({
+          ok: res.ok,
+          data,
+          localEmail: session ? session.email || null : null,
+        });
+      } catch {
+        sendResponse({ ok: false });
+      }
+    })();
+    return true;
+  }
+
+  if (message.type === "OVOZCHI_SIGN_IN") {
+    signInWithGoogle()
+      .then(sendResponse)
+      .catch(() =>
+        sendResponse({ ok: false, error: "Kirish bekor qilindi yoki xato." })
+      );
+    return true;
+  }
+
+  if (message.type === "OVOZCHI_SIGN_OUT") {
+    signOut().then(() => sendResponse({ ok: true }));
     return true;
   }
 

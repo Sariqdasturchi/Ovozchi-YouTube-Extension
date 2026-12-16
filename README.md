@@ -125,7 +125,32 @@ ovozchi/
 | --- | --- | --- |
 | `/api/dub` | `POST` | `videoId`, `currentTime`, `voice`, ixtiyoriy `captions` qabul qiladi; kerakli batch’ni tarjima qilib, o‘zbekcha matn va audio bilan qaytaradi |
 | `/api/dub-audio` | `POST` | Berilgan o‘zbekcha matn (`textUz`) va `voice` bo‘yicha MP3 audio (`data:audio/mp3;base64,...`) yaratadi |
+| `/api/me` | `GET` | Joriy tarif va qolgan daqiqalar (kengaytma popup’i uchun) |
+| `/api/auth/config` | `GET` | Google kirish uchun ochiq Supabase sozlamalari |
+| `/api/billing/checkout` | `POST` | To‘lovni boshlash (Payme/Click ulanmaguncha `PAYMENTS_NOT_READY`) |
+| `/api/billing/webhook/[provider]` | `POST` | Payme/Click to‘lov xabarlari uchun joy |
 | `/api/health` | `GET` | Server ishlayotganini tekshiradi (`{ service: "ovozchi-api", status: "ok", version: "1.0.0" }`) |
+
+---
+
+## Tariflar va obuna
+
+Narx va limitlar bitta joyda: `src/lib/billing/plans.ts`.
+
+| Tarif | Narx | Nima beradi |
+| --- | --- | --- |
+| Bepul | 0 so‘m | Edge ovozi, kuniga 30 daqiqa. Kirish shart emas: kengaytmaning anonim ID si va IP (kuniga 120 daqiqa) bo‘yicha hisoblanadi |
+| Premium | 59 000 so‘m/oy, 590 000 so‘m/yil | Oyiga 60 daqiqa VoiceLab ovozi, keyin Edge (kuniga 300 daqiqagacha). Google orqali kirish |
+| Paketlar | 30 daq — 35 000, 100 daq — 99 000 so‘m | Faqat Premium uchun, yonib ketmaydi |
+
+Sozlash:
+1. Supabase SQL Editor’da `supabase/billing.sql` ni ishga tushiring.
+2. Supabase → Authentication → Providers → Google’ni yoqing (Google Cloud’dagi OAuth Client ID/Secret bilan).
+3. Authentication → URL Configuration → Redirect URLs ga `https://<kengaytma-id>.chromiumapp.org/**` qo‘shing.
+4. Vercel’ga `SUPABASE_ANON_KEY` qo‘shing.
+5. Sinov uchun qo‘lda Premium berish: `select public.ovozchi_grant((select id from auth.users where email = '...'), 1, 0);`
+
+To‘lov ulash joyi: `src/lib/billing/payments.ts` (provayder interfeysi) va `/api/billing/webhook/[provider]`.
 
 ---
 
@@ -156,6 +181,12 @@ VOICELAB_TEXT_STYLE=ascii
 # Faqat serverda ishlatiladi, hech qachon NEXT_PUBLIC_ bilan boshlamang.
 SUPABASE_URL=
 SUPABASE_SERVICE_ROLE_KEY=
+# Ochiq anon/publishable kalit: kengaytmadagi Google kirish uchun
+SUPABASE_ANON_KEY=
+# Tariflar: supabase/billing.sql. Limitlarni vaqtincha o'chirish: off
+QUOTA_ENFORCE=
+# IP xeshi uchun tuz (bo'sh bo'lsa service key ishlatiladi)
+IP_HASH_SALT=
 
 # Ixtiyoriy — API faqat shu Chrome kengaytma ID'lariga ochiq bo'ladi (vergul bilan).
 # Bo'sh bo'lsa, har qanday chrome-extension:// manbasiga ruxsat beriladi.

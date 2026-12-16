@@ -6,6 +6,7 @@ import {
 import { transcribeYouTubeWithGroq } from "@/lib/dubbing/whisper";
 import { translateSegmentsToUzbek } from "@/lib/dubbing/translate";
 import {
+  isVoiceLabAvailable,
   normalizeVoiceOption,
   synthesizeUzbekSpeech,
   type TtsProvider,
@@ -17,6 +18,13 @@ import {
   type CachedDub,
 } from "@/lib/cache/dub-cache";
 import { recordDubUsage } from "@/lib/analytics/dub-usage";
+import {
+  consumeQuota,
+  getQuotaStatus,
+  pickAllowedVoice,
+  quotaSummary,
+  resolveIdentity,
+} from "@/lib/billing/quota";
 import {
   ApiError,
   corsHeaders,
@@ -34,6 +42,8 @@ const MAX_CLIENT_CAPTIONS = 12;
 const MAX_CAPTION_TEXT = 600;
 const MAX_TITLE_LENGTH = 200;
 const MAX_VIDEO_SECONDS = 12 * 60 * 60;
+/** One sentence never costs more than this many seconds of the quota. */
+const MAX_BILLED_SECONDS_PER_SEGMENT = 20;
 
 interface DubRequestBody {
   videoId?: string;
@@ -248,7 +258,26 @@ export async function POST(request: NextRequest) {
       Math.max(0, Number(body.currentTime) || 0)
     );
     const playbackRate = Math.min(2, Math.max(0.5, Number(body.playbackRate) || 1));
-    const voice: VoiceOption = normalizeVoiceOption(body.voice);
+    const requestedVoice: VoiceOption = normalizeVoiceOption(body.voice);
+
+    // Tarif: natural voice only for Premium with minutes left, else Edge.
+    const identity = await resolveIdentity(request);
+    const quota = await getQuotaStatus(identity);
+    const allowedVoice = pickAllowedVoice(
+      requestedVoice,
+      quota,
+      isVoiceLabAvailable()
+    );
+    if (!allowedVoice) {
+      throw new ApiError(
+        "LIMIT_REACHED",
+        quota.plan === "premium"
+          ? "Bugungi limit tugadi. Ertaga yana davom eting."
+          : "Bugungi bepul 30 daqiqa tugadi. Premium bilan ko'proq tinglang.",
+        402
+      );
+    }
+    const voice: VoiceOption = allowedVoice;
     const translationContext = {
       before: cleanContextText(body.contextBefore, 400),
       after: cleanContextText(body.contextAfter, 300),
@@ -403,6 +432,23 @@ export async function POST(request: NextRequest) {
     });
     const fromCache = missing.length === 0;
 
+    // Bill by video time of the dubbed sentences, split by the voice used.
+    let spentEdge = 0;
+    let spentNatural = 0;
+    for (const seg of dubbedSegments) {
+      const seconds = Math.min(
+        MAX_BILLED_SECONDS_PER_SEGMENT,
+        Math.max(0, seg.end - seg.start)
+      );
+      if (seg.provider === "voicelab") spentNatural += seconds;
+      else spentEdge += seconds;
+    }
+    if (spentEdge || spentNatural) {
+      after(() =>
+        consumeQuota(identity, quota, { edgeSec: spentEdge, naturalSec: spentNatural })
+      );
+    }
+
     if (dubbedSegments.length) {
       after(() =>
         recordDubUsage({
@@ -431,6 +477,8 @@ export async function POST(request: NextRequest) {
         source,
         cached: fromCache,
         voice,
+        requestedVoice,
+        quota: quotaSummary(quota, spentEdge, spentNatural),
         playbackRate,
         hasMore,
         nextOffsetTime,
