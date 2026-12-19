@@ -218,6 +218,39 @@ async function postJson(path, payload, timeoutMs) {
   }
 }
 
+/** GETs JSON from the Ovozchi API with identity headers (same result shape as postJson). */
+async function getJson(path, timeoutMs) {
+  const apiBase = await getApiBase();
+  try {
+    const response = await fetch(`${apiBase}${path}`, {
+      headers: await identityHeaders(),
+      signal: AbortSignal.timeout(timeoutMs),
+      cache: "no-store",
+    });
+    let data = null;
+    try {
+      data = await response.json();
+    } catch {
+      data = null;
+    }
+    return {
+      ok: response.ok,
+      status: response.status,
+      data,
+      code: data && data.code ? data.code : null,
+      error: data && data.error ? data.error : null,
+    };
+  } catch {
+    return {
+      ok: false,
+      status: 0,
+      data: null,
+      code: "NETWORK_ERROR",
+      error: "Serverga ulanib bo'lmadi.",
+    };
+  }
+}
+
 chrome.runtime.onMessage.addListener((message, _sender, sendResponse) => {
   if (message.type === "OVOZCHI_REQUEST_DUB") {
     postJson(
@@ -286,6 +319,37 @@ chrome.runtime.onMessage.addListener((message, _sender, sendResponse) => {
 
   if (message.type === "OVOZCHI_SIGN_OUT") {
     signOut().then(() => sendResponse({ ok: true }));
+    return true;
+  }
+
+  if (message.type === "OVOZCHI_PAY_OPTIONS") {
+    getJson("/api/billing/checkout", 10000).then(sendResponse);
+    return true;
+  }
+
+  if (message.type === "OVOZCHI_CHECKOUT") {
+    postJson(
+      "/api/billing/checkout",
+      { productId: message.productId, provider: message.provider },
+      15000
+    ).then(sendResponse);
+    return true;
+  }
+
+  if (message.type === "OVOZCHI_MANUAL_CLAIM") {
+    postJson(
+      "/api/billing/manual/claim",
+      { orderId: message.orderId, receipt: message.receipt || null },
+      30000
+    ).then(sendResponse);
+    return true;
+  }
+
+  if (message.type === "OVOZCHI_ORDER") {
+    getJson(
+      `/api/billing/order?id=${encodeURIComponent(String(message.orderId))}`,
+      10000
+    ).then(sendResponse);
     return true;
   }
 

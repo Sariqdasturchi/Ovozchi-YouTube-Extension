@@ -101,8 +101,17 @@ function renderAccount(res) {
   authButton.hidden = false;
   authButton.disabled = false;
   authButton.textContent = signedIn ? "Chiqish" : "Google bilan kirish";
-  upgradeLink.hidden = premium;
+  upgradeLink.hidden = false;
+  upgradeLink.textContent = premium
+    ? "Daqiqa qo'shish yoki obunani uzaytirish →"
+    : "Premium: tabiiy ovoz →";
 }
+
+upgradeLink.addEventListener("click", (event) => {
+  event.preventDefault();
+  chrome.tabs.create({ url: chrome.runtime.getURL("pay.html") });
+  window.close();
+});
 
 function loadAccount() {
   chrome.runtime.sendMessage({ type: "OVOZCHI_ME" }, renderAccount);

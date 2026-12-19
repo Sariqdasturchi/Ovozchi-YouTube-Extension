@@ -1,0 +1,1618 @@
+diff --git a/extension/background.js b/extension/background.js
+index 2fd0e1f..38831ab 100644
+--- a/extension/background.js
++++ b/extension/background.js
+@@ -218,6 +218,74 @@ async function postJson(path, payload, timeoutMs) {
+   }
+ }
+ 
++// --- Premium: o'z ovozim ---
++
++/** GET/DELETE/POST (FormData) to /api/voice*, uniform result like postJson. */
++async function voiceRequest(path, method, body, timeoutMs = 15000) {
++  const apiBase = await getApiBase();
++  try {
++    const res = await fetch(`${apiBase}${path}`, {
++      method,
++      headers: await identityHeaders(),
++      body,
++      signal: AbortSignal.timeout(timeoutMs),
++    });
++    let data = null;
++    try {
++      data = await res.json();
++    } catch {}
++    return {
++      ok: res.ok,
++      status: res.status,
++      data,
++      code: data && data.code ? data.code : null,
++      error: data && data.error ? data.error : null,
++    };
++  } catch (err) {
++    const timeout = err && (err.name === "TimeoutError" || err.name === "AbortError");
++    return {
++      ok: false,
++      status: 0,
++      data: null,
++      code: timeout ? "TIMEOUT" : "NETWORK_ERROR",
++      error: timeout ? "Server javob bermadi." : "Serverga ulanib bo'lmadi.",
++    };
++  }
++}
++
++/**
++ * Akkauntda klon ovoz bo'lsa, uni bir marta avtomatik tanlaydi
++ * (har yangi klon yoki boshqa qurilmada kirganda). Keyin foydalanuvchi
++ * boshqa ovoz tanlasa, o'sha tanlov qoladi.
++ */
++async function applyOwnVoicePreference(status) {
++  const { selectedVoice, ownVoiceSeen } = await chrome.storage.sync.get({
++    selectedVoice: "edge-male",
++    ownVoiceSeen: "",
++  });
++  if (status && status.hasVoice) {
++    const marker = status.createdAt || "1";
++    if (ownVoiceSeen !== marker) {
++      await chrome.storage.sync.set({ selectedVoice: "own", ownVoiceSeen: marker });
++    }
++  } else if (selectedVoice === "own") {
++    await chrome.storage.sync.set({ selectedVoice: "edge-male", ownVoiceSeen: "" });
++  }
++}
++
++async function refreshOwnVoice() {
++  const res = await voiceRequest("/api/voice", "GET");
++  if (res.ok && res.data) await applyOwnVoicePreference(res.data);
++  return res;
++}
++
++function base64ToBlob(base64, type) {
++  const bin = atob(base64);
++  const bytes = new Uint8Array(bin.length);
++  for (let i = 0; i < bin.length; i++) bytes[i] = bin.charCodeAt(i);
++  return new Blob([bytes], { type });
++}
++
+ chrome.runtime.onMessage.addListener((message, _sender, sendResponse) => {
+   if (message.type === "OVOZCHI_REQUEST_DUB") {
+     postJson(
+@@ -275,8 +343,41 @@ chrome.runtime.onMessage.addListener((message, _sender, sendResponse) => {
+     return true;
+   }
+ 
++  if (message.type === "OVOZCHI_VOICE_STATUS") {
++    refreshOwnVoice().then(sendResponse);
++    return true;
++  }
++
++  if (message.type === "OVOZCHI_VOICE_CLONE") {
++    (async () => {
++      const form = new FormData();
++      form.append("audio", base64ToBlob(message.audioBase64, message.mimeType), "voice");
++      form.append("consent", message.consent ? "true" : "false");
++      form.append("consentVersion", String(message.consentVersion || ""));
++      form.append("durationSec", String(message.durationSec || 0));
++      const res = await voiceRequest("/api/voice/clone", "POST", form, 70000);
++      if (res.ok) await refreshOwnVoice().catch(() => {});
++      return res;
++    })().then(sendResponse);
++    return true;
++  }
++
++  if (message.type === "OVOZCHI_VOICE_DELETE") {
++    (async () => {
++      const res = await voiceRequest("/api/voice", "DELETE");
++      if (res.ok) await applyOwnVoicePreference({ hasVoice: false });
++      return res;
++    })().then(sendResponse);
++    return true;
++  }
++
+   if (message.type === "OVOZCHI_SIGN_IN") {
+     signInWithGoogle()
++      .then(async (res) => {
++        // Akkauntdagi o'z ovozini shu qurilmada ham darhol tanlash.
++        if (res && res.ok) await refreshOwnVoice().catch(() => {});
++        return res;
++      })
+       .then(sendResponse)
+       .catch(() =>
+         sendResponse({ ok: false, error: "Kirish bekor qilindi yoki xato." })
+@@ -285,7 +386,9 @@ chrome.runtime.onMessage.addListener((message, _sender, sendResponse) => {
+   }
+ 
+   if (message.type === "OVOZCHI_SIGN_OUT") {
+-    signOut().then(() => sendResponse({ ok: true }));
++    signOut()
++      .then(() => applyOwnVoicePreference({ hasVoice: false }))
++      .then(() => sendResponse({ ok: true }));
+     return true;
+   }
+ 
+diff --git a/extension/manifest.json b/extension/manifest.json
+index dd8af61..eaede90 100644
+--- a/extension/manifest.json
++++ b/extension/manifest.json
+@@ -1,7 +1,7 @@
+ {
+   "manifest_version": 3,
+   "name": "Ovozchi — YouTube O'zbekcha Dublyaj",
+-  "version": "1.1.0",
++  "version": "1.3.0",
+   "description": "Xorijiy YouTube videolarini real vaqtda o'zbek tilida tinglang.",
+   "icons": {
+     "16": "icons/icon16.png",
+diff --git a/extension/popup.html b/extension/popup.html
+index b8a4ad3..74606e9 100644
+--- a/extension/popup.html
++++ b/extension/popup.html
+@@ -73,9 +73,23 @@
+           <option value="edge-female">Madina — Ayol (Bepul)</option>
+           <option value="voicelab-male">VoiceLab — Erkak (Premium)</option>
+           <option value="voicelab-female">VoiceLab — Ayol (Premium)</option>
++          <option value="own" disabled>Mening ovozim (Premium)</option>
+         </select>
+       </div>
+ 
++      <div class="control" id="own-voice">
++        <div class="control-row">
++          <span>Mening ovozim</span>
++          <span id="own-voice-badge" class="badge">Premium</span>
++        </div>
++        <div id="own-voice-text" class="quota-text">
++          Videolarni o'z ovozingiz bilan tinglang.
++        </div>
++        <button id="own-voice-button" class="link-button" type="button">
++          Ovozimni yozish →
++        </button>
++      </div>
++
+       <div class="control">
+         <div class="control-row">
+           <label for="ducking">Original fon ovozi</label>
+@@ -85,7 +99,7 @@
+       </div>
+ 
+       <footer class="footer">
+-        <span>v1.1.0</span>
++        <span>v1.3.0</span>
+         <a href="https://ovozchi.uz" target="_blank" rel="noopener noreferrer">
+           ovozchi.uz ↗
+         </a>
+diff --git a/extension/popup.js b/extension/popup.js
+index 2cc9c59..1e77db8 100644
+--- a/extension/popup.js
++++ b/extension/popup.js
+@@ -48,7 +48,8 @@ chrome.runtime.sendMessage({ type: "OVOZCHI_HEALTH" }, (res) => {
+     }
+   }
+   const selected = voiceSelect.options[voiceSelect.selectedIndex];
+-  if (selected && selected.disabled) {
++  // "own" holatini /api/voice javobi hal qiladi (pastda).
++  if (selected && voices[selected.value] === false) {
+     voiceSelect.value = fallbackVoice(selected.value);
+     chrome.storage.sync.set({ selectedVoice: voiceSelect.value });
+   }
+@@ -120,3 +121,37 @@ authButton.addEventListener("click", () => {
+ });
+ 
+ loadAccount();
++
++// --- Premium: o'z ovozim ---
++
++const ownVoiceText = document.getElementById("own-voice-text");
++const ownVoiceButton = document.getElementById("own-voice-button");
++const ownVoiceBadge = document.getElementById("own-voice-badge");
++const ownOption = voiceSelect.querySelector('option[value="own"]');
++
++ownVoiceButton.addEventListener("click", () => {
++  chrome.tabs.create({ url: chrome.runtime.getURL("voice.html") });
++});
++
++chrome.runtime.sendMessage({ type: "OVOZCHI_VOICE_STATUS" }, (res) => {
++  const status = res && res.ok ? res.data : null;
++  if (!status || !status.available) {
++    ownVoiceText.textContent = "Tez kunda: videolarni o'z ovozingiz bilan tinglang.";
++    ownVoiceButton.hidden = true;
++    return;
++  }
++  ownOption.disabled = !status.hasVoice;
++  if (status.hasVoice) {
++    ownVoiceBadge.textContent = "Tayyor";
++    ownVoiceBadge.classList.add("premium");
++    ownVoiceText.textContent = "Ovozingiz akkauntingizga saqlangan.";
++    ownVoiceButton.textContent = "Boshqarish →";
++  }
++  // Background kerak bo'lsa "own" ni tanlab qo'ygan: ro'yxatni yangilaymiz.
++  chrome.storage.sync.get({ selectedVoice: DEFAULT_VOICE }, ({ selectedVoice }) => {
++    voiceSelect.value = selectedVoice;
++    if (!voiceSelect.value || voiceSelect.options[voiceSelect.selectedIndex].disabled) {
++      voiceSelect.value = DEFAULT_VOICE;
++    }
++  });
++});
+diff --git a/package.json b/package.json
+index e1687a0..bc32bbc 100644
+--- a/package.json
++++ b/package.json
+@@ -7,7 +7,7 @@
+     "build": "next build",
+     "start": "next start",
+     "lint": "eslint",
+-    "build:extension": "rm -rf dist/extension && mkdir -p dist/extension && npx esbuild extension/background.js extension/content.js extension/popup.js extension/page-hook.js --outdir=dist/extension --minify --drop:console --legal-comments=none --target=chrome115 && npx esbuild extension/popup.css --outdir=dist/extension --minify && cp extension/manifest.json extension/popup.html dist/extension/ && cp -r extension/icons dist/extension/"
++    "build:extension": "rm -rf dist/extension && mkdir -p dist/extension && npx esbuild extension/background.js extension/content.js extension/popup.js extension/page-hook.js extension/voice.js --outdir=dist/extension --minify --drop:console --legal-comments=none --target=chrome115 && npx esbuild extension/popup.css extension/voice.css --outdir=dist/extension --minify && cp extension/manifest.json extension/popup.html extension/voice.html dist/extension/ && cp -r extension/icons dist/extension/"
+   },
+   "dependencies": {
+     "@base-ui/react": "^1.9.0",
+diff --git a/src/app/api/dub-audio/route.ts b/src/app/api/dub-audio/route.ts
+index 66e5471..d20d75e 100644
+--- a/src/app/api/dub-audio/route.ts
++++ b/src/app/api/dub-audio/route.ts
+@@ -1,7 +1,6 @@
+ import { after, NextRequest, NextResponse } from "next/server";
+ import { translateAudioChunkToUzbek } from "@/lib/dubbing/translate";
+ import {
+-  isVoiceLabAvailable,
+   normalizeVoiceOption,
+   synthesizeUzbekSpeech,
+   type VoiceOption,
+@@ -15,10 +14,10 @@ import {
+ import {
+   consumeQuota,
+   getQuotaStatus,
+-  pickAllowedVoice,
+   quotaSummary,
+   resolveIdentity,
+ } from "@/lib/billing/quota";
++import { chooseVoice } from "@/lib/voice/select";
+ 
+ /** Live mode has no caption timing: estimate speech length from the text. */
+ const CHARS_PER_SECOND = 14;
+@@ -75,10 +74,10 @@ export async function POST(request: NextRequest) {
+       .slice(0, 200);
+     const identity = await resolveIdentity(request);
+     const quota = await getQuotaStatus(identity);
+-    const allowedVoice = pickAllowedVoice(
++    const { voice: allowedVoice, ownVoiceId } = await chooseVoice(
+       normalizeVoiceOption(body.voice),
+-      quota,
+-      isVoiceLabAvailable()
++      identity,
++      quota
+     );
+     if (!allowedVoice) {
+       throw new ApiError(
+@@ -107,7 +106,7 @@ export async function POST(request: NextRequest) {
+ 
+     let synthesized;
+     try {
+-      synthesized = await synthesizeUzbekSpeech(textUz, voice);
++      synthesized = await synthesizeUzbekSpeech(textUz, voice, undefined, ownVoiceId);
+     } catch (err) {
+       console.warn("[ovozchi-dub-audio] TTS failed:", err);
+       throw new ApiError(
+@@ -121,8 +120,8 @@ export async function POST(request: NextRequest) {
+       MAX_BILLED_SECONDS,
+       Math.max(1, textUz.length / CHARS_PER_SECOND)
+     );
+-    const spentNatural = synthesized.provider === "voicelab" ? billed : 0;
+-    const spentEdge = synthesized.provider === "voicelab" ? 0 : billed;
++    const spentNatural = synthesized.provider === "edge" ? 0 : billed;
++    const spentEdge = synthesized.provider === "edge" ? billed : 0;
+     after(() =>
+       consumeQuota(identity, quota, { edgeSec: spentEdge, naturalSec: spentNatural })
+     );
+diff --git a/src/app/api/dub/route.ts b/src/app/api/dub/route.ts
+index baffa40..583e4ce 100644
+--- a/src/app/api/dub/route.ts
++++ b/src/app/api/dub/route.ts
+@@ -6,7 +6,6 @@ import {
+ import { transcribeYouTubeWithGroq } from "@/lib/dubbing/whisper";
+ import { translateSegmentsToUzbek } from "@/lib/dubbing/translate";
+ import {
+-  isVoiceLabAvailable,
+   normalizeVoiceOption,
+   synthesizeUzbekSpeech,
+   type TtsProvider,
+@@ -21,7 +20,6 @@ import { recordDubUsage } from "@/lib/analytics/dub-usage";
+ import {
+   consumeQuota,
+   getQuotaStatus,
+-  pickAllowedVoice,
+   quotaSummary,
+   resolveIdentity,
+ } from "@/lib/billing/quota";
+@@ -31,6 +29,7 @@ import {
+   guardJsonRequest,
+   handleRouteError,
+ } from "@/lib/api/guard";
++import { chooseVoice } from "@/lib/voice/select";
+ 
+ // Whisper fast-start + background full transcription (via after()) needs
+ // more than the platform default. Lower it if your Vercel plan does not allow it.
+@@ -263,10 +262,10 @@ export async function POST(request: NextRequest) {
+     // Tarif: natural voice only for Premium with minutes left, else Edge.
+     const identity = await resolveIdentity(request);
+     const quota = await getQuotaStatus(identity);
+-    const allowedVoice = pickAllowedVoice(
++    const { voice: allowedVoice, ownVoiceId } = await chooseVoice(
+       requestedVoice,
+-      quota,
+-      isVoiceLabAvailable()
++      identity,
++      quota
+     );
+     if (!allowedVoice) {
+       throw new ApiError(
+@@ -278,6 +277,10 @@ export async function POST(request: NextRequest) {
+       );
+     }
+     const voice: VoiceOption = allowedVoice;
++    // O'z ovozi foydalanuvchining shaxsiy ma'lumoti: umumiy keshga yozilmaydi
++    // va undan o'qilmaydi (kalit klon id bo'yicha, boshqa odamga chiqmaydi).
++    const isOwnVoice = voice === "own";
++    const cacheVoiceKey = isOwnVoice ? `own:${ownVoiceId}` : voice;
+     const translationContext = {
+       before: cleanContextText(body.contextBefore, 400),
+       after: cleanContextText(body.contextAfter, 300),
+@@ -324,11 +327,13 @@ export async function POST(request: NextRequest) {
+ 
+     // Per-sentence cache: only sentences never dubbed before go to Gemini/TTS.
+     const cacheStore = getDubCacheStore();
+-    const keys = upcoming.map((seg) => dubCacheKey(voice, seg.text));
+-    const cachedByKey = await cacheStore.getMany(keys).catch((err) => {
+-      console.warn("[ovozchi-dub] cache read failed:", err);
+-      return new Map<string, CachedDub>();
+-    });
++    const keys = upcoming.map((seg) => dubCacheKey(cacheVoiceKey, seg.text));
++    const cachedByKey = isOwnVoice
++      ? new Map<string, CachedDub>()
++      : await cacheStore.getMany(keys).catch((err) => {
++          console.warn("[ovozchi-dub] cache read failed:", err);
++          return new Map<string, CachedDub>();
++        });
+ 
+     const missing = upcoming.filter((_, i) => !cachedByKey.has(keys[i]));
+     const freshByKey = new Map<string, CachedDub>();
+@@ -362,10 +367,11 @@ export async function POST(request: NextRequest) {
+           const { audioDataUrl, provider } = await synthesizeUzbekSpeech(
+             seg.textUz,
+             voice,
+-            seg.end - seg.start
++            seg.end - seg.start,
++            ownVoiceId
+           );
+           return {
+-            key: dubCacheKey(voice, seg.text),
++            key: dubCacheKey(cacheVoiceKey, seg.text),
+             value: {
+               textUz: seg.textUz,
+               audioDataUrl,
+@@ -384,7 +390,7 @@ export async function POST(request: NextRequest) {
+       for (const r of results) {
+         if (r.status !== "fulfilled") continue;
+         freshByKey.set(r.value.key, r.value.value);
+-        if (voice.startsWith(r.value.value.provider)) {
++        if (!isOwnVoice && voice.startsWith(r.value.value.provider)) {
+           toCache.set(r.value.key, r.value.value);
+         }
+       }
+@@ -440,7 +446,7 @@ export async function POST(request: NextRequest) {
+         MAX_BILLED_SECONDS_PER_SEGMENT,
+         Math.max(0, seg.end - seg.start)
+       );
+-      if (seg.provider === "voicelab") spentNatural += seconds;
++      if (seg.provider !== "edge") spentNatural += seconds;
+       else spentEdge += seconds;
+     }
+     if (spentEdge || spentNatural) {
+diff --git a/src/app/api/health/route.ts b/src/app/api/health/route.ts
+index 630c478..297298d 100644
+--- a/src/app/api/health/route.ts
++++ b/src/app/api/health/route.ts
+@@ -1,6 +1,7 @@
+ import { NextRequest, NextResponse } from "next/server";
+ import { corsHeaders } from "@/lib/api/guard";
+ import { isVoiceLabAvailable } from "@/lib/dubbing/tts";
++import { isElevenLabsAvailable } from "@/lib/voice/elevenlabs";
+ import { isPersistentCacheEnabled } from "@/lib/cache/dub-cache";
+ 
+ export async function OPTIONS(request: NextRequest) {
+@@ -22,6 +23,7 @@ export async function GET(request: NextRequest) {
+         "edge-female": true,
+         "voicelab-male": isVoiceLabAvailable(),
+         "voicelab-female": isVoiceLabAvailable(),
++        own: isElevenLabsAvailable(),
+       },
+     },
+     { headers: corsHeaders(request, "GET, OPTIONS") }
+diff --git a/src/app/privacy/page.tsx b/src/app/privacy/page.tsx
+index afc9336..5029bd0 100644
+--- a/src/app/privacy/page.tsx
++++ b/src/app/privacy/page.tsx
+@@ -125,6 +125,23 @@ export default function PrivacyPage() {
+             </p>
+           </section>
+ 
++          <section className="space-y-2.5">
++            <h2 className="font-display text-lg font-medium text-white">
++              3.1. «Mening ovozim» (Premium)
++            </h2>
++            <p>
++              Agar o‘zingiz «Mening ovozim» sahifasida rozilik belgisini
++              qo‘yib matn o‘qisangiz, mikrofon faqat yozish tugmasini
++              bosganingizda yoqiladi. Yozuv to‘g‘ridan-to‘g‘ri ElevenLabs
++              xizmatiga ovoz nusxasi (klon) yaratish uchun yuboriladi va
++              Ovozchi serverida saqlanmaydi. Bizda faqat klon ID si, rozilik
++              vaqti va IP manzilning xeshi saqlanadi. Ovoz nusxasi faqat
++              sizning akkauntingiz uchun video dublyajida ishlatiladi va
++              boshqa foydalanuvchilarga berilmaydi. «Ovozimni o‘chirish»
++              tugmasi uni ElevenLabs va Ovozchi bazasidan butunlay o‘chiradi.
++            </p>
++          </section>
++
+           <section className="space-y-2.5">
+             <h2 className="font-display text-lg font-medium text-white">
+               4. Nimalar yig‘ilmaydi?
+diff --git a/src/lib/api/guard.ts b/src/lib/api/guard.ts
+index a722893..e148349 100644
+--- a/src/lib/api/guard.ts
++++ b/src/lib/api/guard.ts
+@@ -19,6 +19,14 @@ export type ApiErrorCode =
+   | "TRANSLATION_FAILED"
+   | "TTS_FAILED"
+   | "UPSTREAM_ERROR"
++  | "AUTH_REQUIRED"
++  | "PREMIUM_REQUIRED"
++  | "CONSENT_REQUIRED"
++  | "CONSENT_OUTDATED"
++  | "BAD_DURATION"
++  | "VOICE_UNAVAILABLE"
++  | "VOICE_REJECTED"
++  | "VOICE_DAILY_LIMIT"
+   | "INTERNAL_ERROR";
+ 
+ export class ApiError extends Error {
+diff --git a/src/lib/billing/quota.ts b/src/lib/billing/quota.ts
+index 5ec0198..232e044 100644
+--- a/src/lib/billing/quota.ts
++++ b/src/lib/billing/quota.ts
+@@ -37,7 +37,7 @@ export interface QuotaStatus {
+   signedIn: boolean;
+   email: string | null;
+   premiumUntil: string | null;
+-  /** Natural (VoiceLab) seconds left: monthly allowance + packs. */
++  /** Natural (VoiceLab / own voice) seconds left: monthly allowance + packs. */
+   naturalRemainingSec: number;
+   naturalMonthlyLimitSec: number;
+   naturalMonthlyUsedSec: number;
+@@ -189,9 +189,11 @@ export function pickAllowedVoice(
+   naturalAvailable: boolean
+ ): VoiceOption | null {
+   const female = requested.endsWith("female");
+-  const wantsNatural = requested.startsWith("voicelab");
++  const wantsNatural = requested.startsWith("voicelab") || requested === "own";
+   if (
+     wantsNatural &&
++    // O'z ovozi faqat kirgan foydalanuvchiga (klon uning akkauntiga bog'langan).
++    (requested !== "own" || status.signedIn) &&
+     naturalAvailable &&
+     (!status.enforced || (status.plan === "premium" && status.naturalRemainingSec > 0))
+   ) {
+diff --git a/src/lib/dubbing/tts.ts b/src/lib/dubbing/tts.ts
+index d24b225..ea3bf0e 100644
+--- a/src/lib/dubbing/tts.ts
++++ b/src/lib/dubbing/tts.ts
+@@ -1,5 +1,9 @@
+ import { MsEdgeTTS, OUTPUT_FORMAT } from "msedge-tts";
+ import { withTimeout } from "@/lib/api/guard";
++import {
++  isElevenLabsAvailable,
++  synthesizeWithElevenLabs,
++} from "@/lib/voice/elevenlabs";
+ import {
+   parseSpeechTextStyle,
+   prepareUzbekSpeechText,
+@@ -9,9 +13,11 @@ export type VoiceOption =
+   | "edge-male"
+   | "edge-female"
+   | "voicelab-male"
+-  | "voicelab-female";
++  | "voicelab-female"
++  /** Premium: foydalanuvchining o'z klon ovozi (ElevenLabs). */
++  | "own";
+ 
+-export type TtsProvider = "edge" | "voicelab";
++export type TtsProvider = "edge" | "voicelab" | "elevenlabs";
+ 
+ export interface SynthesizeResult {
+   audioDataUrl: string;
+@@ -23,6 +29,7 @@ const VALID_VOICES = new Set<VoiceOption>([
+   "edge-female",
+   "voicelab-male",
+   "voicelab-female",
++  "own",
+ ]);
+ 
+ const EDGE_TIMEOUT_MS = 12_000;
+@@ -275,13 +282,32 @@ export async function synthesizeUzbekSpeech(
+   textUz: string,
+   voice: VoiceOption = "edge-male",
+   /** Video'dagi shu gap uchun ajratilgan vaqt (soniya), ma'lum bo'lsa. */
+-  targetSeconds?: number
++  targetSeconds?: number,
++  /** voice === "own" bo'lsa: foydalanuvchining ElevenLabs voice_id si. */
++  ownVoiceId?: string
+ ): Promise<SynthesizeResult> {
+   const gender = voice.endsWith("female") ? "female" : "male";
+   // Clean the text for speech: apostrophes, numbers, code symbols. VoiceLab's
+   // spelling style is configurable until we pick the one that sounds best.
+   const edgeText = prepareUzbekSpeechText(textUz, "ascii") || textUz;
+ 
++  if (voice === "own" && ownVoiceId && isElevenLabsAvailable()) {
++    try {
++      return {
++        audioDataUrl: await synthesizeWithElevenLabs(
++          prepareUzbekSpeechText(
++            textUz,
++            parseSpeechTextStyle(process.env.ELEVENLABS_TEXT_STYLE)
++          ) || textUz,
++          ownVoiceId
++        ),
++        provider: "elevenlabs",
++      };
++    } catch (err) {
++      console.warn("[ovozchi-tts] ElevenLabs (own voice) failed, using Edge TTS:", err);
++    }
++  }
++
+   if (voice === "voicelab-male" || voice === "voicelab-female") {
+     const apiKey = getVoiceLabKey();
+     if (apiKey && isVoiceLabAvailable()) {
+diff --git a/src/lib/supabase/rest.ts b/src/lib/supabase/rest.ts
+index 2787743..27bcf26 100644
+--- a/src/lib/supabase/rest.ts
++++ b/src/lib/supabase/rest.ts
+@@ -108,3 +108,34 @@ export async function getUserFromAccessToken(
+   userCache.set(accessToken, { user, until: now + USER_CACHE_MS });
+   return user;
+ }
++
++/**
++ * Plain PostgREST call on a table, e.g.
++ * supabaseTable("GET", "voice_clones?user_id=eq.<id>&select=*").
++ * Returns parsed JSON rows for GET / return=representation, else null.
++ */
++export async function supabaseTable<T = unknown>(
++  method: "GET" | "POST" | "PATCH" | "DELETE",
++  pathAndQuery: string,
++  body?: unknown,
++  prefer?: string
++): Promise<T | null> {
++  const config = getSupabaseServerConfig();
++  if (!config) throw new Error("Supabase is not configured");
++  const res = await fetch(`${config.url}/rest/v1/${pathAndQuery}`, {
++    method,
++    headers: {
++      ...serviceHeaders(config.key),
++      ...(prefer ? { Prefer: prefer } : {}),
++    },
++    body: body === undefined ? undefined : JSON.stringify(body),
++    signal: AbortSignal.timeout(REQUEST_TIMEOUT_MS),
++    cache: "no-store",
++  });
++  if (!res.ok) {
++    const text = await res.text().catch(() => "");
++    throw new Error(`${method} ${pathAndQuery.split("?")[0]} failed (${res.status}): ${text.slice(0, 200)}`);
++  }
++  const text = await res.text();
++  return text ? (JSON.parse(text) as T) : null;
++}
+diff --git a/extension/voice.css b/extension/voice.css
+new file mode 100644
+index 0000000..dbb9e8d
+--- /dev/null
++++ b/extension/voice.css
+@@ -0,0 +1,32 @@
++* { box-sizing: border-box; margin: 0; padding: 0; }
++body {
++  background: #09090b;
++  background-image: radial-gradient(ellipse 90% 40% at 50% -10%, rgba(48,155,66,.22) 0%, transparent 75%);
++  color: #fafafa;
++  font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", sans-serif;
++  min-height: 100vh;
++}
++.page { max-width: 640px; margin: 0 auto; padding: 40px 20px 60px; display: flex; flex-direction: column; gap: 18px; }
++.brand { color: #43b856; font-weight: 700; font-size: 14px; }
++h1 { font-size: 28px; letter-spacing: -.02em; margin: 4px 0 8px; }
++h2 { font-size: 15px; margin: 18px 0 8px; }
++h2:first-child { margin-top: 0; }
++.lead, .muted { color: #a1a1aa; font-size: 14px; line-height: 1.5; }
++.card { background: #18181b; border: 1px solid #27272a; border-radius: 14px; padding: 20px; font-size: 14px; line-height: 1.5; }
++.consent { display: flex; gap: 10px; align-items: flex-start; font-size: 13px; color: #d4d4d8; cursor: pointer; }
++.consent input { margin-top: 3px; accent-color: #309b42; }
++blockquote { font-size: 19px; line-height: 1.6; background: #0f0f11; border-left: 3px solid #309b42; border-radius: 8px; padding: 16px 18px; margin: 12px 0 16px; }
++.row { display: flex; gap: 10px; align-items: center; flex-wrap: wrap; margin-top: 10px; }
++button { font: inherit; font-weight: 600; font-size: 14px; border: 1px solid #309b42; background: #309b42; color: #fff; border-radius: 10px; padding: 10px 16px; cursor: pointer; }
++button:hover:not(:disabled) { background: #278537; }
++button:disabled { opacity: .45; cursor: default; }
++button.secondary { background: transparent; color: #fafafa; border-color: #3f3f46; }
++button.danger { background: transparent; color: #fca5a5; border-color: #7f1d1d; }
++button.recording { background: #b91c1c; border-color: #b91c1c; }
++.timer { font-variant-numeric: tabular-nums; color: #a1a1aa; }
++.meter { height: 6px; background: #27272a; border-radius: 3px; overflow: hidden; margin-top: 12px; }
++#meter-bar { height: 100%; width: 0; background: #43b856; transition: width .08s; }
++audio { width: 100%; margin-top: 6px; }
++.message { font-size: 14px; min-height: 20px; color: #a1a1aa; }
++.message.error { color: #fca5a5; }
++.message.ok { color: #86efac; }
+diff --git a/extension/voice.html b/extension/voice.html
+new file mode 100644
+index 0000000..36f65d7
+--- /dev/null
++++ b/extension/voice.html
+@@ -0,0 +1,66 @@
++<!doctype html>
++<html lang="uz">
++  <head>
++    <meta charset="UTF-8" />
++    <meta name="viewport" content="width=device-width, initial-scale=1.0" />
++    <title>Mening ovozim — Ovozchi</title>
++    <link rel="stylesheet" href="voice.css" />
++  </head>
++  <body>
++    <main class="page">
++      <header>
++        <div class="brand">Ovozchi</div>
++        <h1>Mening ovozim</h1>
++        <p class="lead">
++          Matnni o'qib bering, Ovozchi videolarni sizning ovozingiz bilan
++          dublyaj qiladi. Ovoz akkauntingizga saqlanadi va har kirganda
++          avtomatik tanlanadi.
++        </p>
++      </header>
++
++      <section id="state" class="card">Yuklanmoqda...</section>
++
++      <section id="saved" class="card" hidden>
++        <h2>Ovozingiz tayyor ✓</h2>
++        <p id="saved-text" class="muted"></p>
++        <div class="row">
++          <button id="rerecord" type="button" class="secondary">Qayta yozish</button>
++          <button id="delete" type="button" class="danger">Ovozimni o'chirish</button>
++        </div>
++      </section>
++
++      <section id="recorder" class="card" hidden>
++        <h2>1. Rozilik</h2>
++        <label class="consent">
++          <input id="consent" type="checkbox" />
++          <span id="consent-text"></span>
++        </label>
++
++        <h2>2. Tinch joyda shu matnni o'qing</h2>
++        <p class="muted">
++          Mikrofonga 20–30 sm masofada, odatdagi ovozingizda, shoshilmasdan
++          o'qing. Kamida 15 soniya kerak.
++        </p>
++        <blockquote id="script"></blockquote>
++
++        <div class="row">
++          <button id="record" type="button" disabled>🎙 Yozishni boshlash</button>
++          <span id="timer" class="timer">0:00</span>
++        </div>
++        <div id="meter" class="meter"><div id="meter-bar"></div></div>
++
++        <div id="review" hidden>
++          <h2>3. Tinglab ko'ring va yuboring</h2>
++          <audio id="playback" controls></audio>
++          <div class="row">
++            <button id="send" type="button">Ovozimni saqlash</button>
++            <button id="retry" type="button" class="secondary">Qayta yozish</button>
++          </div>
++        </div>
++      </section>
++
++      <p id="message" class="message" role="status"></p>
++    </main>
++    <script src="voice.js"></script>
++  </body>
++</html>
+diff --git a/extension/voice.js b/extension/voice.js
+new file mode 100644
+index 0000000..c1b397f
+--- /dev/null
++++ b/extension/voice.js
+@@ -0,0 +1,233 @@
++// Premium "Mening ovozim": matnni o'qib, ovozni klon qilish uchun yuborish.
++// Yozuv faqat brauzer xotirasida turadi va to'g'ridan-to'g'ri serverga ketadi.
++
++const MIN_SECONDS = 15;
++const MAX_SECONDS = 45;
++
++const $ = (id) => document.getElementById(id);
++const stateEl = $("state");
++const savedEl = $("saved");
++const recorderEl = $("recorder");
++const consentEl = $("consent");
++const recordBtn = $("record");
++const timerEl = $("timer");
++const meterBar = $("meter-bar");
++const reviewEl = $("review");
++const playback = $("playback");
++const sendBtn = $("send");
++const messageEl = $("message");
++
++let status = null;
++let recorder = null;
++let stream = null;
++let chunks = [];
++let startedAt = 0;
++let durationSec = 0;
++let tick = null;
++let audioCtx = null;
++let recordedBlob = null;
++
++function say(text, kind = "") {
++  messageEl.textContent = text || "";
++  messageEl.className = `message ${kind}`;
++}
++
++function send(message) {
++  return new Promise((resolve) => chrome.runtime.sendMessage(message, resolve));
++}
++
++function fmt(sec) {
++  const s = Math.floor(sec);
++  return `${Math.floor(s / 60)}:${String(s % 60).padStart(2, "0")}`;
++}
++
++function showRecorder() {
++  savedEl.hidden = true;
++  recorderEl.hidden = false;
++  reviewEl.hidden = true;
++  recordedBlob = null;
++  say("");
++}
++
++async function load() {
++  const [voiceRes, meRes] = await Promise.all([
++    send({ type: "OVOZCHI_VOICE_STATUS" }),
++    send({ type: "OVOZCHI_ME" }),
++  ]);
++  status = voiceRes && voiceRes.ok ? voiceRes.data : null;
++  const me = meRes && meRes.ok ? meRes.data : null;
++
++  if (!status) {
++    stateEl.textContent = "Serverga ulanib bo'lmadi. Keyinroq qayta urinib ko'ring.";
++    return;
++  }
++  if (!status.available) {
++    stateEl.textContent = "Bu imkoniyat tez kunda ishga tushadi.";
++    return;
++  }
++  if (!status.signedIn) {
++    stateEl.textContent =
++      "Avval Ovozchi oynasida \"Google bilan kirish\" tugmasini bosing, keyin bu sahifani yangilang.";
++    return;
++  }
++  if (me && me.enforced && me.plan !== "premium" && !status.hasVoice) {
++    stateEl.innerHTML =
++      'O\'z ovozingiz bilan dublyaj Premium tarifda. <a href="https://ovozchi.uz/narxlar" target="_blank" rel="noopener" style="color:#43b856">Premium olish →</a>';
++    return;
++  }
++
++  stateEl.hidden = true;
++  $("consent-text").textContent = status.consentText;
++  $("script").textContent = status.script;
++
++  if (status.hasVoice) {
++    savedEl.hidden = false;
++    recorderEl.hidden = true;
++    const date = status.createdAt
++      ? new Date(status.createdAt).toLocaleDateString("uz-UZ")
++      : "";
++    $("saved-text").textContent =
++      `Ovozingiz ${date} da saqlangan va Ovozchi oynasida "Mening ovozim" tanlangan. ` +
++      "Videolar endi sizning ovozingiz bilan dublyaj qilinadi (Premium daqiqalaridan).";
++  } else {
++    showRecorder();
++  }
++}
++
++consentEl.addEventListener("change", () => {
++  recordBtn.disabled = !consentEl.checked;
++});
++
++function stopStream() {
++  if (stream) stream.getTracks().forEach((t) => t.stop());
++  stream = null;
++  if (audioCtx) audioCtx.close().catch(() => {});
++  audioCtx = null;
++  clearInterval(tick);
++  meterBar.style.width = "0";
++}
++
++function startMeter() {
++  audioCtx = new AudioContext();
++  const analyser = audioCtx.createAnalyser();
++  analyser.fftSize = 512;
++  audioCtx.createMediaStreamSource(stream).connect(analyser);
++  const data = new Uint8Array(analyser.fftSize);
++  const draw = () => {
++    if (!audioCtx) return;
++    analyser.getByteTimeDomainData(data);
++    let peak = 0;
++    for (const v of data) peak = Math.max(peak, Math.abs(v - 128));
++    meterBar.style.width = `${Math.min(100, (peak / 128) * 160)}%`;
++    requestAnimationFrame(draw);
++  };
++  draw();
++}
++
++async function startRecording() {
++  say("");
++  try {
++    stream = await navigator.mediaDevices.getUserMedia({
++      audio: { echoCancellation: true, noiseSuppression: true, channelCount: 1 },
++    });
++  } catch (err) {
++    say(
++      "Mikrofonga ruxsat berilmadi. Manzil satridagi 🔒 belgisidan mikrofonni yoqing va qayta urinib ko'ring.",
++      "error"
++    );
++    return;
++  }
++
++  const mimeType = MediaRecorder.isTypeSupported("audio/webm;codecs=opus")
++    ? "audio/webm;codecs=opus"
++    : "audio/webm";
++  chunks = [];
++  recorder = new MediaRecorder(stream, { mimeType, audioBitsPerSecond: 96000 });
++  recorder.ondataavailable = (e) => e.data.size && chunks.push(e.data);
++  recorder.onstop = onStopped;
++  recorder.start(250);
++  startedAt = performance.now();
++  startMeter();
++
++  recordBtn.textContent = "⏹ To'xtatish";
++  recordBtn.classList.add("recording");
++  reviewEl.hidden = true;
++  tick = setInterval(() => {
++    const sec = (performance.now() - startedAt) / 1000;
++    timerEl.textContent = `${fmt(sec)} / ${fmt(MAX_SECONDS)}`;
++    if (sec >= MAX_SECONDS) recorder.stop();
++  }, 200);
++}
++
++function onStopped() {
++  durationSec = (performance.now() - startedAt) / 1000;
++  stopStream();
++  recordBtn.textContent = "🎙 Yozishni boshlash";
++  recordBtn.classList.remove("recording");
++  timerEl.textContent = fmt(durationSec);
++
++  if (durationSec < MIN_SECONDS) {
++    say(`Yozuv juda qisqa (${Math.round(durationSec)} s). Matnni to'liq o'qing.`, "error");
++    return;
++  }
++  recordedBlob = new Blob(chunks, { type: "audio/webm" });
++  playback.src = URL.createObjectURL(recordedBlob);
++  reviewEl.hidden = false;
++  say("Tinglab ko'ring. Ovoz aniq bo'lsa, saqlang.");
++}
++
++recordBtn.addEventListener("click", () => {
++  if (recorder && recorder.state === "recording") recorder.stop();
++  else startRecording();
++});
++
++$("retry").addEventListener("click", () => {
++  reviewEl.hidden = true;
++  recordedBlob = null;
++  say("");
++});
++
++function blobToBase64(blob) {
++  return new Promise((resolve, reject) => {
++    const reader = new FileReader();
++    reader.onload = () => resolve(String(reader.result).split(",")[1] || "");
++    reader.onerror = reject;
++    reader.readAsDataURL(blob);
++  });
++}
++
++sendBtn.addEventListener("click", async () => {
++  if (!recordedBlob || !consentEl.checked) return;
++  sendBtn.disabled = true;
++  say("Ovozingiz tayyorlanmoqda, bu 10–30 soniya olishi mumkin...");
++  const res = await send({
++    type: "OVOZCHI_VOICE_CLONE",
++    audioBase64: await blobToBase64(recordedBlob),
++    mimeType: "audio/webm",
++    durationSec: Math.round(durationSec * 10) / 10,
++    consent: true,
++    consentVersion: status.consentVersion,
++  });
++  sendBtn.disabled = false;
++  if (!res || !res.ok) {
++    say((res && res.error) || "Saqlab bo'lmadi. Qayta urinib ko'ring.", "error");
++    return;
++  }
++  say("Tayyor! Endi YouTube'da videoni oching va dublyajni yoqing.", "ok");
++  await load();
++});
++
++$("rerecord").addEventListener("click", showRecorder);
++
++$("delete").addEventListener("click", async () => {
++  if (!confirm("Ovozingiz nusxasi butunlay o'chiriladi. Davom etasizmi?")) return;
++  const res = await send({ type: "OVOZCHI_VOICE_DELETE" });
++  if (!res || !res.ok) {
++    say((res && res.error) || "O'chirib bo'lmadi.", "error");
++    return;
++  }
++  say("Ovozingiz o'chirildi.", "ok");
++  await load();
++});
++
++load();
+diff --git a/src/app/api/voice/route.ts b/src/app/api/voice/route.ts
+new file mode 100644
+index 0000000..7009410
+--- /dev/null
++++ b/src/app/api/voice/route.ts
+@@ -0,0 +1,94 @@
++import { NextRequest, NextResponse } from "next/server";
++import {
++  ApiError,
++  checkRateLimit,
++  corsHeaders,
++  getClientIp,
++  handleRouteError,
++  isOriginAllowed,
++  RateLimitError,
++} from "@/lib/api/guard";
++import { resolveIdentity } from "@/lib/billing/quota";
++import { deleteClone, isElevenLabsAvailable } from "@/lib/voice/elevenlabs";
++import {
++  CONSENT_TEXT,
++  CONSENT_VERSION,
++  RECORDING_SCRIPT,
++  getOwnVoice,
++  isOwnVoiceStoreEnabled,
++  logVoiceEvent,
++  removeOwnVoice,
++} from "@/lib/voice/own-voice";
++
++/**
++ * Premium "O'z ovozim".
++ * GET    — klon bormi, o'qish matni va rozilik matni.
++ * DELETE — klonni ElevenLabs'dan va bazadan butunlay o'chiradi.
++ * Yangi klon: POST /api/voice/clone.
++ */
++
++const METHODS = "GET, DELETE, OPTIONS";
++
++export async function OPTIONS(request: NextRequest) {
++  return new NextResponse(null, {
++    status: 204,
++    headers: corsHeaders(request, METHODS),
++  });
++}
++
++function guard(request: NextRequest) {
++  if (!isOriginAllowed(request.headers.get("origin"))) {
++    throw new ApiError("FORBIDDEN_ORIGIN", "Ruxsat etilmagan manba.", 403);
++  }
++  const rate = checkRateLimit(`voice:${getClientIp(request)}`, 30, 60_000);
++  if (!rate.ok) throw new RateLimitError(rate.retryAfterSec);
++}
++
++export async function GET(request: NextRequest) {
++  try {
++    guard(request);
++    const identity = await resolveIdentity(request);
++    const own =
++      identity.userId && isOwnVoiceStoreEnabled()
++        ? await getOwnVoice(identity.userId)
++        : null;
++    return NextResponse.json(
++      {
++        available: isElevenLabsAvailable() && isOwnVoiceStoreEnabled(),
++        signedIn: Boolean(identity.userId),
++        hasVoice: Boolean(own),
++        createdAt: own?.createdAt ?? null,
++        script: RECORDING_SCRIPT,
++        consentText: CONSENT_TEXT,
++        consentVersion: CONSENT_VERSION,
++      },
++      { headers: { ...corsHeaders(request, METHODS), "Cache-Control": "no-store" } }
++    );
++  } catch (err) {
++    return handleRouteError(request, err);
++  }
++}
++
++export async function DELETE(request: NextRequest) {
++  try {
++    guard(request);
++    const identity = await resolveIdentity(request);
++    if (!identity.userId) {
++      throw new ApiError("AUTH_REQUIRED", "Avval Google bilan kiring.", 401);
++    }
++    const own = await getOwnVoice(identity.userId);
++    if (own) {
++      // Avval provayderdan o'chiramiz: bazada qolib, ElevenLabs'da yo'q
++      // bo'lishi mumkin, aksi (ovoz qolib ketishi) bo'lmasligi kerak.
++      await deleteClone(own.voiceId);
++      await removeOwnVoice(identity.userId);
++      await logVoiceEvent(identity.userId, "delete").catch(() => {});
++    }
++    return NextResponse.json(
++      { ok: true, hasVoice: false },
++      { headers: corsHeaders(request, METHODS) }
++    );
++  } catch (err) {
++    return handleRouteError(request, err);
++  }
++}
+diff --git a/src/app/api/voice/clone/route.ts b/src/app/api/voice/clone/route.ts
+new file mode 100644
+index 0000000..9ec3517
+--- /dev/null
++++ b/src/app/api/voice/clone/route.ts
+@@ -0,0 +1,191 @@
++import { NextRequest, NextResponse } from "next/server";
++import {
++  ApiError,
++  checkRateLimit,
++  corsHeaders,
++  getClientIp,
++  handleRouteError,
++  isOriginAllowed,
++  RateLimitError,
++} from "@/lib/api/guard";
++import { getQuotaStatus, resolveIdentity } from "@/lib/billing/quota";
++import {
++  createInstantClone,
++  deleteClone,
++  ElevenLabsError,
++  isElevenLabsAvailable,
++} from "@/lib/voice/elevenlabs";
++import {
++  CONSENT_VERSION,
++  DAILY_CLONE_LIMIT,
++  countRecentCloneAttempts,
++  getOwnVoice,
++  isOwnVoiceStoreEnabled,
++  logVoiceEvent,
++  saveOwnVoice,
++} from "@/lib/voice/own-voice";
++
++/**
++ * POST multipart/form-data:
++ *   audio            — 10–60 soniyalik yozuv (webm/ogg/mp4/wav/mpeg)
++ *   consent          — "true" (foydalanuvchi rozilik belgisini qo'ygan)
++ *   consentVersion   — rozilik matni versiyasi (eskirgan bo'lsa rad etiladi)
++ *   durationSec      — brauzer o'lchagan davomiylik
++ * Javob: { ok, hasVoice, createdAt }
++ *
++ * Yozuv faqat xotirada turadi va to'g'ridan-to'g'ri ElevenLabs'ga yuboriladi.
++ */
++
++export const maxDuration = 60;
++
++const METHODS = "POST, OPTIONS";
++const MAX_AUDIO_BYTES = 4 * 1024 * 1024; // Vercel so'rov chegarasidan past
++const MIN_SECONDS = 10;
++const MAX_SECONDS = 60;
++const ALLOWED_TYPES = new Set([
++  "audio/webm",
++  "audio/ogg",
++  "audio/mp4",
++  "audio/mpeg",
++  "audio/wav",
++  "audio/x-wav",
++]);
++
++export async function OPTIONS(request: NextRequest) {
++  return new NextResponse(null, {
++    status: 204,
++    headers: corsHeaders(request, METHODS),
++  });
++}
++
++export async function POST(request: NextRequest) {
++  try {
++    if (!isOriginAllowed(request.headers.get("origin"))) {
++      throw new ApiError("FORBIDDEN_ORIGIN", "Ruxsat etilmagan manba.", 403);
++    }
++    const rate = checkRateLimit(`voice-clone:${getClientIp(request)}`, 5, 60_000);
++    if (!rate.ok) throw new RateLimitError(rate.retryAfterSec);
++
++    if (!isElevenLabsAvailable() || !isOwnVoiceStoreEnabled()) {
++      throw new ApiError("VOICE_UNAVAILABLE", "O'z ovozi xizmati hozircha ishlamayapti.", 503);
++    }
++
++    const identity = await resolveIdentity(request);
++    if (!identity.userId) {
++      throw new ApiError("AUTH_REQUIRED", "Avval Google bilan kiring.", 401);
++    }
++    const quota = await getQuotaStatus(identity);
++    if (quota.enforced && quota.plan !== "premium") {
++      throw new ApiError("PREMIUM_REQUIRED", "O'z ovozi faqat Premium tarifda.", 403);
++    }
++
++    const declared = Number(request.headers.get("content-length") || 0);
++    if (declared > MAX_AUDIO_BYTES + 64 * 1024) {
++      throw new ApiError("PAYLOAD_TOO_LARGE", "Yozuv juda katta.", 413);
++    }
++
++    let form: FormData;
++    try {
++      form = await request.formData();
++    } catch {
++      throw new ApiError("BAD_REQUEST", "So'rov formati noto'g'ri.", 400);
++    }
++
++    if (form.get("consent") !== "true") {
++      throw new ApiError("CONSENT_REQUIRED", "Rozilik belgisini qo'ying.", 400);
++    }
++    if (form.get("consentVersion") !== CONSENT_VERSION) {
++      throw new ApiError(
++        "CONSENT_OUTDATED",
++        "Rozilik matni yangilangan. Sahifani yangilab qayta urinib ko'ring.",
++        409
++      );
++    }
++
++    const audio = form.get("audio");
++    if (!(audio instanceof Blob) || !audio.size) {
++      throw new ApiError("BAD_REQUEST", "Yozuv topilmadi.", 400);
++    }
++    if (audio.size > MAX_AUDIO_BYTES) {
++      throw new ApiError("PAYLOAD_TOO_LARGE", "Yozuv juda katta.", 413);
++    }
++    const mime = (audio.type || "").split(";")[0].trim();
++    if (!ALLOWED_TYPES.has(mime)) {
++      throw new ApiError("BAD_REQUEST", "Audio formati qo'llab-quvvatlanmaydi.", 400);
++    }
++    const duration = Number(form.get("durationSec"));
++    if (!Number.isFinite(duration) || duration < MIN_SECONDS || duration > MAX_SECONDS) {
++      throw new ApiError(
++        "BAD_DURATION",
++        `Yozuv ${MIN_SECONDS}–${MAX_SECONDS} soniya bo'lishi kerak.`,
++        400
++      );
++    }
++
++    const attempts = await countRecentCloneAttempts(identity.userId);
++    if (attempts >= DAILY_CLONE_LIMIT) {
++      throw new ApiError(
++        "VOICE_DAILY_LIMIT",
++        "Bugun ovozni yetarlicha yozdingiz. Ertaga qayta urinib ko'ring.",
++        429
++      );
++    }
++
++    const previous = await getOwnVoice(identity.userId);
++    const ext = mime.split("/")[1].replace("x-", "").replace("mpeg", "mp3");
++
++    let voiceId: string;
++    try {
++      voiceId = await createInstantClone({
++        audio,
++        fileName: `ovozchi-${Date.now()}.${ext}`,
++        name: `ovozchi-${identity.userId.slice(0, 8)}`,
++        userId: identity.userId,
++      });
++    } catch (err) {
++      await logVoiceEvent(identity.userId, "failed").catch(() => {});
++      if (err instanceof ElevenLabsError) {
++        console.warn("[ovozchi-voice] clone failed:", err.status, err.detail);
++        if (err.status === 400 || err.status === 422) {
++          throw new ApiError(
++            "VOICE_REJECTED",
++            "Yozuvdan ovoz olib bo'lmadi. Tinch joyda, aniqroq qayta yozib ko'ring.",
++            400
++          );
++        }
++      }
++      throw new ApiError(
++        "VOICE_UNAVAILABLE",
++        "Ovoz xizmati hozir javob bermadi. Birozdan keyin qayta urinib ko'ring.",
++        502
++      );
++    }
++
++    try {
++      await saveOwnVoice({
++        userId: identity.userId,
++        voiceId,
++        consentIpHash: identity.ipSubject.replace(/^ip:/, ""),
++      });
++    } catch (err) {
++      // Bazaga yozilmasa klon egasiz qolmasin.
++      await deleteClone(voiceId).catch(() => {});
++      throw err;
++    }
++    await logVoiceEvent(identity.userId, "create").catch(() => {});
++
++    // Eski klonni o'chiramiz (yangisi saqlangandan keyin).
++    if (previous && previous.voiceId !== voiceId) {
++      await deleteClone(previous.voiceId).catch((err) =>
++        console.warn("[ovozchi-voice] old clone delete failed:", err)
++      );
++    }
++
++    return NextResponse.json(
++      { ok: true, hasVoice: true, createdAt: new Date().toISOString() },
++      { headers: corsHeaders(request, METHODS) }
++    );
++  } catch (err) {
++    return handleRouteError(request, err);
++  }
++}
+diff --git a/src/lib/voice/elevenlabs.ts b/src/lib/voice/elevenlabs.ts
+new file mode 100644
+index 0000000..aeb0186
+--- /dev/null
++++ b/src/lib/voice/elevenlabs.ts
+@@ -0,0 +1,142 @@
++/**
++ * ElevenLabs: faqat Premium "O'z ovozim" uchun (Instant Voice Clone + TTS).
++ * Umumiy ovozlar VoiceLab/Edge'da qoladi.
++ *
++ * Env:
++ *   ELEVENLABS_API_KEY   — server kaliti (Pro: 160 ta klon o'rni)
++ *   ELEVENLABS_MODEL_ID  — standart "eleven_v4" (o'zbek tilini qo'llaydi)
++ *   ELEVENLABS_TEXT_STYLE — ascii | modifier | cyrillic (talaffuz sinovi uchun)
++ */
++
++const BASE_URL = "https://api.elevenlabs.io";
++const TTS_TIMEOUT_MS = 25_000;
++const CLONE_TIMEOUT_MS = 60_000;
++const COOLDOWN_MS = 10 * 60 * 1000;
++
++let disabledUntil = 0;
++
++function getKey(): string | undefined {
++  return process.env.ELEVENLABS_API_KEY?.trim() || undefined;
++}
++
++/** Kalit bor va yaqinda 401/402/429 olinmagan. */
++export function isElevenLabsAvailable(): boolean {
++  return Boolean(getKey()) && Date.now() >= disabledUntil;
++}
++
++function noteFailure(status: number) {
++  if (status === 401 || status === 402 || status === 403) {
++    disabledUntil = Date.now() + COOLDOWN_MS;
++  }
++}
++
++export class ElevenLabsError extends Error {
++  constructor(
++    message: string,
++    readonly status: number,
++    readonly detail = ""
++  ) {
++    super(message);
++  }
++}
++
++/**
++ * Yozuvdan klon yaratadi va voice_id qaytaradi.
++ * labels faqat ichki belgi (foydalanuvchi id), ElevenLabs akkauntida
++ * qaysi klon kimniki ekanini topish uchun.
++ */
++export async function createInstantClone(input: {
++  audio: Blob;
++  fileName: string;
++  name: string;
++  userId: string;
++}): Promise<string> {
++  const key = getKey();
++  if (!key) throw new ElevenLabsError("ElevenLabs sozlanmagan.", 503);
++
++  const form = new FormData();
++  form.append("name", input.name.slice(0, 100));
++  form.append("files", input.audio, input.fileName);
++  form.append("remove_background_noise", "true");
++  form.append("description", "Ovozchi Premium: foydalanuvchining o'z ovozi");
++  form.append(
++    "labels",
++    JSON.stringify({ app: "ovozchi", ovozchi_user: input.userId, language: "uz" })
++  );
++
++  const res = await fetch(`${BASE_URL}/v1/voices/add`, {
++    method: "POST",
++    headers: { "xi-api-key": key },
++    body: form,
++    signal: AbortSignal.timeout(CLONE_TIMEOUT_MS),
++  });
++  if (!res.ok) {
++    const detail = await res.text().catch(() => "");
++    noteFailure(res.status);
++    throw new ElevenLabsError(
++      `ElevenLabs klon xatosi (${res.status})`,
++      res.status,
++      detail.slice(0, 300)
++    );
++  }
++  const data = (await res.json()) as { voice_id?: string };
++  if (!data.voice_id) throw new ElevenLabsError("ElevenLabs voice_id qaytarmadi.", 502);
++  return data.voice_id;
++}
++
++/** Klonni ElevenLabs'dan butunlay o'chiradi. 404 = allaqachon yo'q. */
++export async function deleteClone(voiceId: string): Promise<void> {
++  const key = getKey();
++  if (!key) throw new ElevenLabsError("ElevenLabs sozlanmagan.", 503);
++  const res = await fetch(`${BASE_URL}/v1/voices/${encodeURIComponent(voiceId)}`, {
++    method: "DELETE",
++    headers: { "xi-api-key": key },
++    signal: AbortSignal.timeout(15_000),
++  });
++  if (!res.ok && res.status !== 404) {
++    const detail = await res.text().catch(() => "");
++    throw new ElevenLabsError(
++      `ElevenLabs o'chirish xatosi (${res.status})`,
++      res.status,
++      detail.slice(0, 300)
++    );
++  }
++}
++
++/** Matnni foydalanuvchining klon ovozida o'qiydi; MP3 data URL qaytaradi. */
++export async function synthesizeWithElevenLabs(
++  textUz: string,
++  voiceId: string
++): Promise<string> {
++  const key = getKey();
++  if (!key) throw new ElevenLabsError("ElevenLabs sozlanmagan.", 503);
++
++  const res = await fetch(
++    `${BASE_URL}/v1/text-to-speech/${encodeURIComponent(voiceId)}?output_format=mp3_44100_64`,
++    {
++      method: "POST",
++      headers: {
++        "xi-api-key": key,
++        "Content-Type": "application/json",
++        Accept: "audio/mpeg",
++      },
++      body: JSON.stringify({
++        text: textUz.slice(0, 1000),
++        model_id: process.env.ELEVENLABS_MODEL_ID?.trim() || "eleven_v4",
++        language_code: "uz",
++      }),
++      signal: AbortSignal.timeout(TTS_TIMEOUT_MS),
++    }
++  );
++  if (!res.ok) {
++    const detail = await res.text().catch(() => "");
++    noteFailure(res.status);
++    throw new ElevenLabsError(
++      `ElevenLabs TTS xatosi (${res.status}): ${detail.slice(0, 200)}`,
++      res.status
++    );
++  }
++  const bytes = Buffer.from(await res.arrayBuffer());
++  if (!bytes.byteLength) throw new ElevenLabsError("ElevenLabs bo'sh audio qaytardi.", 502);
++  return `data:audio/mpeg;base64,${bytes.toString("base64")}`;
++}
+diff --git a/src/lib/voice/own-voice.ts b/src/lib/voice/own-voice.ts
+new file mode 100644
+index 0000000..39be9e7
+--- /dev/null
++++ b/src/lib/voice/own-voice.ts
+@@ -0,0 +1,129 @@
++import { supabaseTable, getSupabaseServerConfig } from "@/lib/supabase/rest";
++
++/**
++ * Premium "O'z ovozim": har bir foydalanuvchiga bitta klon ovoz.
++ * Ma'lumot supabase/own-voice.sql dagi jadvallarda; asl yozuv saqlanmaydi.
++ */
++
++/** Rozilik matni o'zgarsa versiyani oshiring (qaysi matnga rozi bo'lgani saqlanadi). */
++export const CONSENT_VERSION = "2026-12-16";
++
++/** Kuniga nechta yangi klon yaratish mumkin (qayta yozish ham kiradi). */
++export const DAILY_CLONE_LIMIT = 2;
++
++export interface OwnVoice {
++  userId: string;
++  provider: "elevenlabs";
++  voiceId: string;
++  createdAt: string;
++}
++
++interface Row {
++  user_id: string;
++  provider: string;
++  voice_id: string;
++  created_at: string;
++}
++
++// Har bir dublyaj so'rovida DB'ga bormaslik uchun qisqa kesh.
++const cache = new Map<string, { value: OwnVoice | null; until: number }>();
++const CACHE_MS = 60_000;
++
++export function isOwnVoiceStoreEnabled(): boolean {
++  return Boolean(getSupabaseServerConfig());
++}
++
++export async function getOwnVoice(userId: string): Promise<OwnVoice | null> {
++  const now = Date.now();
++  const hit = cache.get(userId);
++  if (hit && hit.until > now) return hit.value;
++
++  const rows = await supabaseTable<Row[]>(
++    "GET",
++    `voice_clones?user_id=eq.${encodeURIComponent(userId)}&select=user_id,provider,voice_id,created_at&limit=1`
++  );
++  const row = rows?.[0];
++  const value: OwnVoice | null = row
++    ? {
++        userId: row.user_id,
++        provider: "elevenlabs",
++        voiceId: row.voice_id,
++        createdAt: row.created_at,
++      }
++    : null;
++  cache.set(userId, { value, until: now + CACHE_MS });
++  return value;
++}
++
++export async function saveOwnVoice(input: {
++  userId: string;
++  voiceId: string;
++  consentIpHash: string | null;
++}): Promise<void> {
++  const now = new Date().toISOString();
++  await supabaseTable(
++    "POST",
++    "voice_clones?on_conflict=user_id",
++    {
++      user_id: input.userId,
++      provider: "elevenlabs",
++      voice_id: input.voiceId,
++      consent_version: CONSENT_VERSION,
++      consent_at: now,
++      consent_ip_hash: input.consentIpHash,
++      created_at: now,
++      updated_at: now,
++    },
++    "resolution=merge-duplicates,return=minimal"
++  );
++  cache.delete(input.userId);
++}
++
++export async function removeOwnVoice(userId: string): Promise<void> {
++  await supabaseTable(
++    "DELETE",
++    `voice_clones?user_id=eq.${encodeURIComponent(userId)}`,
++    undefined,
++    "return=minimal"
++  );
++  cache.delete(userId);
++}
++
++export async function logVoiceEvent(
++  userId: string,
++  action: "create" | "delete" | "failed"
++): Promise<void> {
++  await supabaseTable(
++    "POST",
++    "voice_clone_events",
++    { user_id: userId, action },
++    "return=minimal"
++  );
++}
++
++/** Oxirgi 24 soatdagi klon urinishlari (muvaffaqiyatli + xato). */
++export async function countRecentCloneAttempts(userId: string): Promise<number> {
++  const since = new Date(Date.now() - 24 * 60 * 60 * 1000).toISOString();
++  const rows = await supabaseTable<Array<{ id: number }>>(
++    "GET",
++    `voice_clone_events?user_id=eq.${encodeURIComponent(userId)}` +
++      `&action=in.(create,failed)&created_at=gte.${encodeURIComponent(since)}&select=id`
++  );
++  return rows?.length ?? 0;
++}
++
++/** Foydalanuvchi ovoz yozishda o'qiydigan matn (~25 soniya, o', g', sh, ch, ng tovushlari bilan). */
++export const RECORDING_SCRIPT =
++  "Assalomu alaykum! Men bugun Ovozchi uchun o'z ovozimni yozib olyapman. " +
++  "Har kuni yangi narsalarni o'rganishni yaxshi ko'raman: dasturlash, tarix va " +
++  "sayohat haqidagi videolar menga ayniqsa qiziq. Endi bu videolarni o'zbek tilida, " +
++  "o'zimning ovozim bilan tinglay olaman. Shoshilmasdan, aniq va tabiiy gapiraman. " +
++  "Chiroyli tong, ingichka yo'l, g'alaba va sho'x qo'shiq. Rahmat, davom etamiz!";
++
++/** Yozishdan oldin ko'rsatiladigan rozilik matni (CONSENT_VERSION bilan birga saqlanadi). */
++export const CONSENT_TEXT =
++  "Men bu yozuvdagi ovoz o'zimniki ekanini tasdiqlayman. Ovozimdan sun'iy " +
++  "nusxa (klon) yaratilishiga va u faqat mening Ovozchi akkauntimda video " +
++  "dublyaj qilish uchun ishlatilishiga roziman. Ovoz nusxasi ElevenLabs " +
++  "xizmatida saqlanadi, asl yozuv Ovozchi serverida saqlanmaydi. Istalgan " +
++  "vaqtda \"Ovozimni o'chirish\" tugmasi bilan uni butunlay o'chira olaman.";
+diff --git a/src/lib/voice/select.ts b/src/lib/voice/select.ts
+new file mode 100644
+index 0000000..59b1644
+--- /dev/null
++++ b/src/lib/voice/select.ts
+@@ -0,0 +1,38 @@
++import type { Identity, QuotaStatus } from "@/lib/billing/quota";
++import { pickAllowedVoice } from "@/lib/billing/quota";
++import { isVoiceLabAvailable, type VoiceOption } from "@/lib/dubbing/tts";
++import { isElevenLabsAvailable } from "@/lib/voice/elevenlabs";
++import { getOwnVoice } from "@/lib/voice/own-voice";
++
++export interface VoiceChoice {
++  /** null = limit tugagan. */
++  voice: VoiceOption | null;
++  /** voice === "own" bo'lsa, foydalanuvchining klon voice_id si. */
++  ownVoiceId?: string;
++}
++
++/**
++ * So'ralgan ovozdan shu so'rov uchun ruxsat etilganini tanlaydi.
++ * "own" faqat Premium + kirgan + klon bor + ElevenLabs ishlayotgan bo'lsa;
++ * aks holda Edge ovoziga tushadi (bepul limit doirasida).
++ */
++export async function chooseVoice(
++  requested: VoiceOption,
++  identity: Identity,
++  quota: QuotaStatus
++): Promise<VoiceChoice> {
++  if (requested !== "own") {
++    return { voice: pickAllowedVoice(requested, quota, isVoiceLabAvailable()) };
++  }
++
++  let ownVoiceId: string | undefined;
++  if (identity.userId && isElevenLabsAvailable()) {
++    try {
++      ownVoiceId = (await getOwnVoice(identity.userId))?.voiceId;
++    } catch (err) {
++      console.warn("[ovozchi-voice] own voice lookup failed:", err);
++    }
++  }
++  const voice = pickAllowedVoice(requested, quota, Boolean(ownVoiceId));
++  return voice === "own" ? { voice, ownVoiceId } : { voice };
++}
+diff --git a/supabase/own-voice.sql b/supabase/own-voice.sql
+new file mode 100644
+index 0000000..db116d1
+--- /dev/null
++++ b/supabase/own-voice.sql
+@@ -0,0 +1,28 @@
++-- Ovozchi Premium: foydalanuvchining o'z ovozi (ElevenLabs Instant Voice Clone).
++-- Supabase Dashboard -> SQL Editor'da bir marta ishga tushiring (billing.sql dan keyin).
++-- Asl yozuv saqlanmaydi: faqat ElevenLabs bergan voice_id va rozilik vaqti.
++
++create table if not exists public.voice_clones (
++  user_id          uuid primary key references auth.users (id) on delete cascade,
++  provider         text not null default 'elevenlabs',
++  voice_id         text not null,
++  consent_version  text not null,           -- foydalanuvchi rozi bo'lgan matn versiyasi
++  consent_at       timestamptz not null,
++  consent_ip_hash  text,
++  created_at       timestamptz not null default now(),
++  updated_at       timestamptz not null default now()
++);
++
++-- Har bir yozish/o'chirish urinishi: kunlik limit va audit uchun.
++create table if not exists public.voice_clone_events (
++  id         bigserial primary key,
++  user_id    uuid not null references auth.users (id) on delete cascade,
++  action     text not null check (action in ('create', 'delete', 'failed')),
++  created_at timestamptz not null default now()
++);
++create index if not exists voice_clone_events_user_time
++  on public.voice_clone_events (user_id, created_at desc);
++
++-- Faqat server (service role) o'qiydi va yozadi.
++alter table public.voice_clones enable row level security;
++alter table public.voice_clone_events enable row level security;

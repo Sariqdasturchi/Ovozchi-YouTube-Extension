@@ -1,22 +1,31 @@
 import { PRODUCTS, type ProductId } from "@/lib/billing/plans";
 import { supabaseRpc } from "@/lib/supabase/rest";
+import { createClickProvider } from "@/lib/billing/providers/click";
+import { createPaymeProvider } from "@/lib/billing/providers/payme";
+import { createMulticardProvider } from "@/lib/billing/providers/multicard";
+import { createManualProvider } from "@/lib/billing/providers/manual";
 
 /**
- * To'lov ulanadigan joy (Payme / Click).
+ * To'lovlar.
  *
- * Ulash tartibi:
- * 1. Har bir provayder uchun PaymentProvider yozing (src/lib/billing/providers/payme.ts
- *    kabi) va PROVIDERS ga qo'shing.
- * 2. /api/billing/checkout provayderning createCheckout() natijasidagi URL ga
- *    yo'naltiradi; payments jadvaliga 'pending' yozuv qo'shiladi.
- * 3. Provayder /api/billing/webhook/<id> ga xabar yuboradi. handleWebhook()
- *    imzoni tekshiradi va to'langan bo'lsa grantProduct() ni chaqiradi.
+ * YATT/MCHJsiz (o'zini o'zi band qilgan shaxs) ishlaydigan provayderlar:
+ *   - multicard: Multicard to'lov sahifasi (Click, Payme, Uzum, karta)
+ *   - manual:    qo'lda to'lov, admin /admin/tolovlar sahifasida tasdiqlaydi
+ * YATT/MCHJ ochilgandan keyin: payme, click (to'g'ridan-to'g'ri merchant API).
+ *
+ *
+ * 1. /api/billing/checkout payments jadvaliga 'pending' buyurtma yozadi va
+ *    provayderning to'lov sahifasi URL'ini qaytaradi.
+ * 2. Provayder /api/billing/webhook/<payme|click> ga xabar yuboradi.
+ *    Imzo/kalit shu yerda tekshiriladi, holat o'zgarishi va Premium berish
+ *    esa supabase/payments.sql dagi funksiyalarda (qulf bilan) bajariladi.
+ *
+ * Provayder faqat env to'liq bo'lsa yoqiladi (README: "To'lovlar").
  */
 
-export type PaymentProviderId = "payme" | "click";
+export type PaymentProviderId = "multicard" | "manual" | "payme" | "click";
 
 export interface CheckoutRequest {
-  userId: string;
   productId: ProductId;
   amountUzs: number;
   /** Our payments.id, passed to the provider as the order id. */
@@ -24,36 +33,110 @@ export interface CheckoutRequest {
   returnUrl: string;
 }
 
+/** Shown to the buyer instead of a redirect (manual provider). */
+export interface ManualInstructions {
+  amountUzs: number;
+  orderId: number;
+  card?: string;
+  cardHolder?: string;
+  payUrl?: string;
+  contact?: string;
+  note?: string;
+}
+
+export interface CheckoutResult {
+  redirectUrl?: string;
+  /** "telegram": to'lov botda davom etadi (kengaytma uzoqroq kutadi). */
+  via?: "telegram";
+  manual?: ManualInstructions;
+}
+
 export interface WebhookResult {
-  /** Body/status the provider expects back. */
-  response: { status: number; body: unknown };
-  /** Set when a payment was confirmed and should be granted. */
-  paid?: { orderId: number; providerTxnId: string };
+  status: number;
+  body: unknown;
 }
 
 export interface PaymentProvider {
   id: PaymentProviderId;
-  createCheckout(req: CheckoutRequest): Promise<{ redirectUrl: string }>;
+  /** Product title, for the fiscal receipt line. */
+  createCheckout(req: CheckoutRequest & { title: string }): Promise<CheckoutResult>;
   handleWebhook(request: Request): Promise<WebhookResult>;
 }
 
-/** Ulangan provayderlar. Hozircha bo'sh: to'lov hali ulanmagan. */
-export const PROVIDERS: Partial<Record<PaymentProviderId, PaymentProvider>> = {};
+function loadProviders(): Partial<Record<PaymentProviderId, PaymentProvider>> {
+  const list: Partial<Record<PaymentProviderId, PaymentProvider>> = {};
+  const multicard = createMulticardProvider();
+  if (multicard) list.multicard = multicard;
+  const manual = createManualProvider();
+  if (manual) list.manual = manual;
+  const payme = createPaymeProvider();
+  if (payme) list.payme = payme;
+  const click = createClickProvider();
+  if (click) list.click = click;
+  return list;
+}
+
+let cached: Partial<Record<PaymentProviderId, PaymentProvider>> | null = null;
+
+export function getProviders() {
+  if (!cached) cached = loadProviders();
+  return cached;
+}
 
 export function getPaymentProvider(id: string): PaymentProvider | null {
-  return PROVIDERS[id as PaymentProviderId] ?? null;
+  return getProviders()[id as PaymentProviderId] ?? null;
+}
+
+export function enabledProviderIds(): PaymentProviderId[] {
+  return Object.keys(getProviders()) as PaymentProviderId[];
 }
 
 export function paymentsEnabled(): boolean {
-  return Object.keys(PROVIDERS).length > 0;
+  return enabledProviderIds().length > 0;
 }
 
-/** Gives the user what they paid for (Premium months and/or extra minutes). */
-export async function grantProduct(userId: string, productId: ProductId) {
+/** Creates a pending order and returns its id. */
+export async function createOrder(
+  userId: string,
+  productId: ProductId,
+  provider: PaymentProviderId
+): Promise<number> {
   const product = PRODUCTS[productId];
-  return supabaseRpc("ovozchi_grant", {
+  const id = await supabaseRpc<number>("ovozchi_payment_create", {
     p_user: userId,
-    p_premium_months: product.premiumMonths,
-    p_extra_seconds: product.extraNaturalSeconds,
+    p_product: product.id,
+    p_amount_uzs: product.priceUzs,
+    p_provider: provider,
+    p_grant_months: product.premiumMonths,
+    p_grant_seconds: product.extraNaturalSeconds,
   });
+  return Number(id);
+}
+
+export interface OrderStatus {
+  id: number;
+  product: ProductId;
+  status: "pending" | "paid" | "cancelled" | "failed";
+  provider: PaymentProviderId;
+  amountUzs: number;
+}
+
+/** Order status for its owner, or null. */
+export async function getOrderStatus(
+  userId: string,
+  orderId: number
+): Promise<OrderStatus | null> {
+  return supabaseRpc<OrderStatus | null>("ovozchi_payment_status", {
+    p_user: userId,
+    p_order: orderId,
+  });
+}
+
+export function siteUrl(): string {
+  return (process.env.NEXT_PUBLIC_SITE_URL || "https://ovozchi.uz").trim().replace(/\/$/, "");
+}
+
+export function paymentReturnUrl(orderId: number): string {
+  const base = (process.env.PAYMENT_RETURN_URL || `${siteUrl()}/tolov`).trim();
+  return `${base}?order=${orderId}`;
 }

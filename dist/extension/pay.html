@@ -1,0 +1,67 @@
+<!doctype html>
+<html lang="uz">
+  <head>
+    <meta charset="UTF-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+    <title>Ovozchi Premium</title>
+    <link rel="stylesheet" href="pay.css" />
+  </head>
+  <body>
+    <main class="wrap">
+      <header>
+        <h1>Ovozchi Premium</h1>
+        <p class="lead">Tabiiy o'zbek ovozi va qo'shimcha daqiqalar. To'lov Click, Payme, Uzum yoki bank kartasi orqali.</p>
+      </header>
+
+      <section id="account" class="card">
+        <div class="row">
+          <span id="account-text">Yuklanmoqda...</span>
+          <button id="sign-in" class="ghost" type="button" hidden>Google bilan kirish</button>
+        </div>
+      </section>
+
+      <section id="products" class="grid" aria-label="Tariflar"></section>
+
+      <section id="pay" class="card" hidden>
+        <div class="row">
+          <span>To'lov usuli</span>
+          <span id="selected" class="muted"></span>
+        </div>
+        <div class="providers">
+          <button class="provider" type="button" data-provider="multicard" hidden disabled>Click · Payme · Uzum · Karta</button>
+          <button class="provider" type="button" data-provider="payme" hidden disabled>Payme</button>
+          <button class="provider" type="button" data-provider="click" hidden disabled>Click</button>
+          <button class="provider" type="button" data-provider="manual" hidden disabled>Telegram bot orqali to'lash</button>
+        </div>
+      </section>
+
+      <section id="manual" class="card manual" hidden>
+        <h2>Kartaga o'tkazma</h2>
+        <ol class="steps">
+          <li>Payme, Click yoki bank ilovasida <b>aynan shu summani</b> o'tkazing (oxiridagi raqamlar buyurtmangizni bildiradi).</li>
+          <li>"To'ladim" tugmasini bosing. Xohlasangiz, chek skrinshotini ham qo'shing.</li>
+          <li>Tekshirilgach Premium o'zi yoqiladi, bu sahifa yangilanadi.</li>
+        </ol>
+        <dl>
+          <dt>Summa</dt><dd><span id="m-amount" class="big"></span> <button id="copy-amount" class="ghost small" type="button">Nusxa</button></dd>
+          <dt id="m-card-label" hidden>Karta</dt><dd id="m-card-row" hidden><span id="m-card" class="big"></span> <button id="copy-card" class="ghost small" type="button">Nusxa</button></dd>
+          <dt id="m-holder-label" hidden>Egasi</dt><dd id="m-holder" hidden></dd>
+          <dt>Buyurtma</dt><dd id="m-order"></dd>
+        </dl>
+        <a id="m-link" class="pay-link" target="_blank" rel="noopener" hidden>To'lov havolasini ochish</a>
+        <p id="m-note" class="muted" hidden></p>
+        <div class="claim">
+          <label class="file">
+            <input id="receipt" type="file" accept="image/png,image/jpeg,image/webp" />
+            <span id="receipt-name">Chek skrinshoti (ixtiyoriy)</span>
+          </label>
+          <button id="claim" class="claim-btn" type="button">To'ladim</button>
+        </div>
+        <p class="muted"><span id="m-contact"></span></p>
+      </section>
+
+      <p id="message" class="message" role="status"></p>
+    </main>
+    <script src="pay.js"></script>
+  </body>
+</html>

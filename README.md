@@ -127,7 +127,9 @@ ovozchi/
 | `/api/dub-audio` | `POST` | Berilgan o‘zbekcha matn (`textUz`) va `voice` bo‘yicha MP3 audio (`data:audio/mp3;base64,...`) yaratadi |
 | `/api/me` | `GET` | Joriy tarif va qolgan daqiqalar (kengaytma popup’i uchun) |
 | `/api/auth/config` | `GET` | Google kirish uchun ochiq Supabase sozlamalari |
-| `/api/billing/checkout` | `POST` | To‘lovni boshlash (Payme/Click ulanmaguncha `PAYMENTS_NOT_READY`) |
+| `/api/billing/checkout` | `GET`, `POST` | Ulangan to‘lov usullari; buyurtma yaratib Payme/Click sahifasi URL’ini qaytarish |
+| `/api/billing/order` | `GET` | Foydalanuvchi buyurtmasi holati (`?id=`) |
+| `/api/billing/webhook/payme`, `/click` | `POST` | Payme Merchant API va Click SHOP-API xabarlari |
 | `/api/billing/webhook/[provider]` | `POST` | Payme/Click to‘lov xabarlari uchun joy |
 | `/api/health` | `GET` | Server ishlayotganini tekshiradi (`{ service: "ovozchi-api", status: "ok", version: "1.0.0" }`) |
 
@@ -150,7 +152,42 @@ Sozlash:
 4. Vercel’ga `SUPABASE_ANON_KEY` qo‘shing.
 5. Sinov uchun qo‘lda Premium berish: `select public.ovozchi_grant((select id from auth.users where email = '...'), 1, 0);`
 
-To‘lov ulash joyi: `src/lib/billing/payments.ts` (provayder interfeysi) va `/api/billing/webhook/[provider]`.
+### To‘lovlar: YATT/MCHJsiz (o‘zini o‘zi band qilgan shaxs)
+
+Foydalanuvchi kengaytma oynasidagi “Premium” tugmasini bosadi, `pay.html` sahifasida tarif va to‘lov usulini tanlaydi. Env’i to‘ldirilgan provayderlarning tugmasigina ko‘rinadi.
+
+1. Supabase SQL Editor’da ketma-ket: `supabase/billing.sql`, `supabase/payments.sql`, `supabase/payments-v2.sql`.
+2. **Multicard** (avtomatik; Click, Payme, Uzum, Humo, Uzcard, Visa):
+   - Multicard’dan o‘zini o‘zi band qilgan shaxs sifatida `application_id`, `secret` va `store_id` oling.
+   - Callback URL avtomatik yuboriladi: `https://ovozchi.uz/api/billing/webhook/multicard`. Kabinetda status webhook’lari yoqilsa, ular ham shu manzilga keladi.
+   - Env: `MULTICARD_APPLICATION_ID`, `MULTICARD_SECRET`, `MULTICARD_STORE_ID`; sinovda `MULTICARD_TEST=1` (dev-mesh.multicard.uz, karta 8600533364098829, 28/06, SMS 111111).
+   - Soliq cheki qatori uchun: `MULTICARD_IKPU` (MXIK), `MULTICARD_PACKAGE_CODE`.
+   - Summalar tiyinda yuboriladi. Multicard so‘mda kutsa: `MULTICARD_AMOUNT_UNIT=sum`.
+3. **Telegram bot orqali kartaga to‘lov** (Multicard ulangunicha yoki zaxira):
+   - Kengaytmada “Telegram bot orqali to‘lash” → bot ochiladi (`t.me/<bot>?start=o<id>_<imzo>`), buyurtma xaridorning Telegram chatiga bog‘lanadi.
+   - Bot karta raqami va **noyob summa**ni (masalan 59 017 so‘m) ko‘rsatadi. Xaridor to‘lab, chek rasmini (yoki PDF) botga yuboradi.
+   - Adminga chek ✅/❌ tugmalari bilan keladi. ✅ → Premium darhol beriladi va botdan xaridorga “To‘lov tasdiqlandi” xabari boradi; ❌ → rad etildi xabari. Kengaytma o‘zi yangilanadi.
+   - Env: `MANUAL_PAY_CARD`, `MANUAL_PAY_HOLDER`, ixtiyoriy `MANUAL_PAY_URL`, `MANUAL_PAY_CONTACT`, `MANUAL_PAY_NOTE`, `ADMIN_TOKEN` (24+ belgi).
+   - Bot: @BotFather token → `TELEGRAM_BOT_TOKEN`, bot nomi → `TELEGRAM_BOT_USERNAME`, @userinfobot’dagi ID’ingiz → `TELEGRAM_ADMIN_CHAT_ID`, `TELEGRAM_WEBHOOK_SECRET` (24+ belgi, harf/raqam). Deploy’dan keyin botga /start yozing va `https://ovozchi.uz/admin/tolovlar` → “Telegram botni ulash”.
+   - `TELEGRAM_BOT_USERNAME` bo‘lmasa, to‘lov kengaytmaning o‘zida (karta + “To‘ladim”) bo‘ladi. Admin panel (`/admin/tolovlar`) har doim zaxira sifatida ishlaydi.
+
+### To‘lovlar: Payme va Click to‘g‘ridan-to‘g‘ri (YATT/MCHJ kerak)
+
+Foydalanuvchi kengaytma oynasidagi “Premium” tugmasini bosadi, `pay.html` sahifasida tarifni va Payme/Click ni tanlaydi. Server `payments` jadvaliga buyurtma yozadi va to‘lov sahifasiga yo‘naltiradi. To‘lov tasdiqlangach Premium/daqiqalar avtomatik qo‘shiladi (bir xil xabar ikki marta kelsa ham bir marta).
+
+1. Supabase SQL Editor’da `supabase/payments.sql` ni ishga tushiring (`billing.sql` dan keyin).
+2. **Payme** (business.paycom.uz → kassa):
+   - Endpoint URL: `https://ovozchi.uz/api/billing/webhook/payme`
+   - Hisob maydoni (account): `order_id`
+   - Env: `PAYME_MERCHANT_ID`, `PAYME_KEY` (sandbox’da test kaliti), sinovda `PAYME_TEST=1`
+   - Soliq cheki uchun: `PAYME_IKPU` (MXIK kodi), `PAYME_PACKAGE_CODE`, ixtiyoriy `PAYME_VAT_PERCENT`
+   - Sandbox: https://test.paycom.uz da barcha ssenariylarni o‘tkazing, keyin `PAYME_TEST` ni o‘chirib, ishchi kalitni qo‘ying.
+3. **Click** (merchant.click.uz → xizmat sozlamalari):
+   - Prepare URL va Complete URL: `https://ovozchi.uz/api/billing/webhook/click`
+   - Env: `CLICK_SERVICE_ID`, `CLICK_MERCHANT_ID`, `CLICK_SECRET_KEY`, ixtiyoriy `CLICK_MERCHANT_USER_ID`
+4. To‘lovdan keyin foydalanuvchi `https://ovozchi.uz/tolov?order=<id>` ga qaytadi (`PAYMENT_RETURN_URL` bilan o‘zgartirish mumkin).
+
+Env berilmagan provayder avtomatik o‘chiq turadi (kengaytmada tugmasi faol bo‘lmaydi). Bajarilgan to‘lovni Payme orqali bekor qilib bo‘lmaydi (-31007): qaytarishni qo‘lda qiling.
 
 ---
 
@@ -187,6 +224,36 @@ SUPABASE_ANON_KEY=
 QUOTA_ENFORCE=
 # IP xeshi uchun tuz (bo'sh bo'lsa service key ishlatiladi)
 IP_HASH_SALT=
+
+# To'lovlar (supabase/payments.sql + payments-v2.sql). Bo'sh provayder o'chiq turadi.
+# Multicard (o'zini o'zi band qilgan shaxs uchun ham)
+MULTICARD_APPLICATION_ID=
+MULTICARD_SECRET=
+MULTICARD_STORE_ID=
+# 1 = dev-mesh.multicard.uz (sandbox)
+MULTICARD_TEST=
+MULTICARD_IKPU=
+MULTICARD_PACKAGE_CODE=
+# Qo'lda to'lov + admin tasdig'i (/admin/tolovlar)
+MANUAL_PAY_CARD=
+MANUAL_PAY_HOLDER=
+MANUAL_PAY_URL=
+MANUAL_PAY_CONTACT=
+ADMIN_TOKEN=
+TELEGRAM_BOT_TOKEN=
+TELEGRAM_BOT_USERNAME=
+TELEGRAM_ADMIN_CHAT_ID=
+TELEGRAM_WEBHOOK_SECRET=
+# YATT/MCHJ ochilgandan keyin: Payme va Click merchant API
+PAYME_MERCHANT_ID=
+PAYME_KEY=
+# 1 = checkout.test.paycom.uz (sandbox)
+PAYME_TEST=
+PAYME_IKPU=
+PAYME_PACKAGE_CODE=
+CLICK_SERVICE_ID=
+CLICK_MERCHANT_ID=
+CLICK_SECRET_KEY=
 
 # Ixtiyoriy — API faqat shu Chrome kengaytma ID'lariga ochiq bo'ladi (vergul bilan).
 # Bo'sh bo'lsa, har qanday chrome-extension:// manbasiga ruxsat beriladi.

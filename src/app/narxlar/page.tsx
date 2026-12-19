@@ -132,16 +132,17 @@ export default function PricingPage() {
                 </li>
               ))}
             </ul>
-            <button
-              type="button"
-              disabled
-              className="mt-8 inline-flex h-11 cursor-not-allowed items-center justify-center rounded-full bg-[#309B42] text-sm font-semibold text-white opacity-80"
+            <a
+              href={INSTALL_HREF}
+              target={IS_STORE_LIVE ? "_blank" : undefined}
+              rel={IS_STORE_LIVE ? "noopener noreferrer" : undefined}
+              className="mt-8 inline-flex h-11 items-center justify-center rounded-full bg-[#309B42] text-sm font-semibold text-white transition-colors hover:bg-[#43B856]"
             >
-              To‘lov tez orada (Payme / Click)
-            </button>
+              Kengaytmada sotib olish (Payme / Click)
+            </a>
             <p className="mt-3 text-center text-xs text-zinc-500">
-              Kengaytmada Google orqali kiring: to‘lov ulanishi bilan obuna
-              shu hisobga bog‘lanadi.
+              Kengaytma oynasida Google orqali kiring va “Premium”
+              tugmasini bosing: obuna shu hisobga bog‘lanadi.
             </p>
           </section>
         </div>
