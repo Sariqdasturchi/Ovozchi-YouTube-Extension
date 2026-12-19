@@ -150,7 +150,7 @@ async function signInWithGoogle() {
  * keyin to'lov boti shu hisobga bog'langan havola bilan ochiladi.
  * Bot hali sozlanmagan bo'lsa, kengaytmaning to'lov sahifasi ochiladi.
  */
-async function openPaymentBot() {
+async function openPaymentBot(mode = "") {
   let session = await readSession();
   if (!session) {
     try {
@@ -162,7 +162,10 @@ async function openPaymentBot() {
     session = await readSession();
     if (!session) return { ok: false, error: "Kirish yakunlanmadi." };
   }
-  const link = await getJson("/api/billing/bot-link", 10000);
+  const link = await getJson(
+    `/api/billing/bot-link${mode === "minutes" ? "?mode=minutes" : ""}`,
+    10000
+  );
   if (link && link.ok && link.data && link.data.url) {
     await chrome.tabs.create({ url: link.data.url });
     return { ok: true, via: "telegram" };
@@ -366,7 +369,7 @@ chrome.runtime.onMessage.addListener((message, _sender, sendResponse) => {
   }
 
   if (message.type === "OVOZCHI_OPEN_BOT") {
-    openPaymentBot().then(sendResponse);
+    openPaymentBot(message.mode === "minutes" ? "minutes" : "").then(sendResponse);
     return true;
   }
 

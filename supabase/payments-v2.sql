@@ -79,8 +79,7 @@ create or replace function public.ovozchi_multicard_failed(
 $$;
 
 -- --------------------------------------------------------------- Manual ---
--- Kartaga o'tkazmada har bir buyurtmaga noyob summa beriladi (masalan 59 017),
--- shunda kartaga tushgan summaning o'zi qaysi buyurtma ekanini ko'rsatadi.
+-- Kartaga o'tkazma: pay_amount_uzs = tarif narxi (avval noyob summa edi).
 alter table public.payments add column if not exists pay_amount_uzs int;
 alter table public.payments add column if not exists claimed_at timestamptz;
 create index if not exists payments_manual_pending_idx
@@ -88,31 +87,14 @@ create index if not exists payments_manual_pending_idx
 
 create or replace function public.ovozchi_manual_assign(p_order bigint)
 returns int language plpgsql security definer set search_path = public as $$
-declare
-  p public.payments;
-  v_amount int;
-  v_try int := 0;
+declare p public.payments;
 begin
-  select * into p from public.payments
-   where id = p_order and provider = 'manual' for update;
+  -- 2026-12-19: noyob summa olib tashlandi, xaridor tarifning aniq narxini to'laydi.
+  update public.payments set pay_amount_uzs = amount_uzs
+   where id = p_order and provider = 'manual'
+  returning * into p;
   if not found then raise exception 'order not found'; end if;
-  if p.pay_amount_uzs is not null then return p.pay_amount_uzs; end if;
-  -- Bir vaqtda ikki xil buyurtma bir xil summani olmasligi uchun.
-  perform pg_advisory_xact_lock(hashtext('ovozchi_manual_assign'));
-  loop
-    v_try := v_try + 1;
-    v_amount := p.amount_uzs + (case when v_try <= 60
-                                     then 1 + floor(random() * 99)::int
-                                     else 100 + floor(random() * 900)::int end);
-    exit when not exists (
-      select 1 from public.payments
-       where provider = 'manual' and status = 'pending'
-         and pay_amount_uzs = v_amount
-         and created_at > now() - interval '7 days');
-    if v_try > 200 then raise exception 'no free amount'; end if;
-  end loop;
-  update public.payments set pay_amount_uzs = v_amount where id = p.id;
-  return v_amount;
+  return p.amount_uzs;
 end $$;
 
 -- Xaridor "To'ladim" tugmasini bosdi. Faqat buyurtma egasi uchun.

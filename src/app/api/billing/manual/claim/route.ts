@@ -77,7 +77,7 @@ export async function POST(request: NextRequest) {
     if (info.status === "pending") {
       notified = await notifyManualClaim({
         orderId: info.id,
-        payAmountUzs: info.payAmountUzs ?? info.amountUzs,
+        payAmountUzs: info.amountUzs,
         product: info.product,
         email: info.email,
         receipt,

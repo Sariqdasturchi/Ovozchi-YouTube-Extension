@@ -21,7 +21,7 @@ import {
  *
  * Xaridor:
  *   /start u<uuid>_<imzo> -> (kengaytmadagi "Premium") chat Ovozchi hisobiga bog'lanadi,
- *                            tarif tugmalari -> karta + noyob summa
+ *                            tarif tugmalari -> karta + tarif narxi
  *   /start, /start buy   -> (saytdan) tarif tugmalari -> Gmail so'raladi -> buyurtma
  *   /start o<id>_<imzo>  -> (eski 1.2.0) tayyor buyurtma chatga bog'lanadi
  *   rasm / fayl (chek)   -> adminga ✅/❌ tugmalari bilan yuboriladi
@@ -78,8 +78,12 @@ function installHint(): string {
   return /^https:\/\//.test(INSTALL_HREF) ? INSTALL_HREF : `${site()}/${INSTALL_HREF}`;
 }
 
-async function showTariffs(chatId: number, linkedEmail?: string | null) {
-  const rows = SELLABLE.map((id) => [
+async function showTariffs(chatId: number, linkedEmail?: string | null, minutes = false) {
+  // Premium foydalanuvchi "Daqiqa olish"dan kelsa: avval paketlar, keyin uzaytirish.
+  const order: ProductId[] = minutes
+    ? ["pack_30", "pack_100", "premium_month", "premium_year"]
+    : SELLABLE;
+  const rows = order.map((id) => [
     {
       text: `${PRODUCTS[id].title} — ${formatSum(PRODUCTS[id].priceUzs)}`,
       callback_data: `buy:${id}`,
@@ -87,7 +91,11 @@ async function showTariffs(chatId: number, linkedEmail?: string | null) {
   ]);
   await tg("sendMessage", {
     chat_id: chatId,
-    text: linkedEmail
+    text: minutes
+      ? `✅ Ovozchi hisobingiz: ${linkedEmail || "ulandi"}\n\n` +
+        "Qo'shimcha daqiqa paketini tanlang. Paket daqiqalarining muddati yo'q, oy oxirida kuyib ketmaydi.\n" +
+        "Obunani uzaytirish uchun pastdagi Premium tugmalarini tanlang."
+      : linkedEmail
       ? `✅ Ovozchi hisobingiz ulandi: ${linkedEmail}\n\n` +
         "Tarifni tanlang. Obuna shu hisobga qo'shiladi.\n" +
         "Qo'shimcha daqiqalar faqat faol Premium obunachilar uchun."
@@ -131,19 +139,22 @@ async function handleBuyChoice(q: CallbackQuery, productId: string) {
   await tg("sendMessage", {
     chat_id: chatId,
     text:
-      `Tanlandi: ${product.title} — ${formatSum(product.priceUzs)} [${product.id}]\n\n` +
+      `Tanlandi: ${product.title} — ${formatSum(product.priceUzs)}\n\n` +
       "📧 Ovozchi kengaytmasida Google orqali kirgan Gmail manzilingizni javob qilib yozing:",
     reply_markup: { force_reply: true, input_field_placeholder: "misol@gmail.com" },
   });
 }
 
 async function handleEmail(chatId: number, email: string, replyText: string) {
-  const m = replyText.match(/\[(premium_month|premium_year|pack_30|pack_100)\]/);
-  if (!m || !isProductId(m[1])) {
+  // Tarif bot xabaridagi "Tanlandi: <nomi> — ..." qatoridan aniqlanadi.
+  const productId = SELLABLE.find((id) =>
+    replyText.startsWith(`Tanlandi: ${PRODUCTS[id].title} — ${formatSum(PRODUCTS[id].priceUzs)}`)
+  );
+  if (!productId) {
     await showTariffs(chatId);
     return;
   }
-  const product = PRODUCTS[m[1]];
+  const product = PRODUCTS[productId];
   const out = await supabaseRpc<OrderOrError>(
     "ovozchi_tg_order_by_email",
     {
@@ -194,7 +205,7 @@ async function handleStart(chatId: number, param: string, isAdmin: boolean) {
       p_chat: chatId,
       p_user: userId,
     });
-    await showTariffs(chatId, linked?.email || "Google hisobingiz");
+    await showTariffs(chatId, linked?.email || "Google hisobingiz", param.endsWith("_m"));
     return;
   }
   const orderId = parseStartParam(param);
@@ -236,7 +247,7 @@ async function handleReceipt(msg: Message, chatId: number) {
   const who = msg.from?.username ? `@${msg.from.username}` : msg.from?.first_name || "—";
   const caption =
     `💳 Yangi chek: #${info.id}\n` +
-    `Summa: ${formatSum(info.payAmountUzs ?? info.amountUzs)}\n` +
+    `Summa: ${formatSum(info.amountUzs)}\n` +
     `Tarif: ${productTitle(info.product)}\n` +
     `Foydalanuvchi: ${info.email || "—"} (${who})\n\n` +
     "Kartangizga aynan shu summa tushganini tekshiring.";
@@ -363,6 +374,14 @@ export async function POST(request: NextRequest) {
   } catch (err) {
     // Telegram 200 olmasa qayta-qayta yuboradi; xatoni log qilib, 200 qaytaramiz.
     console.error("[telegram] update failed:", err);
+    const failedChat =
+      update.message?.chat?.id ?? update.callback_query?.message?.chat?.id ?? update.callback_query?.from?.id;
+    if (failedChat != null) {
+      await say(failedChat, "⚠️ Texnik xatolik yuz berdi. Birozdan keyin qayta urinib ko'ring.");
+      if (String(failedChat) !== config.chatId) {
+        await say(Number(config.chatId), `⚠️ Bot xatosi: ${String(err).slice(0, 300)}`);
+      }
+    }
   }
   return NextResponse.json({ ok: true });
 }

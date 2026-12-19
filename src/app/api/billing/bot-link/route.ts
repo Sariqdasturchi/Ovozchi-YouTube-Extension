@@ -21,7 +21,8 @@ export async function GET(request: NextRequest) {
     if (!identity.userId) {
       throw new ApiError("BAD_REQUEST", "Premium uchun Google orqali kiring.", 401);
     }
-    const url = userStartLink(identity.userId);
+    const minutes = request.nextUrl.searchParams.get("mode") === "minutes";
+    const url = userStartLink(identity.userId, minutes);
     if (!url) {
       throw new ApiError("PAYMENTS_NOT_READY", "To'lov boti hali ulanmagan.", 501);
     }

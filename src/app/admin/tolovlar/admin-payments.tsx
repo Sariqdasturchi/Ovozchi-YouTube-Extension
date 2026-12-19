@@ -125,7 +125,7 @@ export function AdminPayments() {
             <li key={o.id} className="flex flex-wrap items-center gap-3 p-4 text-sm">
               <div className="min-w-0 flex-1">
                 <div className="font-semibold">
-                  #{o.id} · {formatUzs(o.payAmountUzs ?? o.amountUzs)} · {o.product}
+                  #{o.id} · {formatUzs(o.amountUzs)} · {o.product}
                   {o.claimedAt && o.status === "pending" && (
                     <span className="ml-2 rounded-full bg-amber-500/20 px-2 py-0.5 text-xs text-amber-300">
                       To‘ladim deb belgiladi

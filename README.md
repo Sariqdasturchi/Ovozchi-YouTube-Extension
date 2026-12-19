@@ -165,7 +165,7 @@ Foydalanuvchi kengaytma oynasidagi “Premium” tugmasini bosadi, `pay.html` sa
    - Summalar tiyinda yuboriladi. Multicard so‘mda kutsa: `MULTICARD_AMOUNT_UNIT=sum`.
 3. **Telegram bot orqali kartaga to‘lov** (Multicard ulangunicha yoki zaxira):
    - Kengaytmada “Telegram bot orqali to‘lash” → bot ochiladi (`t.me/<bot>?start=o<id>_<imzo>`), buyurtma xaridorning Telegram chatiga bog‘lanadi.
-   - Bot karta raqami va **noyob summa**ni (masalan 59 017 so‘m) ko‘rsatadi. Xaridor to‘lab, chek rasmini (yoki PDF) botga yuboradi.
+   - Bot karta raqami va summani ko‘rsatadi. Xaridor to‘lab, chek rasmini (yoki PDF) botga yuboradi.
    - Adminga chek ✅/❌ tugmalari bilan keladi. ✅ → Premium darhol beriladi va botdan xaridorga “To‘lov tasdiqlandi” xabari boradi; ❌ → rad etildi xabari. Kengaytma o‘zi yangilanadi.
    - Env: `MANUAL_PAY_CARD`, `MANUAL_PAY_HOLDER`, ixtiyoriy `MANUAL_PAY_URL`, `MANUAL_PAY_CONTACT`, `MANUAL_PAY_NOTE`, `ADMIN_TOKEN` (24+ belgi).
    - Bot: @BotFather token → `TELEGRAM_BOT_TOKEN`, bot nomi → `TELEGRAM_BOT_USERNAME`, @userinfobot’dagi ID’ingiz → `TELEGRAM_ADMIN_CHAT_ID`, `TELEGRAM_WEBHOOK_SECRET` (24+ belgi, harf/raqam). Deploy’dan keyin botga /start yozing va `https://ovozchi.uz/admin/tolovlar` → “Telegram botni ulash”.

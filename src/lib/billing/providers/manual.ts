@@ -1,10 +1,9 @@
-import { supabaseRpc } from "@/lib/supabase/rest";
 import type { PaymentProvider } from "@/lib/billing/payments";
 import { botStartLink } from "@/lib/telegram/admin-bot";
 
 /**
- * Qo'lda to'lov (kartaga o'tkazma). Har bir buyurtmaga noyob summa beriladi
- * (masalan 59 017 so'm).
+ * Qo'lda to'lov (kartaga o'tkazma). Xaridor tarifning aniq narxini to'laydi;
+ * buyurtma chek yuborilgan Telegram chati orqali aniqlanadi.
  *
  * TELEGRAM_BOT_USERNAME bo'lsa: kengaytma botni ochadi (t.me/<bot>?start=...),
  * bot karta va summani ko'rsatadi, xaridor chekni botga yuboradi, admin ✅/❌
@@ -24,17 +23,14 @@ export function createManualProvider(): PaymentProvider | null {
   return {
     id: "manual",
 
-    async createCheckout({ orderId }) {
-      const payAmount = await supabaseRpc<number>("ovozchi_manual_assign", {
-        p_order: orderId,
-      });
+    async createCheckout({ orderId, amountUzs }) {
       // Bot sozlangan bo'lsa, to'lov to'liq Telegram'da davom etadi.
       const link = botStartLink(orderId);
       if (link) return { redirectUrl: link, via: "telegram" };
       return {
         manual: {
           orderId,
-          amountUzs: Number(payAmount),
+          amountUzs,
           card,
           cardHolder: process.env.MANUAL_PAY_HOLDER?.trim() || undefined,
           payUrl,

@@ -136,8 +136,7 @@ export function paymentInstructions(info: { id: number; product: string; payAmou
   const lines = [
     `🧾 Buyurtma #${info.id}: ${productTitle(info.product)}`,
     "",
-    `💰 To'lov summasi: ${formatSum(info.payAmountUzs ?? info.amountUzs)}`,
-    "Iltimos, aynan shu summani o'tkazing: oxirgi raqamlar buyurtmangizni bildiradi.",
+    `💰 To'lov summasi: ${formatSum(info.amountUzs)}`,
   ];
   if (card) lines.push("", `💳 Karta: ${card}`);
   if (holder) lines.push(`👤 Egasi: ${holder}`);
@@ -176,17 +175,17 @@ function userSig(userHex: string): string | null {
 }
 
 /** Kengaytmadagi "Premium": botni shu Ovozchi hisobiga bog'lab ochadi. */
-export function userStartLink(userId: string): string | null {
+export function userStartLink(userId: string, minutes = false): string | null {
   const hex = userId.replace(/-/g, "").toLowerCase();
   const username = botUsername();
   const sig = /^[0-9a-f]{32}$/.test(hex) ? userSig(hex) : null;
   if (!username || !sig || !telegramConfig()) return null;
-  return `https://t.me/${username}?start=u${hex}_${sig}`;
+  return `https://t.me/${username}?start=u${hex}_${sig}${minutes ? "_m" : ""}`;
 }
 
-/** "/start u<hex>_<imzo>" -> foydalanuvchi UUID yoki null. */
+/** "/start u<hex>_<imzo>[_m]" -> foydalanuvchi UUID yoki null. "_m": daqiqa paketlari. */
 export function parseUserStart(param: string): string | null {
-  const m = param.match(/^u([0-9a-f]{32})_([a-f0-9]{16})$/);
+  const m = param.match(/^u([0-9a-f]{32})_([a-f0-9]{16})(?:_m)?$/);
   if (!m) return null;
   const expected = userSig(m[1]);
   if (!expected) return null;

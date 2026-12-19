@@ -103,8 +103,9 @@ function renderAccount(res) {
   authButton.textContent = signedIn ? "Chiqish" : "Google bilan kirish";
   upgradeLink.hidden = false;
   upgradeLink.textContent = premium
-    ? "Daqiqa qo'shish yoki obunani uzaytirish →"
+    ? "Daqiqangiz tugadimi? Daqiqa olish →"
     : "Premium: tabiiy ovoz →";
+  upgradeLink.dataset.mode = premium ? "minutes" : "";
 }
 
 upgradeLink.addEventListener("click", (event) => {
@@ -114,7 +115,7 @@ upgradeLink.addEventListener("click", (event) => {
   const label = upgradeLink.textContent;
   upgradeLink.textContent = signedIn ? "Telegram bot ochilmoqda..." : "Google orqali kirish...";
   // Kirish oynasi ochilsa popup yopilishi mumkin: ish fonda davom etadi.
-  chrome.runtime.sendMessage({ type: "OVOZCHI_OPEN_BOT" }, (res) => {
+  chrome.runtime.sendMessage({ type: "OVOZCHI_OPEN_BOT", mode: upgradeLink.dataset.mode || "" }, (res) => {
     delete upgradeLink.dataset.busy;
     upgradeLink.textContent = label;
     if (res && res.ok) {
