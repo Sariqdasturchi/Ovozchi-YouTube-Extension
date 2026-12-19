@@ -110,7 +110,7 @@ function startSig(orderId: number): string | null {
 
 /** t.me havola: kengaytmadagi "Premium" shu yerga olib boradi. */
 export function botStartLink(orderId: number): string | null {
-  const username = process.env.TELEGRAM_BOT_USERNAME?.trim().replace(/^@/, "");
+  const username = botUsername();
   const sig = startSig(orderId);
   if (!username || !sig || !telegramConfig()) return null;
   return `https://t.me/${username}?start=o${orderId}_${sig}`;
@@ -162,4 +162,37 @@ export async function notifyBuyer(
       : `❌ #${orderId} to'lov tasdiqlanmadi: kartaga mos summa tushmadi.\n` +
         (contact ? `Xato deb o'ylasangiz, yozing: ${contact}` : "Xato deb o'ylasangiz, chekni qayta yuboring.");
   await tg("sendMessage", { chat_id: result.chatId, text });
+}
+
+function botUsername(): string | null {
+  const u = process.env.TELEGRAM_BOT_USERNAME?.trim().replace(/^@/, "");
+  return u && /^\w{4,64}$/.test(u) ? u : null;
+}
+
+function userSig(userHex: string): string | null {
+  const secret = webhookSecret();
+  if (!secret) return null;
+  return createHmac("sha256", secret).update(`user:${userHex}`).digest("hex").slice(0, 16);
+}
+
+/** Kengaytmadagi "Premium": botni shu Ovozchi hisobiga bog'lab ochadi. */
+export function userStartLink(userId: string): string | null {
+  const hex = userId.replace(/-/g, "").toLowerCase();
+  const username = botUsername();
+  const sig = /^[0-9a-f]{32}$/.test(hex) ? userSig(hex) : null;
+  if (!username || !sig || !telegramConfig()) return null;
+  return `https://t.me/${username}?start=u${hex}_${sig}`;
+}
+
+/** "/start u<hex>_<imzo>" -> foydalanuvchi UUID yoki null. */
+export function parseUserStart(param: string): string | null {
+  const m = param.match(/^u([0-9a-f]{32})_([a-f0-9]{16})$/);
+  if (!m) return null;
+  const expected = userSig(m[1]);
+  if (!expected) return null;
+  const a = Buffer.from(m[2]);
+  const b = Buffer.from(expected);
+  if (a.length !== b.length || !timingSafeEqual(a, b)) return null;
+  const h = m[1];
+  return `${h.slice(0, 8)}-${h.slice(8, 12)}-${h.slice(12, 16)}-${h.slice(16, 20)}-${h.slice(20)}`;
 }

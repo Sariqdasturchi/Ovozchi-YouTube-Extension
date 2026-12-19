@@ -175,16 +175,71 @@ begin
   return public.ovozchi_tg_info(p);
 end $$;
 
--- Saytdan botga kelgan xaridor: tarifni botda tanlaydi va Ovozchi'ga kirgan
--- Gmail manzilini yozadi. Natija: buyurtma ma'lumoti yoki {"error": "..."}.
+-- Telegram chat <-> Ovozchi hisobi. Kengaytmadagi "Premium" imzolangan havola
+-- (t.me/<bot>?start=u<uuid>_<imzo>) bilan botni ochadi va chat shu hisobga bog'lanadi.
+create table if not exists public.tg_links (
+  chat_id    bigint primary key,
+  user_id    uuid not null references auth.users (id) on delete cascade,
+  updated_at timestamptz not null default now()
+);
+alter table public.tg_links enable row level security;
+
+create or replace function public.ovozchi_tg_link(p_chat bigint, p_user uuid)
+returns jsonb language plpgsql security definer set search_path = public as $$
+begin
+  insert into public.tg_links (chat_id, user_id) values (p_chat, p_user)
+  on conflict (chat_id) do update set user_id = excluded.user_id, updated_at = now();
+  return jsonb_build_object('email', (select email from auth.users where id = p_user));
+end $$;
+
+-- Ichki: hisob uchun buyurtma (noyob summa bilan) yoki ochiq buyurtmani qaytaradi.
+create or replace function public.ovozchi_tg_order_for_user(
+  p_user uuid, p_product text, p_amount_uzs int, p_grant_months int,
+  p_grant_seconds int, p_requires_premium boolean, p_chat bigint
+) returns jsonb language plpgsql security definer set search_path = public as $$
+declare
+  v_id bigint;
+  p public.payments;
+begin
+  if p_requires_premium and not exists (
+    select 1 from public.profiles
+     where user_id = p_user and premium_until > now()) then
+    return jsonb_build_object('error', 'needs_premium');
+  end if;
+  -- Bir chatda bir xil tarif uchun ochiq buyurtma bo'lsa, o'shani qaytaramiz.
+  select * into p from public.payments
+   where provider = 'manual' and status = 'pending' and tg_chat_id = p_chat
+     and user_id = p_user and product = p_product
+     and created_at > now() - interval '2 days'
+   order by id desc limit 1;
+  if found then return public.ovozchi_tg_info(p); end if;
+
+  v_id := public.ovozchi_payment_create(p_user, p_product, p_amount_uzs, 'manual',
+                                        p_grant_months, p_grant_seconds);
+  perform public.ovozchi_manual_assign(v_id);
+  update public.payments set tg_chat_id = p_chat where id = v_id returning * into p;
+  return public.ovozchi_tg_info(p);
+end $$;
+
+-- Bot ichida tarif tanlandi: chat bog'langan hisob uchun buyurtma.
+create or replace function public.ovozchi_tg_order_for_chat(
+  p_chat bigint, p_product text, p_amount_uzs int, p_grant_months int,
+  p_grant_seconds int, p_requires_premium boolean
+) returns jsonb language plpgsql security definer set search_path = public as $$
+declare v_user uuid;
+begin
+  select user_id into v_user from public.tg_links where chat_id = p_chat;
+  if v_user is null then return jsonb_build_object('error', 'not_linked'); end if;
+  return public.ovozchi_tg_order_for_user(v_user, p_product, p_amount_uzs,
+           p_grant_months, p_grant_seconds, p_requires_premium, p_chat);
+end $$;
+
+-- Saytdan botga kelgan (bog'lanmagan) xaridor Gmail manzilini yozadi.
 create or replace function public.ovozchi_tg_order_by_email(
   p_email text, p_product text, p_amount_uzs int, p_grant_months int,
   p_grant_seconds int, p_requires_premium boolean, p_chat bigint
 ) returns jsonb language plpgsql security definer set search_path = public as $$
-declare
-  v_user uuid;
-  v_id bigint;
-  p public.payments;
+declare v_user uuid;
 begin
   select id into v_user from auth.users
    where lower(email) = lower(trim(p_email))
@@ -192,24 +247,9 @@ begin
   if v_user is null then
     return jsonb_build_object('error', 'no_user');
   end if;
-  if p_requires_premium and not exists (
-    select 1 from public.profiles
-     where user_id = v_user and premium_until > now()) then
-    return jsonb_build_object('error', 'needs_premium');
-  end if;
-  -- Bir chatda bir xil tarif uchun ochiq buyurtma bo'lsa, o'shani qaytaramiz.
-  select * into p from public.payments
-   where provider = 'manual' and status = 'pending' and tg_chat_id = p_chat
-     and user_id = v_user and product = p_product
-     and created_at > now() - interval '2 days'
-   order by id desc limit 1;
-  if found then return public.ovozchi_tg_info(p); end if;
-
-  v_id := public.ovozchi_payment_create(v_user, p_product, p_amount_uzs, 'manual',
-                                        p_grant_months, p_grant_seconds);
-  perform public.ovozchi_manual_assign(v_id);
-  update public.payments set tg_chat_id = p_chat where id = v_id returning * into p;
-  return public.ovozchi_tg_info(p);
+  perform public.ovozchi_tg_link(p_chat, v_user);
+  return public.ovozchi_tg_order_for_user(v_user, p_product, p_amount_uzs,
+           p_grant_months, p_grant_seconds, p_requires_premium, p_chat);
 end $$;
 
 -- Admin tasdiqlashini kutayotgan qo'lda to'lovlar (eng yangisi birinchi).
@@ -278,6 +318,9 @@ begin
     'ovozchi_tg_info(public.payments)',
     'ovozchi_tg_bind(bigint,bigint)',
     'ovozchi_tg_claim(bigint)',
+    'ovozchi_tg_link(bigint,uuid)',
+    'ovozchi_tg_order_for_user(uuid,text,int,int,int,boolean,bigint)',
+    'ovozchi_tg_order_for_chat(bigint,text,int,int,int,boolean)',
     'ovozchi_tg_order_by_email(text,text,int,int,int,boolean,bigint)',
     'ovozchi_manual_list(text)',
     'ovozchi_manual_set(bigint,text,text)'

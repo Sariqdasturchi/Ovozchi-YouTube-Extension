@@ -145,6 +145,35 @@ async function signInWithGoogle() {
   return { ok: true, email: session.email || null };
 }
 
+/**
+ * "Premium" tugmasi: Google orqali kirilmagan bo'lsa avval kirish so'raladi,
+ * keyin to'lov boti shu hisobga bog'langan havola bilan ochiladi.
+ * Bot hali sozlanmagan bo'lsa, kengaytmaning to'lov sahifasi ochiladi.
+ */
+async function openPaymentBot() {
+  let session = await readSession();
+  if (!session) {
+    try {
+      const res = await signInWithGoogle();
+      if (!res.ok) return res;
+    } catch {
+      return { ok: false, error: "Kirish bekor qilindi yoki xato." };
+    }
+    session = await readSession();
+    if (!session) return { ok: false, error: "Kirish yakunlanmadi." };
+  }
+  const link = await getJson("/api/billing/bot-link", 10000);
+  if (link && link.ok && link.data && link.data.url) {
+    await chrome.tabs.create({ url: link.data.url });
+    return { ok: true, via: "telegram" };
+  }
+  if (link && link.status === 501) {
+    await chrome.tabs.create({ url: chrome.runtime.getURL("pay.html") });
+    return { ok: true, via: "page" };
+  }
+  return { ok: false, error: (link && link.error) || "To'lov botini ochib bo'lmadi." };
+}
+
 async function signOut() {
   const session = await readSession();
   await saveSession(null);
@@ -333,6 +362,11 @@ chrome.runtime.onMessage.addListener((message, _sender, sendResponse) => {
       { productId: message.productId, provider: message.provider },
       15000
     ).then(sendResponse);
+    return true;
+  }
+
+  if (message.type === "OVOZCHI_OPEN_BOT") {
+    openPaymentBot().then(sendResponse);
     return true;
   }
 

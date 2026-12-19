@@ -8,6 +8,7 @@ import {
   notifyBuyer,
   orderButtons,
   parseStartParam,
+  parseUserStart,
   paymentInstructions,
   productTitle,
   telegramConfig,
@@ -19,8 +20,10 @@ import {
  * Ovozchi to'lov boti (Telegram webhook).
  *
  * Xaridor:
- *   /start o<id>_<imzo>  -> (kengaytmadan) buyurtma chatga bog'lanadi, karta va summa
+ *   /start u<uuid>_<imzo> -> (kengaytmadagi "Premium") chat Ovozchi hisobiga bog'lanadi,
+ *                            tarif tugmalari -> karta + noyob summa
  *   /start, /start buy   -> (saytdan) tarif tugmalari -> Gmail so'raladi -> buyurtma
+ *   /start o<id>_<imzo>  -> (eski 1.2.0) tayyor buyurtma chatga bog'lanadi
  *   rasm / fayl (chek)   -> adminga ✅/❌ tugmalari bilan yuboriladi
  * Admin (TELEGRAM_ADMIN_CHAT_ID):
  *   ✅ / ❌              -> buyurtma tasdiqlanadi yoki rad etiladi, xaridorga xabar boradi
@@ -75,7 +78,7 @@ function installHint(): string {
   return /^https:\/\//.test(INSTALL_HREF) ? INSTALL_HREF : `${site()}/${INSTALL_HREF}`;
 }
 
-async function showTariffs(chatId: number) {
+async function showTariffs(chatId: number, linkedEmail?: string | null) {
   const rows = SELLABLE.map((id) => [
     {
       text: `${PRODUCTS[id].title} — ${formatSum(PRODUCTS[id].priceUzs)}`,
@@ -84,23 +87,51 @@ async function showTariffs(chatId: number) {
   ]);
   await tg("sendMessage", {
     chat_id: chatId,
-    text:
-      "Assalomu alaykum! Bu Ovozchi to'lov boti.\n\n" +
-      "Tarifni tanlang. Keyin Ovozchi kengaytmasida Google orqali kirgan Gmail manzilingizni so'rayman: " +
-      "obuna shu hisobga qo'shiladi.\n\n" +
-      "Qo'shimcha daqiqalar faqat faol Premium obunachilar uchun.",
+    text: linkedEmail
+      ? `✅ Ovozchi hisobingiz ulandi: ${linkedEmail}\n\n` +
+        "Tarifni tanlang. Obuna shu hisobga qo'shiladi.\n" +
+        "Qo'shimcha daqiqalar faqat faol Premium obunachilar uchun."
+      : "Assalomu alaykum! Bu Ovozchi to'lov boti.\n\n" +
+        "Tarifni tanlang. Obuna Ovozchi kengaytmasida Google orqali kirgan hisobingizga qo'shiladi.\n" +
+        "Qo'shimcha daqiqalar faqat faol Premium obunachilar uchun.",
     reply_markup: { inline_keyboard: rows },
   });
 }
 
-async function handleBuyChoice(q: CallbackQuery, product: string) {
+type OrderOrError = (OrderInfo & { error?: undefined }) | { error: string };
+
+async function replyOrder(chatId: number, out: OrderOrError): Promise<boolean> {
+  if (out.error === "needs_premium") {
+    await say(chatId, "Qo'shimcha daqiqalar faqat faol Premium obunachilar uchun. Avval Premium tarifni tanlang: /start");
+    return true;
+  }
+  if (out.error) return false;
+  await say(chatId, paymentInstructions(out as OrderInfo));
+  return true;
+}
+
+async function handleBuyChoice(q: CallbackQuery, productId: string) {
   const chatId = q.message?.chat?.id ?? q.from?.id;
   await tg("answerCallbackQuery", { callback_query_id: q.id });
-  if (chatId == null || !isProductId(product)) return;
+  if (chatId == null || !isProductId(productId)) return;
+  const product = PRODUCTS[productId];
+
+  // Kengaytmadan kelgan (hisobi bog'langan) chat: darhol buyurtma.
+  const out = await supabaseRpc<OrderOrError>("ovozchi_tg_order_for_chat", {
+    p_chat: chatId,
+    p_product: product.id,
+    p_amount_uzs: product.priceUzs,
+    p_grant_months: product.premiumMonths,
+    p_grant_seconds: product.extraNaturalSeconds,
+    p_requires_premium: product.requiresPremium,
+  });
+  if (out.error !== "not_linked" && (await replyOrder(chatId, out))) return;
+
+  // Saytdan kelgan: Gmail so'raymiz.
   await tg("sendMessage", {
     chat_id: chatId,
     text:
-      `Tanlandi: ${PRODUCTS[product].title} — ${formatSum(PRODUCTS[product].priceUzs)} [${product}]\n\n` +
+      `Tanlandi: ${product.title} — ${formatSum(product.priceUzs)} [${product.id}]\n\n` +
       "📧 Ovozchi kengaytmasida Google orqali kirgan Gmail manzilingizni javob qilib yozing:",
     reply_markup: { force_reply: true, input_field_placeholder: "misol@gmail.com" },
   });
@@ -113,7 +144,7 @@ async function handleEmail(chatId: number, email: string, replyText: string) {
     return;
   }
   const product = PRODUCTS[m[1]];
-  const out = await supabaseRpc<(OrderInfo & { error?: undefined }) | { error: string }>(
+  const out = await supabaseRpc<OrderOrError>(
     "ovozchi_tg_order_by_email",
     {
       p_email: email,
@@ -135,15 +166,9 @@ async function handleEmail(chatId: number, email: string, replyText: string) {
     );
     return;
   }
-  if (out.error === "needs_premium") {
-    await say(chatId, "Qo'shimcha daqiqalar faqat faol Premium obunachilar uchun. Avval Premium sotib oling: /start");
-    return;
-  }
-  if (out.error) {
+  if (!(await replyOrder(chatId, out))) {
     await say(chatId, "Buyurtma yaratib bo'lmadi. Birozdan keyin qayta urinib ko'ring.");
-    return;
   }
-  await say(chatId, paymentInstructions(out as OrderInfo));
 }
 
 async function handleStart(chatId: number, param: string, isAdmin: boolean) {
@@ -157,6 +182,19 @@ async function handleStart(chatId: number, param: string, isAdmin: boolean) {
   }
   if (!param || param === "buy") {
     await showTariffs(chatId);
+    return;
+  }
+  if (param.startsWith("u")) {
+    const userId = parseUserStart(param);
+    if (!userId) {
+      await say(chatId, "Havola noto'g'ri yoki eskirgan. Kengaytmada \"Premium\"ni qayta bosing.");
+      return;
+    }
+    const linked = await supabaseRpc<{ email: string | null }>("ovozchi_tg_link", {
+      p_chat: chatId,
+      p_user: userId,
+    });
+    await showTariffs(chatId, linked?.email || "Google hisobingiz");
     return;
   }
   const orderId = parseStartParam(param);

@@ -109,8 +109,21 @@ function renderAccount(res) {
 
 upgradeLink.addEventListener("click", (event) => {
   event.preventDefault();
-  chrome.tabs.create({ url: chrome.runtime.getURL("pay.html") });
-  window.close();
+  if (upgradeLink.dataset.busy) return;
+  upgradeLink.dataset.busy = "1";
+  const label = upgradeLink.textContent;
+  upgradeLink.textContent = signedIn ? "Telegram bot ochilmoqda..." : "Google orqali kirish...";
+  // Kirish oynasi ochilsa popup yopilishi mumkin: ish fonda davom etadi.
+  chrome.runtime.sendMessage({ type: "OVOZCHI_OPEN_BOT" }, (res) => {
+    delete upgradeLink.dataset.busy;
+    upgradeLink.textContent = label;
+    if (res && res.ok) {
+      window.close();
+      return;
+    }
+    quotaText.textContent = (res && res.error) || "To'lov botini ochib bo'lmadi.";
+    loadAccount();
+  });
 });
 
 function loadAccount() {
