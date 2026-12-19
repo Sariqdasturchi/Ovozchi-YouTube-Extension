@@ -4,6 +4,11 @@ import { ArrowLeft, Check } from "lucide-react";
 import { OvozchiLogo } from "@/components/brand/ovozchi-logo";
 import { INSTALL_HREF, IS_STORE_LIVE } from "@/lib/constants";
 import { LIMITS, PRODUCTS, formatUzs } from "@/lib/billing/plans";
+import { PremiumPriceMobile } from "@/components/pricing/premium-price";
+import {
+  SendToDesktopButton,
+  SendToDesktopSheet,
+} from "@/components/landing/send-to-desktop";
 
 export const metadata: Metadata = {
   title: "Narxlar",
@@ -42,12 +47,20 @@ const FAQ = [
     a: "Dublyaj to‘xtamaydi: avtomatik Edge ovoziga o‘tadi. Keyingi oy boshida tabiiy daqiqalar yangilanadi yoki paket sotib olishingiz mumkin.",
   },
   {
-    q: "Paketlar yonib ketadimi?",
-    a: "Yo‘q. Qo‘shimcha paket daqiqalari oy oxirida o‘chmaydi va Premium faol bo‘lgan paytda ishlatiladi. Avval oylik daqiqalar, keyin paket sarflanadi.",
+    q: "Paket daqiqalari kuyib ketadimi?",
+    a: "Yo‘q. Paket daqiqalarining muddati yo‘q: oy oxirida o‘chib ketmaydi va Premium faol bo‘lgan paytda ishlatiladi. Avval oylik daqiqalar, keyin paket daqiqalari sarflanadi.",
   },
 ];
 
+/** Premium tugmasi: to'lov boti (sozlangan bo'lsa), aks holda kengaytmani o'rnatish. */
+function premiumHref(): { href: string; viaBot: boolean } {
+  const bot = process.env.TELEGRAM_BOT_USERNAME?.trim().replace(/^@/, "");
+  if (bot && /^\w{4,64}$/.test(bot)) return { href: `https://t.me/${bot}?start=buy`, viaBot: true };
+  return { href: INSTALL_HREF, viaBot: false };
+}
+
 export default function PricingPage() {
+  const buy = premiumHref();
   const month = PRODUCTS.premium_month;
   const year = PRODUCTS.premium_year;
   const packs = [PRODUCTS.pack_30, PRODUCTS.pack_100];
@@ -72,12 +85,12 @@ export default function PricingPage() {
         </div>
       </header>
 
-      <main className="mx-auto max-w-5xl px-4 py-14 sm:px-6 sm:py-20">
+      <main className="mx-auto max-w-5xl px-5 py-8 sm:px-6 md:py-20">
         <div className="text-center">
           <p className="text-xs font-medium tracking-widest text-[#43B856] uppercase">
             Narxlar
           </p>
-          <h1 className="mt-3 font-display text-3xl font-semibold tracking-tight text-white sm:text-4xl">
+          <h1 className="mt-3 font-display text-[26px] leading-tight font-semibold tracking-tight text-white md:text-4xl">
             Bepul boshlang, tabiiy ovoz uchun Premium
           </h1>
           <p className="mx-auto mt-4 max-w-2xl text-sm leading-relaxed text-zinc-400">
@@ -86,11 +99,11 @@ export default function PricingPage() {
           </p>
         </div>
 
-        <div className="mt-12 grid gap-5 md:grid-cols-2">
+        <div className="mt-8 grid gap-4 md:mt-12 md:grid-cols-2 md:gap-5">
           {/* Bepul */}
-          <section className="flex flex-col rounded-2xl border border-white/[0.08] bg-white/[0.03] p-7">
+          <section className="order-2 flex flex-col rounded-[20px] border border-white/[0.08] bg-white/[0.03] p-5 md:order-none md:rounded-2xl md:p-7">
             <h2 className="font-display text-lg font-medium text-white">Bepul</h2>
-            <p className="mt-4 font-display text-4xl font-semibold text-white">
+            <p className="mt-4 font-display text-[28px] font-semibold whitespace-nowrap text-white md:text-4xl">
               0 so‘m
             </p>
             <p className="mt-1 text-xs text-zinc-500">har doim</p>
@@ -106,22 +119,30 @@ export default function PricingPage() {
               href={INSTALL_HREF}
               target={IS_STORE_LIVE ? "_blank" : undefined}
               rel={IS_STORE_LIVE ? "noopener noreferrer" : undefined}
-              className="mt-8 inline-flex h-11 items-center justify-center rounded-full border border-white/15 bg-white/[0.05] text-sm font-semibold text-white transition-colors hover:bg-white/[0.09]"
+              className="mt-8 hidden h-11 items-center justify-center rounded-full border border-white/15 bg-white/[0.05] text-sm font-semibold text-white transition-colors hover:bg-white/[0.09] md:inline-flex"
             >
               Brauzerga qo‘shish
             </a>
+            <SendToDesktopButton className="mt-6 inline-flex h-12 items-center justify-center rounded-full border border-white/15 bg-white/[0.05] text-sm font-semibold text-white md:hidden">
+              Kompyuterga havola yuborish
+            </SendToDesktopButton>
           </section>
 
           {/* Premium */}
-          <section className="relative flex flex-col rounded-2xl border border-[#309B42]/60 bg-[#309B42]/[0.07] p-7 shadow-[0_0_40px_rgba(48,155,66,0.18)]">
+          <section className="relative order-1 flex flex-col rounded-[20px] border border-[#309B42]/60 bg-[#309B42]/[0.07] p-5 shadow-[0_0_40px_rgba(48,155,66,0.18)] md:order-none md:rounded-2xl md:p-7">
             <span className="absolute -top-3 right-6 rounded-full bg-[#309B42] px-3 py-1 text-[11px] font-semibold text-white">
               Tabiiy ovoz
             </span>
             <h2 className="font-display text-lg font-medium text-white">Premium</h2>
-            <p className="mt-4 font-display text-4xl font-semibold text-white">
+            <PremiumPriceMobile
+              monthly={formatUzs(month.priceUzs)}
+              yearly={formatUzs(year.priceUzs)}
+              yearlyPerMonth={formatUzs(Math.round(year.priceUzs / 12 / 100) * 100)}
+            />
+            <p className="mt-4 hidden font-display text-4xl font-semibold text-white md:block">
               {formatUzs(month.priceUzs)}
             </p>
-            <p className="mt-1 text-xs text-zinc-400">
+            <p className="mt-1 hidden text-xs text-zinc-400 md:block">
               oyiga · yoki {formatUzs(year.priceUzs)} yiliga (2 oy bepul)
             </p>
             <ul className="mt-6 flex-1 space-y-3 text-sm text-zinc-200">
@@ -132,38 +153,44 @@ export default function PricingPage() {
                 </li>
               ))}
             </ul>
+            {!buy.viaBot && (
+              <SendToDesktopButton className="mt-6 inline-flex h-[50px] items-center justify-center rounded-full bg-[#309B42] text-[15px] font-bold text-white md:hidden">
+                Kompyuterda Premium olish
+              </SendToDesktopButton>
+            )}
             <a
-              href={INSTALL_HREF}
-              target={IS_STORE_LIVE ? "_blank" : undefined}
-              rel={IS_STORE_LIVE ? "noopener noreferrer" : undefined}
-              className="mt-8 inline-flex h-11 items-center justify-center rounded-full bg-[#309B42] text-sm font-semibold text-white transition-colors hover:bg-[#43B856]"
+              href={buy.href}
+              target={buy.viaBot || IS_STORE_LIVE ? "_blank" : undefined}
+              rel={buy.viaBot || IS_STORE_LIVE ? "noopener noreferrer" : undefined}
+              className={`mt-6 h-[50px] items-center justify-center rounded-full bg-[#309B42] text-[15px] font-bold text-white transition-colors hover:bg-[#43B856] md:mt-8 md:inline-flex md:h-11 md:text-sm md:font-semibold ${buy.viaBot ? "inline-flex" : "hidden"}`}
             >
-              Kengaytmada sotib olish (Payme / Click)
+              {buy.viaBot ? "Telegram bot orqali sotib olish" : "Kengaytmada sotib olish"}
             </a>
-            <p className="mt-3 text-center text-xs text-zinc-500">
-              Kengaytma oynasida Google orqali kiring va “Premium”
-              tugmasini bosing: obuna shu hisobga bog‘lanadi.
+            <p className="mt-3 text-center text-xs leading-relaxed text-[#8B8B93]">
+              {buy.viaBot
+                ? "Botda tarifni tanlang va Ovozchi kengaytmasida Google orqali kirgan Gmail manzilingizni yozing. To‘lov kartadan, chekni botga yuborasiz."
+                : "Kengaytma oynasida Google orqali kiring va “Premium” tugmasini bosing. To‘lov Telegram bot orqali kartadan amalga oshiriladi."}
             </p>
           </section>
         </div>
 
-        <section className="mt-12 rounded-2xl border border-white/[0.08] bg-white/[0.02] p-7">
+        <section className="mt-8 rounded-[20px] border border-white/[0.08] bg-white/[0.02] p-5 md:mt-12 md:rounded-2xl md:p-7">
           <h2 className="font-display text-lg font-medium text-white">
             Qo‘shimcha daqiqa paketlari
           </h2>
           <p className="mt-2 text-sm text-zinc-400">
-            Faqat Premium obunachilar uchun. Paket daqiqalari yonib ketmaydi.
+            Faqat Premium obunachilar uchun. Paket daqiqalarining muddati yo‘q: oy oxirida kuyib ketmaydi.
           </p>
           <div className="mt-6 grid gap-4 sm:grid-cols-2">
             {packs.map((p) => (
               <div
                 key={p.id}
-                className="flex items-center justify-between rounded-xl border border-white/[0.08] bg-[#121215] px-5 py-4"
+                className="flex min-h-[60px] items-center justify-between gap-3 rounded-xl border border-white/[0.08] bg-[#121215] px-4 py-3 md:px-5 md:py-4"
               >
                 <span className="text-sm text-zinc-200">
                   {min(p.extraNaturalSeconds)} daqiqa tabiiy ovoz
                 </span>
-                <span className="font-display text-base font-semibold text-white">
+                <span className="font-display text-[15px] font-semibold whitespace-nowrap text-white md:text-base">
                   {formatUzs(p.priceUzs)}
                 </span>
               </div>
@@ -171,7 +198,7 @@ export default function PricingPage() {
           </div>
         </section>
 
-        <section className="mt-14">
+        <section className="mt-10 md:mt-14">
           <h2 className="font-display text-xl font-medium text-white">
             Ko‘p beriladigan savollar
           </h2>
@@ -187,6 +214,7 @@ export default function PricingPage() {
           </div>
         </section>
       </main>
+      <SendToDesktopSheet />
     </div>
   );
 }

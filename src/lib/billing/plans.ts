@@ -26,7 +26,7 @@ export interface Product {
   priceUzs: number;
   /** Premium muddatini necha oyga uzaytiradi. */
   premiumMonths: number;
-  /** Qo'shimcha tabiiy ovoz soniyalari (yonib ketmaydi). */
+  /** Qo'shimcha tabiiy ovoz soniyalari (muddatsiz, oy oxirida kuymaydi). */
   extraNaturalSeconds: number;
   /** Faqat faol Premium obunachilar sotib oladi. */
   requiresPremium: boolean;

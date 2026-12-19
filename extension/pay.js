@@ -8,10 +8,10 @@ const providerButtons = [...document.querySelectorAll(".provider")];
 const manualEl = document.getElementById("manual");
 
 const NOTES = {
-  premium_month: "Oyiga 60 daqiqa tabiiy ovoz",
-  premium_year: "12 oy, 2 oy bepul",
-  pack_30: "Yonib ketmaydi, faqat Premium uchun",
-  pack_100: "Yonib ketmaydi, faqat Premium uchun",
+  premium_month: "Har oy 60 daqiqa tabiiy ovoz",
+  premium_year: "12 oy, 2 oyi sovg'a",
+  pack_30: "Muddatsiz: oy oxirida kuymaydi. Faqat Premium uchun",
+  pack_100: "Muddatsiz: oy oxirida kuymaydi. Faqat Premium uchun",
 };
 
 let me = null;

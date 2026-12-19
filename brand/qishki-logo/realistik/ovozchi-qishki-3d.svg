@@ -1,0 +1,197 @@
+<svg xmlns="http://www.w3.org/2000/svg" xmlns:xlink="http://www.w3.org/1999/xlink" viewBox="0 0 512 512" width="1024" height="1024" role="img" aria-label="Ovozchi — Yangi yil" xmlns:c2pa="http://c2pa.org/manifest">
+<defs>
+  <!-- tile -->
+  <linearGradient id="tile" x1="0" y1="0" x2="0.35" y2="1">
+    <stop offset="0" stop-color="#4CC764"/>
+    <stop offset="0.45" stop-color="#2E9A42"/>
+    <stop offset="1" stop-color="#17652A"/>
+  </linearGradient>
+  <radialGradient id="tileGlow" cx="0.3" cy="0.18" r="0.7">
+    <stop offset="0" stop-color="#9CF0A8" stop-opacity="0.55"/>
+    <stop offset="1" stop-color="#9CF0A8" stop-opacity="0"/>
+  </radialGradient>
+  <linearGradient id="gloss" x1="0" y1="0" x2="0" y2="1">
+    <stop offset="0" stop-color="#fff" stop-opacity="0.38"/>
+    <stop offset="1" stop-color="#fff" stop-opacity="0"/>
+  </linearGradient>
+  <linearGradient id="rim" x1="0" y1="0" x2="0" y2="1">
+    <stop offset="0" stop-color="#B8FFC4" stop-opacity="0.9"/>
+    <stop offset="0.5" stop-color="#3DAA52" stop-opacity="0.3"/>
+    <stop offset="1" stop-color="#0B3D17" stop-opacity="0.8"/>
+  </linearGradient>
+  <clipPath id="sq"><rect x="16" y="16" width="480" height="480" rx="128"/></clipPath>
+  <filter id="noise" x="0" y="0" width="100%" height="100%">
+    <feTurbulence type="fractalNoise" baseFrequency="0.9" numOctaves="3" seed="4"/>
+    <feColorMatrix values="0 0 0 0 1  0 0 0 0 1  0 0 0 0 1  0 0 0 0.06 0"/>
+  </filter>
+  <filter id="tileShadow" x="-20%" y="-20%" width="140%" height="150%">
+    <feGaussianBlur in="SourceAlpha" stdDeviation="10"/>
+    <feOffset dy="12"/>
+    <feComponentTransfer><feFuncA type="linear" slope="0.45"/></feComponentTransfer>
+    <feMerge><feMergeNode/><feMergeNode in="SourceGraphic"/></feMerge>
+  </filter>
+  <filter id="innerShade" x="-10%" y="-10%" width="120%" height="120%">
+    <feGaussianBlur stdDeviation="18"/>
+  </filter>
+  <!-- bars -->
+  <linearGradient id="bar" x1="0" y1="0" x2="1" y2="0">
+    <stop offset="0" stop-color="#C9D6DE"/>
+    <stop offset="0.18" stop-color="#F4F8FA"/>
+    <stop offset="0.42" stop-color="#FFFFFF"/>
+    <stop offset="0.75" stop-color="#E6EEF2"/>
+    <stop offset="1" stop-color="#A9BBC6"/>
+  </linearGradient>
+  <linearGradient id="barV" x1="0" y1="0" x2="0" y2="1">
+    <stop offset="0" stop-color="#fff" stop-opacity="0"/>
+    <stop offset="0.85" stop-color="#7E97A6" stop-opacity="0"/>
+    <stop offset="1" stop-color="#7E97A6" stop-opacity="0.35"/>
+  </linearGradient>
+  <filter id="barShadow" x="-60%" y="-20%" width="260%" height="150%">
+    <feGaussianBlur in="SourceAlpha" stdDeviation="7"/>
+    <feOffset dx="7" dy="12"/>
+    <feColorMatrix values="0 0 0 0 0.02  0 0 0 0 0.18  0 0 0 0 0.06  0 0 0 0.55 0"/>
+    <feMerge><feMergeNode/><feMergeNode in="SourceGraphic"/></feMerge>
+  </filter>
+  <!-- hat -->
+  <radialGradient id="velvet" cx="0.35" cy="0.3" r="0.85">
+    <stop offset="0" stop-color="#FF5A4A"/>
+    <stop offset="0.45" stop-color="#D3202A"/>
+    <stop offset="1" stop-color="#6E0A12"/>
+  </radialGradient>
+  <filter id="fabric" x="-10%" y="-10%" width="120%" height="120%">
+    <feTurbulence type="fractalNoise" baseFrequency="1.6" numOctaves="2" seed="7" result="n"/>
+    <feColorMatrix in="n" values="0 0 0 0 0  0 0 0 0 0  0 0 0 0 0  0 0 0 0.35 0" result="nd"/>
+    <feComposite in="nd" in2="SourceGraphic" operator="in" result="tex"/>
+    <feGaussianBlur in="SourceAlpha" stdDeviation="6"/>
+    <feOffset dx="4" dy="8"/>
+    <feColorMatrix values="0 0 0 0 0.05  0 0 0 0 0.1  0 0 0 0 0.05  0 0 0 0.5 0" result="sh"/>
+    <feMerge><feMergeNode in="sh"/><feMergeNode in="SourceGraphic"/><feMergeNode in="tex"/></feMerge>
+  </filter>
+  <radialGradient id="fur" cx="0.4" cy="0.3" r="0.8">
+    <stop offset="0" stop-color="#FFFFFF"/>
+    <stop offset="0.6" stop-color="#F1F5F8"/>
+    <stop offset="1" stop-color="#B9C9D4"/>
+  </radialGradient>
+  <filter id="fluffy" x="-25%" y="-40%" width="150%" height="180%">
+    <feTurbulence type="fractalNoise" baseFrequency="0.22" numOctaves="4" seed="3" result="t"/>
+    <feDisplacementMap in="SourceGraphic" in2="t" scale="11" xChannelSelector="R" yChannelSelector="G" result="d"/>
+    <feTurbulence type="fractalNoise" baseFrequency="2.2" numOctaves="2" seed="9" result="n"/>
+    <feColorMatrix in="n" values="0 0 0 0 0.45  0 0 0 0 0.55  0 0 0 0 0.62  0 0 0 0.45 0" result="nd"/>
+    <feComposite in="nd" in2="d" operator="in" result="tex"/>
+    <feGaussianBlur in="d" stdDeviation="0.6" result="ds"/>
+    <feGaussianBlur in="SourceAlpha" stdDeviation="5"/>
+    <feOffset dx="3" dy="7"/>
+    <feColorMatrix values="0 0 0 0 0.05  0 0 0 0 0.1  0 0 0 0 0.08  0 0 0 0.45 0" result="sh"/>
+    <feMerge><feMergeNode in="sh"/><feMergeNode in="ds"/><feMergeNode in="tex"/></feMerge>
+  </filter>
+  <!-- snow -->
+  <linearGradient id="snow" x1="0" y1="0" x2="0" y2="1">
+    <stop offset="0" stop-color="#FFFFFF"/>
+    <stop offset="0.5" stop-color="#EAF3F9"/>
+    <stop offset="1" stop-color="#BFD5E4"/>
+  </linearGradient>
+  <filter id="snowFx" x="-5%" y="-30%" width="110%" height="160%">
+    <feTurbulence type="fractalNoise" baseFrequency="0.03" numOctaves="1" seed="2" result="t"/>
+    <feDisplacementMap in="SourceGraphic" in2="t" scale="14" xChannelSelector="R" yChannelSelector="G" result="d0"/>
+    <feGaussianBlur in="d0" stdDeviation="0.8" result="d"/>
+    <feTurbulence type="fractalNoise" baseFrequency="1.8" numOctaves="1" seed="5" result="g"/>
+    <feColorMatrix in="g" type="matrix" values="0 0 0 0 1  0 0 0 0 1  0 0 0 0 1  0 0 0 9 -6.2" result="sp"/>
+    <feComposite in="sp" in2="d" operator="in" result="spark"/>
+    <feGaussianBlur in="SourceAlpha" stdDeviation="8"/>
+    <feOffset dy="-6"/>
+    <feColorMatrix values="0 0 0 0 0.02  0 0 0 0 0.2  0 0 0 0 0.1  0 0 0 0.35 0" result="sh"/>
+    <feMerge><feMergeNode in="sh"/><feMergeNode in="d"/><feMergeNode in="spark"/></feMerge>
+  </filter>
+  <radialGradient id="bokeh">
+    <stop offset="0" stop-color="#fff" stop-opacity="0.95"/>
+    <stop offset="0.6" stop-color="#fff" stop-opacity="0.5"/>
+    <stop offset="1" stop-color="#fff" stop-opacity="0"/>
+  </radialGradient>
+  <filter id="glow" x="-50%" y="-50%" width="200%" height="200%">
+    <feGaussianBlur in="SourceGraphic" stdDeviation="2.2" result="b"/>
+    <feMerge><feMergeNode in="b"/><feMergeNode in="SourceGraphic"/></feMerge>
+  </filter>
+  <filter id="soft"><feGaussianBlur stdDeviation="2.5"/></filter>
+  <g id="crystal" fill="none" stroke="#FFFFFF" stroke-linecap="round" stroke-linejoin="round">
+    <g id="arm">
+      <path d="M0 0V-10" stroke-width="1.1"/>
+      <path d="M-2.4 -5.4L0 -3.6L2.4 -5.4M-2 -8.4L0 -7L2 -8.4" stroke-width="0.8"/>
+    </g>
+    <use xlink:href="#arm" transform="rotate(60)"/><use xlink:href="#arm" transform="rotate(120)"/>
+    <use xlink:href="#arm" transform="rotate(180)"/><use xlink:href="#arm" transform="rotate(240)"/><use xlink:href="#arm" transform="rotate(300)"/>
+    <circle r="1.6" fill="#fff" stroke="none"/>
+  </g>
+</defs>
+
+<g filter="url(#tileShadow)">
+  <rect x="16" y="16" width="480" height="480" rx="128" fill="url(#tile)"/>
+</g>
+<g clip-path="url(#sq)">
+  <rect x="16" y="16" width="480" height="480" fill="url(#tileGlow)"/>
+  <rect x="16" y="16" width="480" height="480" filter="url(#noise)"/>
+  <!-- inner edge shading -->
+  <rect x="16" y="16" width="480" height="480" rx="128" fill="none" stroke="#0A3A16" stroke-width="40" opacity="0.35" filter="url(#innerShade)"/>
+
+  <!-- background bokeh snow (out of focus) -->
+  <g filter="url(#soft)">
+    <circle cx="420" cy="70" r="9" fill="url(#bokeh)" opacity="0.55"/>
+    <circle cx="70" cy="180" r="7" fill="url(#bokeh)" opacity="0.5"/>
+    <circle cx="455" cy="330" r="8" fill="url(#bokeh)" opacity="0.45"/>
+    <circle cx="300" cy="60" r="6" fill="url(#bokeh)" opacity="0.45"/>
+    <circle cx="60" cy="330" r="10" fill="url(#bokeh)" opacity="0.4"/>
+  </g>
+  <!-- crystal flakes -->
+  <g filter="url(#glow)">
+    <use xlink:href="#crystal" transform="translate(402 104) scale(3.2) rotate(8)" opacity="0.95"/>
+    <use xlink:href="#crystal" transform="translate(76 238) scale(2) rotate(20)" opacity="0.8"/>
+    <use xlink:href="#crystal" transform="translate(440 248) scale(1.7) rotate(-12)" opacity="0.75"/>
+    <use xlink:href="#crystal" transform="translate(92 86) scale(1.4)" opacity="0.6"/>
+  </g>
+  <g fill="#fff">
+    <circle cx="322" cy="88" r="3" opacity="0.85"/><circle cx="460" cy="168" r="2.4" opacity="0.7"/>
+    <circle cx="54" cy="300" r="2.6" opacity="0.7"/><circle cx="412" cy="336" r="3.2" opacity="0.8"/>
+    <circle cx="212" cy="110" r="2" opacity="0.6"/><circle cx="380" cy="186" r="2" opacity="0.6"/>
+  </g>
+  <!-- gloss -->
+  <path d="M16 16 H496 V170 C380 210 140 210 16 160 Z" fill="url(#gloss)" opacity="0.55"/>
+
+  <!-- bars -->
+  <g filter="url(#barShadow)">
+    <rect x="136" y="120" width="60" height="272" rx="30" fill="url(#bar)"/>
+    <rect x="224" y="168" width="60" height="176" rx="30" fill="url(#bar)"/>
+    <rect x="312" y="208" width="60" height="96" rx="30" fill="url(#bar)"/>
+  </g>
+  <rect x="136" y="120" width="60" height="272" rx="30" fill="url(#barV)"/>
+  <rect x="224" y="168" width="60" height="176" rx="30" fill="url(#barV)"/>
+  <rect x="312" y="208" width="60" height="96" rx="30" fill="url(#barV)"/>
+  <g fill="#fff" opacity="0.9">
+    <rect x="150" y="150" width="9" height="200" rx="4.5"/>
+    <rect x="238" y="186" width="9" height="130" rx="4.5"/>
+    <rect x="326" y="224" width="9" height="56" rx="4.5"/>
+  </g>
+  <!-- snow caps on bars 2 and 3 -->
+  <g filter="url(#fluffy)">
+    <path d="M220 182 C220 162 236 156 254 156 C272 156 288 162 288 182 C282 178 276 184 268 180 C260 186 250 180 242 184 C234 180 228 186 220 182 Z" fill="url(#fur)"/>
+    <path d="M308 222 C308 202 324 196 342 196 C360 196 376 202 376 222 C370 218 364 224 356 220 C348 226 338 220 330 224 C322 220 316 226 308 222 Z" fill="url(#fur)"/>
+  </g>
+
+  <!-- snow drift -->
+  <g filter="url(#snowFx)">
+    <path d="M0 438 C50 404 92 414 132 424 C180 436 214 408 262 410 C312 412 344 438 392 426 C432 416 470 404 520 420 V520 H0 Z" fill="url(#snow)"/>
+  </g>
+  <path d="M10 466 C70 450 120 462 180 464 C240 466 300 448 360 456 C410 462 450 452 510 458" stroke="#9FBFD4" stroke-width="5" fill="none" opacity="0.35" filter="url(#soft)"/>
+</g>
+<!-- rim -->
+<rect x="17.5" y="17.5" width="477" height="477" rx="126.5" fill="none" stroke="url(#rim)" stroke-width="3"/>
+
+<!-- santa hat -->
+<g filter="url(#fabric)">
+  <path d="M132.8 113.6 C136 60.8 163.2 33.6 196.8 34.4 C227.2 35.2 248 57.6 264 88 L246.4 97.6 C236.8 80 226.4 71.2 215.2 70.4 C210.4 84.8 208 99.2 207.2 113.6 Z" fill="url(#velvet)"/>
+</g>
+<path d="M196 36 C180 46 172 72 170 108" stroke="#FF8A7A" stroke-width="5" fill="none" stroke-linecap="round" opacity="0.35" filter="url(#soft)"/>
+<path d="M214 70 C206 86 204 100 204 112" stroke="#4A050C" stroke-width="6" fill="none" stroke-linecap="round" opacity="0.4" filter="url(#soft)"/>
+<g filter="url(#fluffy)">
+  <rect x="120" y="98" width="98" height="38" rx="19" fill="url(#fur)"/>
+  <circle cx="260" cy="100" r="21" fill="url(#fur)"/>
+</g>
+<metadata><c2pa:manifest>AAAWgmp1bWIAAAAeanVtZGMycGEAEQAQgAAAqgA4m3EDYzJwYQAAABZcanVtYgAAAEdqdW1kYzJtYQARABCAAACqADibcQN1cm46YzJwYToyODJiYzZmYy0zY2JmLTQ2ZTUtOTM4Mi1lNGFkNGY5MmJiZjIAAAADl2p1bWIAAAApanVtZGMyYXMAEQAQgAAAqgA4m3EDYzJwYS5hc3NlcnRpb25zAAAAALxqdW1iAAAARGp1bWRjYm9yABEAEIAAAKoAOJtxE2MycGEuaW5ncmVkaWVudC52MwAAAAAYYzJzaM7zRp4nMt8yKTtrl0eaC6cAAABwY2JvcqNpZGM6Zm9ybWF0bWltYWdlL3N2Zyt4bWxqaW5zdGFuY2VJRHgseG1wOmlpZDo3NWFlYTU5OC1kNGQwLTRlMGMtYTBkZi05MTliZWI3YzY4YzVscmVsYXRpb25zaGlwaHBhcmVudE9mAAAB4mp1bWIAAABBanVtZGNib3IAEQAQgAAAqgA4m3ETYzJwYS5hY3Rpb25zLnYyAAAAABhjMnNog4pHMI0YChAQiZ5eG0fjBgAAAZljYm9yomdhY3Rpb25zgqJmYWN0aW9ua2MycGEub3BlbmVkanBhcmFtZXRlcnOha2luZ3JlZGllbnRzgaJjdXJseC1zZWxmI2p1bWJmPWMycGEuYXNzZXJ0aW9ucy9jMnBhLmluZ3JlZGllbnQudjNkaGFzaFggY+pQ/9JOu7Lg3ws8aF67GSugu/UaRRCGoiysJ1r9zDakZmFjdGlvbngdY29tLmFudGhyb3BpYy5jbGF1ZGUucHJvdmlkZWRqcGFyYW1ldGVyc6F4H2NvbS5hbnRocm9waWMub3JpZ2luLWNvbmZpZGVuY2VndW5rbm93bmtkZXNjcmlwdGlvbnhmQ2xhdWRlIHByb3ZpZGVkIHRoaXMgZmlsZSBhdCB0aGUgcmVxdWVzdCBvZiBhIHVzZXIgYW5kIG1heSBoYXZlIGNyZWF0ZWQgb3IgbW9kaWZpZWQgdGhlIGZpbGUgY29udGVudHMubXNvZnR3YXJlQWdlbnShZG5hbWVmQ2xhdWRlcmFsbEFjdGlvbnNJbmNsdWRlZPUAAADIanVtYgAAAEBqdW1kY2JvcgARABCAAACqADibcRNjMnBhLmhhc2guZGF0YQAAAAAYYzJzaNCEWcrwzd2OoAGXpgaoxm8AAACAY2JvcqVjYWxnZnNoYTI1NmNwYWRMAAAAAAAAAAAAAAAAZGhhc2hYIJlzEpIIyNQN5Uhcz/p8zL86RtlQ8049FaQkpdNwitIRZG5hbWVuanVtYmYgbWFuaWZlc3RqZXhjbHVzaW9uc4GiZXN0YXJ0GStPZmxlbmd0aBkeBAAAAj5qdW1iAAAAJ2p1bWRjMmNsABEAEIAAAKoAOJtxA2MycGEuY2xhaW0udjIAAAACD2Nib3KlY2FsZ2ZzaGEyNTZpc2lnbmF0dXJleE1zZWxmI2p1bWJmPS9jMnBhL3VybjpjMnBhOjI4MmJjNmZjLTNjYmYtNDZlNS05MzgyLWU0YWQ0ZjkyYmJmMi9jMnBhLnNpZ25hdHVyZWppbnN0YW5jZUlEeCx4bXA6aWlkOjM5ZTIzZGE0LTUzYzYtNDY2MS05MGMxLWM3MWFmMGMwZDMzM3JjcmVhdGVkX2Fzc2VydGlvbnODomN1cmx4LXNlbGYjanVtYmY9YzJwYS5hc3NlcnRpb25zL2MycGEuaW5ncmVkaWVudC52M2RoYXNoWCBj6lD/0k67suDfCzxoXrsZK6C79RpFEIaiLKwnWv3MNqJjdXJseCpzZWxmI2p1bWJmPWMycGEuYXNzZXJ0aW9ucy9jMnBhLmFjdGlvbnMudjJkaGFzaFgg+mCWZpomRrRO7TRRzz0xHKYNC3S9Q1YCl6McOextSveiY3VybHgpc2VsZiNqdW1iZj1jMnBhLmFzc2VydGlvbnMvYzJwYS5oYXNoLmRhdGFkaGFzaFggcEAVseYE1PKVuA/12iuLZqYeocAUcofoaXMyWaCN8M10Y2xhaW1fZ2VuZXJhdG9yX2luZm+jZG5hbWVvQW50aHJvcGljIEZpbGVzZ3ZlcnNpb25lMS4wLjBrc3BlY1ZlcnNpb25lMi40LjAAABA4anVtYgAAAChqdW1kYzJjcwARABCAAACqADibcQNjMnBhLnNpZ25hdHVyZQAAABAIY2JvctKEWQISogEmGCFZAgowggIGMIIBjaADAgECAhRA5aAK7sI50L64g/oGQgU9Z1UTADAKBggqhkjOPQQDAzBJMRcwFQYDVQQKEw5BbnRocm9waWMsIFBCQzEuMCwGA1UEAxMlQW50aHJvcGljIENvbnRlbnQgQ3JlZGVudGlhbHMgUm9vdCBDQTAeFw0yNjA4MDcxODQzNTZaFw0yODA4MDYxOTQzNTZaMEQxFzAVBgNVBAoTDkFudGhyb3BpYywgUEJDMSkwJwYDVQQDEyBBbnRocm9waWMgQ2xhdWRlIENvbnRlbnQgU2lnbmluZzBZMBMGByqGSM49AgEGCCqGSM49AwEHA0IABJh6CmvLUBgFFNU0vUKlOVtE6djd17L5SuwX0LemFisBM3dkd/3cyjxFA3Qo5S46fX0/ihY0VZ7mfb9KF703t5OjWDBWMA4GA1UdDwEB/wQEAwIHgDAVBgNVHSUEDjAMBgorBgEEAYPoXgIBMAwGA1UdEwEB/wQCMAAwHwYDVR0jBBgwFoAUzlHiBIFOZFsj+OPEz5o+nMHXXMIwCgYIKoZIzj0EAwMDZwAwZAIwMXMdFJ4BetLLVY7ORuE9noqbbAZOZn/aArXyTwFAZfKrPzxF2vPoJNf1+UCdg1XGAjBwX1zd9WGqYkqmL5SFqw1QySjr1zJfpJM9+1rdDwSPLMOPOjKuiXjoU/pUUeG9RwmhY3BhZFkNngAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAPZYQMkUPA917pwQIMGGgm0yvDQMxuE+gmDNhElaY4gc4uxnxvpIZaxODpgEvSnIOnJm31itWJGl4+Ff0iqCEvsXCNs=</c2pa:manifest></metadata></svg>

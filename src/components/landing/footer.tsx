@@ -1,9 +1,18 @@
 import { OvozchiLogo } from "@/components/brand/ovozchi-logo";
 
+const LINKS: { href: string; label: string; desktopOnly?: boolean }[] = [
+  { href: "/#imkoniyatlar", label: "Imkoniyatlar" },
+  { href: "/#qanday-ishlaydi", label: "Qanday ishlaydi" },
+  { href: "/#yuklab-olish", label: "Qo‘shish", desktopOnly: true },
+  { href: "/#faq", label: "Savollar" },
+  { href: "/narxlar", label: "Narxlar" },
+  { href: "/privacy", label: "Maxfiylik" },
+];
+
 export function Footer() {
   return (
-    <footer className="border-t border-white/[0.07] bg-[#09090B] py-12">
-      <div className="mx-auto max-w-6xl px-4 sm:px-6 lg:px-8">
+    <footer className="border-t border-white/[0.07] bg-[#09090B] pt-8 pb-28 md:py-12">
+      <div className="mx-auto max-w-6xl px-5 sm:px-6 lg:px-8">
         <div className="flex flex-col items-start justify-between gap-6 sm:flex-row sm:items-center">
           <div className="flex items-center gap-2.5">
             <OvozchiLogo size={32} animated={false} />
@@ -12,29 +21,20 @@ export function Footer() {
             </span>
           </div>
 
-          <div className="flex flex-wrap items-center gap-6 text-sm text-zinc-400">
-            <a href="#imkoniyatlar" className="transition-colors hover:text-white">
-              Imkoniyatlar
-            </a>
-            <a href="#qanday-ishlaydi" className="transition-colors hover:text-white">
-              Qanday ishlaydi
-            </a>
-            <a href="#yuklab-olish" className="transition-colors hover:text-white">
-              Qo‘shish
-            </a>
-            <a href="#faq" className="transition-colors hover:text-white">
-              Savollar
-            </a>
-            <a href="/narxlar" className="transition-colors hover:text-white">
-              Narxlar
-            </a>
-            <a href="/privacy" className="transition-colors hover:text-white">
-              Maxfiylik
-            </a>
-          </div>
+          <nav className="grid w-full grid-cols-2 gap-x-4 text-sm text-zinc-300 sm:flex sm:w-auto sm:flex-wrap sm:items-center sm:gap-6 sm:text-zinc-400">
+            {LINKS.map((l) => (
+              <a
+                key={l.href}
+                href={l.href}
+                className={`${l.desktopOnly ? "hidden md:flex" : "flex"} min-h-11 items-center transition-colors hover:text-white sm:min-h-0`}
+              >
+                {l.label}
+              </a>
+            ))}
+          </nav>
         </div>
 
-        <div className="mt-10 flex flex-col justify-between gap-2 border-t border-white/[0.06] pt-6 text-xs text-zinc-500 sm:flex-row">
+        <div className="mt-10 flex flex-col justify-between gap-2 border-t border-white/[0.06] pt-6 text-xs text-[#8B8B93] sm:flex-row">
           <span>© 2026 Ovozchi. Barcha huquqlar himoyalangan.</span>
           <span>O‘zbekistonda yaratilgan</span>
         </div>

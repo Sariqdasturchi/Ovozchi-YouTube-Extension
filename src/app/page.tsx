@@ -5,6 +5,9 @@ import { HowItWorksSection } from "@/components/landing/how-it-works-section";
 import { DownloadCtaSection } from "@/components/landing/download-cta-section";
 import { FaqSection } from "@/components/landing/faq-section";
 import { Footer } from "@/components/landing/footer";
+import { MobilePricingTeaser, MobileTelegramSoon } from "@/components/landing/mobile-extras";
+import { MobileStickyBar } from "@/components/landing/mobile-sticky-bar";
+import { SendToDesktopSheet } from "@/components/landing/send-to-desktop";
 import { SITE_NAME, SITE_URL } from "@/lib/constants";
 
 const JSON_LD = {
@@ -69,10 +72,14 @@ export default function HomePage() {
         <HeroSection />
         <FeaturesSection />
         <HowItWorksSection />
+        <MobilePricingTeaser />
+        <MobileTelegramSoon />
         <DownloadCtaSection />
         <FaqSection />
       </main>
       <Footer />
+      <MobileStickyBar />
+      <SendToDesktopSheet />
     </div>
   );
 }

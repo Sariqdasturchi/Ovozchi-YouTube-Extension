@@ -30,7 +30,7 @@ export function DownloadCtaSection() {
   }, []);
 
   return (
-    <section id="yuklab-olish" className="scroll-mt-20 py-20 sm:py-28">
+    <section id="yuklab-olish" className="hidden scroll-mt-20 py-20 sm:py-28 md:block">
       <div className="mx-auto max-w-6xl px-4 sm:px-6 lg:px-8">
         <motion.div
           initial={{ opacity: 0, y: 20 }}

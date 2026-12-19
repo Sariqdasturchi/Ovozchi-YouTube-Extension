@@ -46,30 +46,69 @@ const FAQS = [
   },
 ];
 
+const MOBILE_ORDER = ["mobile", "free", "browsers", "privacy"];
+const MOBILE_QUESTIONS: Record<string, string> = {
+  mobile: "Telefonda ishlaydimi?",
+  free: "Foydalanish bepulmi?",
+  browsers: "Qaysi brauzerlarda ishlaydi?",
+  privacy: "Ma’lumotlarim xavfsizmi?",
+};
+const MOBILE_FAQS = MOBILE_ORDER.map((id) => FAQS.find((f) => f.id === id)!).map(
+  (f) => ({
+    ...f,
+    question: MOBILE_QUESTIONS[f.id] ?? f.question,
+    answer:
+      f.id === "mobile"
+        ? "Hozircha yo‘q: kengaytma kompyuter brauzerlari uchun. Havolani kompyuteringizga yuborib, o‘sha yerda o‘rnating. Telefonlar uchun Telegram Mini App tayyorlanmoqda."
+        : f.answer,
+  }),
+);
+
 export function FaqSection() {
   return (
     <section
       id="faq"
-      className="scroll-mt-20 border-t border-white/[0.06] py-24 sm:py-32"
+      className="scroll-mt-16 border-t border-white/[0.06] py-10 md:scroll-mt-20 md:py-32"
     >
-      <div className="mx-auto max-w-6xl px-4 sm:px-6 lg:px-8">
-        <div className="grid gap-12 lg:grid-cols-12">
+      <div className="mx-auto max-w-6xl px-5 sm:px-6 lg:px-8">
+        <div className="grid gap-4 md:gap-12 lg:grid-cols-12">
           <div className="lg:col-span-4">
             <div className="lg:sticky lg:top-24">
-              <p className="text-xs font-medium tracking-widest text-[#43B856] uppercase">
+              <p className="hidden text-xs font-medium tracking-widest text-[#43B856] uppercase md:block">
                 Savollar
               </p>
-              <h2 className="mt-3 bg-gradient-to-b from-white to-zinc-400 bg-clip-text font-display text-2xl font-semibold tracking-[-0.02em] text-transparent sm:text-3xl">
-                Ko‘p beriladigan savollar
+              <h2 className="bg-gradient-to-b from-white to-zinc-400 bg-clip-text font-display text-[22px] font-semibold tracking-[-0.02em] text-transparent md:mt-3 md:text-3xl">
+                <span className="md:hidden">Savollar</span>
+                <span className="hidden md:inline">Ko‘p beriladigan savollar</span>
               </h2>
-              <p className="mt-4 text-sm leading-relaxed text-zinc-400">
+              <p className="mt-4 hidden text-sm leading-relaxed text-zinc-400 md:block">
                 Ovozchi qanday ishlashi, brauzerlarga mosligi va maxfiylik haqidagi
                 eng muhim javoblar.
               </p>
             </div>
           </div>
 
-          <div className="lg:col-span-8">
+          {/* Telefon: eng kerakli savollar, «Telefonda?» birinchi */}
+          <div className="border-t border-white/[0.08] md:hidden">
+            <Accordion defaultValue={["mobile"]}>
+              {MOBILE_FAQS.map((item) => (
+                <AccordionItem
+                  key={item.id}
+                  value={item.id}
+                  className="border-b border-white/[0.08]"
+                >
+                  <AccordionTrigger className="min-h-14 items-center py-3.5 text-left font-sans text-[15px] font-semibold text-zinc-100 hover:no-underline">
+                    {item.question}
+                  </AccordionTrigger>
+                  <AccordionContent className="pb-4 text-sm leading-relaxed text-zinc-400">
+                    {item.answer}
+                  </AccordionContent>
+                </AccordionItem>
+              ))}
+            </Accordion>
+          </div>
+
+          <div className="hidden md:block lg:col-span-8">
             <div className="border-t border-white/[0.08]">
               <Accordion defaultValue={["free"]}>
                 {FAQS.map((item) => (

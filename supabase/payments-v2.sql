@@ -175,6 +175,43 @@ begin
   return public.ovozchi_tg_info(p);
 end $$;
 
+-- Saytdan botga kelgan xaridor: tarifni botda tanlaydi va Ovozchi'ga kirgan
+-- Gmail manzilini yozadi. Natija: buyurtma ma'lumoti yoki {"error": "..."}.
+create or replace function public.ovozchi_tg_order_by_email(
+  p_email text, p_product text, p_amount_uzs int, p_grant_months int,
+  p_grant_seconds int, p_requires_premium boolean, p_chat bigint
+) returns jsonb language plpgsql security definer set search_path = public as $$
+declare
+  v_user uuid;
+  v_id bigint;
+  p public.payments;
+begin
+  select id into v_user from auth.users
+   where lower(email) = lower(trim(p_email))
+   limit 1;
+  if v_user is null then
+    return jsonb_build_object('error', 'no_user');
+  end if;
+  if p_requires_premium and not exists (
+    select 1 from public.profiles
+     where user_id = v_user and premium_until > now()) then
+    return jsonb_build_object('error', 'needs_premium');
+  end if;
+  -- Bir chatda bir xil tarif uchun ochiq buyurtma bo'lsa, o'shani qaytaramiz.
+  select * into p from public.payments
+   where provider = 'manual' and status = 'pending' and tg_chat_id = p_chat
+     and user_id = v_user and product = p_product
+     and created_at > now() - interval '2 days'
+   order by id desc limit 1;
+  if found then return public.ovozchi_tg_info(p); end if;
+
+  v_id := public.ovozchi_payment_create(v_user, p_product, p_amount_uzs, 'manual',
+                                        p_grant_months, p_grant_seconds);
+  perform public.ovozchi_manual_assign(v_id);
+  update public.payments set tg_chat_id = p_chat where id = v_id returning * into p;
+  return public.ovozchi_tg_info(p);
+end $$;
+
 -- Admin tasdiqlashini kutayotgan qo'lda to'lovlar (eng yangisi birinchi).
 create or replace function public.ovozchi_manual_list(p_status text default 'pending')
 returns jsonb language sql security definer set search_path = public as $$
@@ -241,6 +278,7 @@ begin
     'ovozchi_tg_info(public.payments)',
     'ovozchi_tg_bind(bigint,bigint)',
     'ovozchi_tg_claim(bigint)',
+    'ovozchi_tg_order_by_email(text,text,int,int,int,boolean,bigint)',
     'ovozchi_manual_list(text)',
     'ovozchi_manual_set(bigint,text,text)'
   ] loop

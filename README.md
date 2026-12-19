@@ -143,7 +143,7 @@ Narx va limitlar bitta joyda: `src/lib/billing/plans.ts`.
 | --- | --- | --- |
 | Bepul | 0 so‘m | Edge ovozi, kuniga 30 daqiqa. Kirish shart emas: kengaytmaning anonim ID si va IP (kuniga 120 daqiqa) bo‘yicha hisoblanadi |
 | Premium | 59 000 so‘m/oy, 590 000 so‘m/yil | Oyiga 60 daqiqa VoiceLab ovozi, keyin Edge (kuniga 300 daqiqagacha). Google orqali kirish |
-| Paketlar | 30 daq — 35 000, 100 daq — 99 000 so‘m | Faqat Premium uchun, yonib ketmaydi |
+| Paketlar | 30 daq — 35 000, 100 daq — 99 000 so‘m | Faqat Premium uchun, muddatsiz (oy oxirida kuymaydi) |
 
 Sozlash:
 1. Supabase SQL Editor’da `supabase/billing.sql` ni ishga tushiring.

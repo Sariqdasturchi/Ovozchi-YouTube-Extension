@@ -129,3 +129,7 @@ authButton.addEventListener("click", () => {
 });
 
 loadAccount();
+
+// Versiya manifestdan olinadi, qo'lda yangilash shart emas.
+const versionEl = document.getElementById("version");
+if (versionEl) versionEl.textContent = `v${chrome.runtime.getManifest().version}`;
