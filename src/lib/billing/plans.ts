@@ -51,7 +51,7 @@ export const PRODUCTS: Record<ProductId, Product> = {
   },
   pack_30: {
     id: "pack_30",
-    title: "Qo'shimcha 30 daqiqa",
+    title: "Qöşimça 30 daqiqa",
     priceUzs: 35_000,
     premiumMonths: 0,
     extraNaturalSeconds: 30 * 60,
@@ -59,7 +59,7 @@ export const PRODUCTS: Record<ProductId, Product> = {
   },
   pack_100: {
     id: "pack_100",
-    title: "Qo'shimcha 100 daqiqa",
+    title: "Qöşimça 100 daqiqa",
     priceUzs: 99_000,
     premiumMonths: 0,
     extraNaturalSeconds: 100 * 60,
@@ -72,5 +72,5 @@ export function isProductId(value: unknown): value is ProductId {
 }
 
 export function formatUzs(amount: number): string {
-  return `${amount.toLocaleString("en-US").replace(/,/g, " ")} so‘m`;
+  return `${amount.toLocaleString("en-US").replace(/,/g, " ")} söm`;
 }

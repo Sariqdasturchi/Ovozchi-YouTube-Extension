@@ -29,16 +29,16 @@ type ClaimInfo = {
 function decodeReceipt(value: unknown): { bytes: Buffer; type: string } | null {
   if (typeof value !== "string" || !value) return null;
   const m = value.match(/^data:(image\/(?:jpeg|png|webp));base64,([A-Za-z0-9+/=]+)$/);
-  if (!m) throw new ApiError("BAD_REQUEST", "Chek rasm (JPG, PNG yoki WEBP) bo'lishi kerak.", 400);
+  if (!m) throw new ApiError("BAD_REQUEST", "Çek rasm (JPG, PNG yoki WEBP) bölişi kerak.", 400);
   const bytes = Buffer.from(m[2], "base64");
   if (bytes.length > MAX_RECEIPT_BYTES) {
-    throw new ApiError("PAYLOAD_TOO_LARGE", "Chek rasmi juda katta.", 413);
+    throw new ApiError("PAYLOAD_TOO_LARGE", "Çek rasmi juda katta.", 413);
   }
   const jpeg = bytes[0] === 0xff && bytes[1] === 0xd8;
   const png = bytes.subarray(0, 4).toString("hex") === "89504e47";
   const webp = bytes.subarray(8, 12).toString("ascii") === "WEBP";
   if (!jpeg && !png && !webp) {
-    throw new ApiError("BAD_REQUEST", "Chek rasmi o'qilmadi.", 400);
+    throw new ApiError("BAD_REQUEST", "Çek rasmi öqilmadi.", 400);
   }
   return { bytes, type: m[1] };
 }
@@ -59,7 +59,7 @@ export async function POST(request: NextRequest) {
     });
     const orderId = Number(body.orderId);
     if (!Number.isSafeInteger(orderId) || orderId <= 0) {
-      throw new ApiError("BAD_REQUEST", "Buyurtma raqami noto'g'ri.", 400);
+      throw new ApiError("BAD_REQUEST", "Buyurtma raqami notöğri.", 400);
     }
     const receipt = decodeReceipt(body.receipt);
 

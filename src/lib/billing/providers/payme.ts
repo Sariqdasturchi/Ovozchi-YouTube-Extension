@@ -17,13 +17,13 @@ type RpcError = { code: number; data?: string | null };
 
 const MESSAGES: Record<number, { uz: string; ru: string; en: string }> = {
   [-32504]: {
-    uz: "Ruxsat yo'q",
+    uz: "Ruxsat yöq",
     ru: "Недостаточно привилегий",
     en: "Insufficient privileges",
   },
   [-32700]: { uz: "JSON xato", ru: "Ошибка парсинга JSON", en: "Parse error" },
   [-32600]: {
-    uz: "So'rov noto'g'ri",
+    uz: "Sörov notöğri",
     ru: "Неверный запрос",
     en: "Invalid request",
   },
@@ -33,7 +33,7 @@ const MESSAGES: Record<number, { uz: string; ru: string; en: string }> = {
     en: "Method not found",
   },
   [-31001]: {
-    uz: "Summa noto'g'ri",
+    uz: "Summa notöğri",
     ru: "Неверная сумма",
     en: "Incorrect amount",
   },
@@ -43,12 +43,12 @@ const MESSAGES: Record<number, { uz: string; ru: string; en: string }> = {
     en: "Transaction not found",
   },
   [-31007]: {
-    uz: "Xizmat ko'rsatilgan, bekor qilib bo'lmaydi",
+    uz: "Xizmat körsatilgan, bekor qilib bölmaydi",
     ru: "Услуга оказана, отмена невозможна",
     en: "Service delivered, cannot cancel",
   },
   [-31008]: {
-    uz: "Amalni bajarib bo'lmaydi",
+    uz: "Amalni bajarib bölmaydi",
     ru: "Невозможно выполнить операцию",
     en: "Unable to perform operation",
   },
@@ -58,12 +58,12 @@ const MESSAGES: Record<number, { uz: string; ru: string; en: string }> = {
     en: "Order not found",
   },
   [-31051]: {
-    uz: "Buyurtma boshqa to'lovni kutmoqda",
+    uz: "Buyurtma boşqa tölovni kutmoqda",
     ru: "Заказ ожидает другую оплату",
     en: "Order is awaiting another payment",
   },
   [-32400]: {
-    uz: "Ichki xato",
+    uz: "Içki xato",
     ru: "Внутренняя ошибка",
     en: "Internal error",
   },

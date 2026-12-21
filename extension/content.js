@@ -715,7 +715,7 @@
 
     if (!stream || !stream.getAudioTracks().length) {
       stopAllDubbing(video, btn);
-      showError(btn, "Xato: Audio oqim yo'q");
+      showError(btn, "Xato: Audio oqim yöq");
       return;
     }
 
@@ -783,7 +783,7 @@
                 return;
               }
               if (res && res.code === "RATE_LIMITED") {
-                showError(btn, "Limit: birozdan keyin urinib ko'ring");
+                showError(btn, "Limit: birozdan keyin urinib köring");
                 stopAllDubbing(video, null);
                 return;
               }
@@ -1166,20 +1166,20 @@
   function describeError(result) {
     switch (result && result.code) {
       case "RATE_LIMITED":
-        return "Limit: birozdan keyin urinib ko'ring";
+        return "Limit: birozdan keyin urinib köring";
       case "LIMIT_REACHED":
         return "Bugungi daqiqalar tugadi • ovozchi.uz/narxlar";
       case "NETWORK_ERROR":
       case "TIMEOUT":
-        return "Server bilan aloqa yo'q";
+        return "Server bilan aloqa yöq";
       case "TRANSLATION_FAILED":
-        return "Tarjima vaqtincha ishlamayapti";
+        return "Tarjima vaqtinça işlamayapti";
       case "TTS_FAILED":
-        return "Ovoz yaratish vaqtincha ishlamayapti";
+        return "Ovoz yaratiş vaqtinça işlamayapti";
       default: {
         // Show the code so problems can be reported precisely.
         const detail = (result && (result.code || result.status)) || "?";
-        return `Xatolik (${detail}). Qayta urinib ko'ring`;
+        return `Xatolik (${detail}). Qayta urinib köring`;
       }
     }
   }

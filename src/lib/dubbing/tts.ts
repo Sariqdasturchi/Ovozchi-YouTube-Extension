@@ -97,7 +97,7 @@ async function synthesizeWithEdgeTts(
       const audioBuffer = Buffer.concat(chunks);
       if (!audioBuffer.byteLength) {
         throw new Error(
-          `Edge TTS bo'sh audio qaytardi (matn: "${textUz.slice(0, 80)}").`
+          `Edge TTS böş audio qaytardi (matn: "${textUz.slice(0, 80)}").`
         );
       }
       return `data:audio/mp3;base64,${audioBuffer.toString("base64")}`;
@@ -184,7 +184,7 @@ function listVoiceLabVoices(apiKey: string): Promise<VoiceLabVoice[]> {
         signal: AbortSignal.timeout(10_000),
       });
       if (!res.ok) {
-        throw new Error(`VoiceLab ovozlar ro'yxati xatosi (${res.status})`);
+        throw new Error(`VoiceLab ovozlar röyxati xatosi (${res.status})`);
       }
       const data = (await res.json()) as unknown;
       const list = Array.isArray(data)
@@ -222,7 +222,7 @@ async function resolveVoiceLabVoiceId(
   const voices = await listVoiceLabVoices(apiKey);
   const match =
     voices.find((v) => v.gender.startsWith(gender)) ?? voices[0];
-  if (!match) throw new Error("VoiceLab'da o'zbekcha ovoz topilmadi.");
+  if (!match) throw new Error("VoiceLab'da özbekça ovoz topilmadi.");
   return match.id;
 }
 
@@ -262,7 +262,7 @@ async function synthesizeWithVoiceLab(
   }
 
   const bytes = Buffer.from(await response.arrayBuffer());
-  if (!bytes.byteLength) throw new Error("VoiceLab bo'sh audio qaytardi.");
+  if (!bytes.byteLength) throw new Error("VoiceLab böş audio qaytardi.");
   return `data:audio/wav;base64,${bytes.toString("base64")}`;
 }
 

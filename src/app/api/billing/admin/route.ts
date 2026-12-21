@@ -20,13 +20,13 @@ function authorized(request: NextRequest): NextResponse | null {
   }
   const ip = getClientIp(request);
   if (!checkRateLimit(`admin:${ip}`, 30, 60_000).ok) {
-    return NextResponse.json({ error: "Juda ko'p urinish." }, { status: 429 });
+    return NextResponse.json({ error: "Juda köp uriniş." }, { status: 429 });
   }
   const given = (request.headers.get("authorization") || "").replace(/^Bearer\s+/i, "").trim();
   const a = Buffer.from(given);
   const b = Buffer.from(expected);
   if (a.length !== b.length || !timingSafeEqual(a, b)) {
-    return NextResponse.json({ error: "Kalit noto'g'ri." }, { status: 401 });
+    return NextResponse.json({ error: "Kalit notöğri." }, { status: 401 });
   }
   return null;
 }
@@ -38,7 +38,7 @@ export async function GET(request: NextRequest) {
   if (denied) return denied;
   const status = request.nextUrl.searchParams.get("status") || "pending";
   if (!["pending", "paid", "cancelled", "all"].includes(status)) {
-    return NextResponse.json({ error: "Noto'g'ri holat." }, { status: 400 });
+    return NextResponse.json({ error: "Notöğri holat." }, { status: 400 });
   }
   try {
     const orders = await supabaseRpc<unknown[]>("ovozchi_manual_list", {
@@ -47,7 +47,7 @@ export async function GET(request: NextRequest) {
     return NextResponse.json({ orders }, { headers: NO_STORE });
   } catch (err) {
     console.error("[admin] list failed:", err);
-    return NextResponse.json({ error: "Bazadan o'qib bo'lmadi." }, { status: 500 });
+    return NextResponse.json({ error: "Bazadan öqib bölmadi." }, { status: 500 });
   }
 }
 
@@ -64,7 +64,7 @@ export async function POST(request: NextRequest) {
   if (action === "setup-telegram") return setupTelegram();
   const orderId = Number(body.orderId);
   if (!Number.isSafeInteger(orderId) || orderId <= 0 || !["confirm", "cancel"].includes(action)) {
-    return NextResponse.json({ error: "So'rov noto'g'ri." }, { status: 400 });
+    return NextResponse.json({ error: "Sörov notöğri." }, { status: 400 });
   }
   const note = typeof body.note === "string" ? body.note.slice(0, 120) : null;
   try {
@@ -82,7 +82,7 @@ export async function POST(request: NextRequest) {
     return NextResponse.json(out, { status: out.ok ? 200 : 409, headers: NO_STORE });
   } catch (err) {
     console.error("[admin] update failed:", err);
-    return NextResponse.json({ error: "Bazaga yozib bo'lmadi." }, { status: 500 });
+    return NextResponse.json({ error: "Bazaga yozib bölmadi." }, { status: 500 });
   }
 }
 
@@ -113,7 +113,7 @@ async function setupTelegram() {
   }
   const test = await tg("sendMessage", {
     chat_id: config.chatId,
-    text: "✅ Ovozchi to'lov boti ulandi. Yangi to'lovlar shu yerga keladi.",
+    text: "✅ Ovozchi tölov boti ulandi. Yangi tölovlar şu yerga keladi.",
   });
   return NextResponse.json({
     ok: test.ok,

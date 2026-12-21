@@ -9,15 +9,15 @@ import { openSendSheet } from "@/components/landing/send-to-desktop";
 
 const NAV_LINKS = [
   { href: "#imkoniyatlar", label: "Imkoniyatlar" },
-  { href: "#qanday-ishlaydi", label: "Qanday ishlaydi" },
-  { href: "#yuklab-olish", label: "Qo‘shish" },
+  { href: "#qanday-ishlaydi", label: "Qanday işlaydi" },
+  { href: "#yuklab-olish", label: "Qöşiş" },
   { href: "/narxlar", label: "Narxlar" },
   { href: "#faq", label: "Savollar" },
 ];
 
 export function Navbar() {
   const [mobileOpen, setMobileOpen] = useState(false);
-  const ctaLabel = "Brauzerga qo‘shish";
+  const ctaLabel = "Brauzerga qöşiş";
 
   return (
     <header className="sticky top-0 z-50 w-full border-b border-white/[0.07] bg-[#09090B]/75 backdrop-blur-xl">
@@ -70,7 +70,7 @@ export function Navbar() {
           <button
             type="button"
             onClick={() => setMobileOpen((prev) => !prev)}
-            aria-label={mobileOpen ? "Menyuni yopish" : "Menyuni ochish"}
+            aria-label={mobileOpen ? "Menyuni yopiş" : "Menyuni oçiş"}
             aria-expanded={mobileOpen}
             className="inline-flex size-11 items-center justify-center rounded-xl border border-white/10 bg-white/[0.04] text-white"
           >
@@ -101,7 +101,7 @@ export function Navbar() {
                 </a>
               ))}
               <p className="mt-4 text-center text-[13px] text-zinc-400">
-                Kengaytma kompyuter brauzerida ishlaydi
+                Kengaytma kompyuter brauzerida işlaydi
               </p>
               <button
                 type="button"
@@ -111,7 +111,7 @@ export function Navbar() {
                 }}
                 className="mt-3 inline-flex h-[52px] items-center justify-center rounded-full bg-[#309B42] text-[15px] font-bold text-white hover:bg-[#278537]"
               >
-                Kompyuterga havola yuborish
+                Kompyuterga havola yuboriş
               </button>
             </div>
           </motion.div>

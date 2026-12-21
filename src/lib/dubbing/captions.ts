@@ -117,12 +117,12 @@ export async function fetchYouTubeCaptions(
   });
 
   if (!captionRes.ok) {
-    throw new Error("Subtitr faylini olib bo'lmadi.");
+    throw new Error("Subtitr faylini olib bölmadi.");
   }
 
   const textBody = await captionRes.text();
   if (!textBody.trim()) {
-    throw new Error("Subtitr bo'sh qaytdi.");
+    throw new Error("Subtitr böş qaytdi.");
   }
 
   const json = JSON.parse(textBody) as { events?: Json3Event[] };

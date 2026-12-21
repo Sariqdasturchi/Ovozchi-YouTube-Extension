@@ -55,18 +55,18 @@ export async function POST(request: NextRequest) {
     const audioBase64 =
       typeof body.audioBase64 === "string" ? body.audioBase64.trim() : "";
     if (audioBase64.length < 100) {
-      throw new ApiError("BAD_REQUEST", "Audio bo'lak topilmadi.", 400);
+      throw new ApiError("BAD_REQUEST", "Audio bölak topilmadi.", 400);
     }
     if (audioBase64.length > MAX_AUDIO_BASE64_CHARS) {
-      throw new ApiError("PAYLOAD_TOO_LARGE", "Audio bo'lak juda katta.", 413);
+      throw new ApiError("PAYLOAD_TOO_LARGE", "Audio bölak juda katta.", 413);
     }
     if (!/^[A-Za-z0-9+/]+={0,2}$/.test(audioBase64)) {
-      throw new ApiError("BAD_REQUEST", "Audio bo'lak noto'g'ri formatda.", 400);
+      throw new ApiError("BAD_REQUEST", "Audio bölak notöğri formatda.", 400);
     }
 
     const mimeType = String(body.mimeType || "audio/webm").split(";")[0].trim();
     if (!ALLOWED_MIME_TYPES.has(mimeType)) {
-      throw new ApiError("BAD_REQUEST", "Audio formati qo'llab-quvvatlanmaydi.", 400);
+      throw new ApiError("BAD_REQUEST", "Audio formati qöllab-quvvatlanmaydi.", 400);
     }
 
     const videoTitle = String(body.videoTitle || "")
@@ -85,7 +85,7 @@ export async function POST(request: NextRequest) {
         "LIMIT_REACHED",
         quota.plan === "premium"
           ? "Bugungi limit tugadi. Ertaga yana davom eting."
-          : "Bugungi bepul 30 daqiqa tugadi. Premium bilan ko'proq tinglang.",
+          : "Bugungi bepul 30 daqiqa tugadi. Premium bilan köproq tinglang.",
         402
       );
     }
@@ -112,7 +112,7 @@ export async function POST(request: NextRequest) {
       console.warn("[ovozchi-dub-audio] TTS failed:", err);
       throw new ApiError(
         "TTS_FAILED",
-        "Ovoz yaratish vaqtincha ishlamayapti.",
+        "Ovoz yaratiş vaqtinça işlamayapti.",
         502
       );
     }

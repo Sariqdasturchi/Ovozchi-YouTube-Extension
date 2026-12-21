@@ -58,7 +58,7 @@ export async function POST(request: NextRequest) {
     if (!provider) {
       throw new ApiError(
         "PAYMENTS_NOT_READY",
-        "Bu to'lov usuli hozircha ulanmagan.",
+        "Bu tölov usuli hozirça ulanmagan.",
         501
       );
     }
@@ -67,7 +67,7 @@ export async function POST(request: NextRequest) {
     if (!identity.userId) {
       throw new ApiError(
         "BAD_REQUEST",
-        "Premium sotib olish uchun Google orqali kiring.",
+        "Premium sotib oliş uçun Google orqali kiring.",
         401
       );
     }
@@ -78,7 +78,7 @@ export async function POST(request: NextRequest) {
       if (status.plan !== "premium") {
         throw new ApiError(
           "BAD_REQUEST",
-          "Qo'shimcha daqiqalar faqat Premium obunachilar uchun.",
+          "Qöşimça daqiqalar faqat Premium obunaçilar uçun.",
           403
         );
       }

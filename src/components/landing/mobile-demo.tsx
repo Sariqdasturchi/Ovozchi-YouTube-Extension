@@ -9,9 +9,9 @@ import { AnimatePresence, motion, useReducedMotion } from "framer-motion";
  */
 
 const LINES = [
-  "Avval server transkriptni qisqa bo‘laklarga ajratadi.",
-  "Har bir bo‘lak siz unga yetib kelguningizcha ovozlashtiriladi.",
-  "Audio bo‘laklar keshda saqlanadi, ovoz video bilan sinxron.",
+  "Avval server transkriptni qisqa bölaklarga ajratadi.",
+  "Har bir bölak siz unga yetib kelguningizça ovozlaştiriladi.",
+  "Audio bölaklar keşda saqlanadi, ovoz video bilan sinxron.",
 ];
 
 function Badge({ active }: { active?: boolean }) {

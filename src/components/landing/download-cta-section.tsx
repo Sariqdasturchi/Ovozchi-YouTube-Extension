@@ -46,12 +46,12 @@ export function DownloadCtaSection() {
 
           <div className="relative z-10 mx-auto max-w-2xl">
             <h2 className="bg-gradient-to-b from-white via-white to-zinc-400 bg-clip-text font-display text-3xl leading-tight font-semibold tracking-[-0.02em] text-transparent sm:text-4xl">
-              Bugunoq o‘zbek tilida tinglashni boshlang
+              Bugunoq özbek tilida tinglaşni boşlang
             </h2>
 
             <p className="mx-auto mt-4 max-w-lg text-sm leading-relaxed text-zinc-400 sm:text-base">
-              Ovozchini bir bosishda brauzeringizga qo‘shing va xorijiy
-              kurslarni ona tilingizda qulay o‘rganing.
+              Ovozchini bir bosişda brauzeringizga qöşing va xorijiy
+              kurslarni ona tilingizda qulay örganing.
             </p>
 
             <div className="mt-9 flex justify-center">
@@ -64,7 +64,7 @@ export function DownloadCtaSection() {
                   whileTap={{ scale: 0.98 }}
                   className={BUTTON_CLASS}
                 >
-                  Ovozchini brauzerga qo‘shish — bepul
+                  Ovozchini brauzerga qöşiş — bepul
                   <ArrowUpRight className="size-4" />
                 </motion.a>
               ) : (
@@ -75,7 +75,7 @@ export function DownloadCtaSection() {
                   whileTap={{ scale: 0.98 }}
                   className={BUTTON_CLASS}
                 >
-                  Ovozchini brauzerga qo‘shish — bepul
+                  Ovozchini brauzerga qöşiş — bepul
                   <ArrowUpRight className="size-4" />
                 </motion.button>
               )}
@@ -92,9 +92,9 @@ export function DownloadCtaSection() {
                 >
                   <Clock className="mt-1 size-3.5 shrink-0 text-[#43B856]" />
                   <span>
-                    Ovozchi hozir Chrome Web Store’da tekshiruvdan o‘tmoqda.
-                    Tez orada shu tugma orqali uni bir bosishda qo‘shishingiz
-                    mumkin bo‘ladi.
+                    Ovozchi hozir Chrome Web Store’da tekşiruvdan ötmoqda.
+                    Tez orada şu tugma orqali uni bir bosişda qöşişingiz
+                    mumkin böladi.
                   </span>
                 </motion.p>
               )}
@@ -113,7 +113,7 @@ export function DownloadCtaSection() {
                 <ShieldCheck className="size-3.5 text-[#43B856]" />
                 {IS_STORE_LIVE
                   ? "Rasmiy Chrome Web Store"
-                  : "Chrome Web Store’da tekshiruvda"}
+                  : "Chrome Web Store’da tekşiruvda"}
               </span>
               <span className="inline-flex items-center gap-1.5">
                 <Smartphone className="size-3.5 text-zinc-300" />

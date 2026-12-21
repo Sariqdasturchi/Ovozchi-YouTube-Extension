@@ -183,18 +183,18 @@ export async function guardJsonRequest<T>(
 
   const declared = Number(request.headers.get("content-length") || 0);
   if (declared > options.maxBodyBytes) {
-    throw new ApiError("PAYLOAD_TOO_LARGE", "So'rov hajmi juda katta.", 413);
+    throw new ApiError("PAYLOAD_TOO_LARGE", "Sörov hajmi juda katta.", 413);
   }
 
   const raw = await request.text();
   if (Buffer.byteLength(raw) > options.maxBodyBytes) {
-    throw new ApiError("PAYLOAD_TOO_LARGE", "So'rov hajmi juda katta.", 413);
+    throw new ApiError("PAYLOAD_TOO_LARGE", "Sörov hajmi juda katta.", 413);
   }
 
   try {
     return JSON.parse(raw) as T;
   } catch {
-    throw new ApiError("BAD_REQUEST", "So'rov JSON formatida emas.", 400);
+    throw new ApiError("BAD_REQUEST", "Sörov JSON formatida emas.", 400);
   }
 }
 
@@ -202,7 +202,7 @@ export class RateLimitError extends ApiError {
   constructor(public readonly retryAfterSec: number) {
     super(
       "RATE_LIMITED",
-      "Juda ko'p so'rov yuborildi. Birozdan keyin qayta urinib ko'ring.",
+      "Juda köp sörov yuborildi. Birozdan keyin qayta urinib köring.",
       429
     );
   }

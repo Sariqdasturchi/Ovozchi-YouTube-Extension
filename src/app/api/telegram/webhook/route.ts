@@ -93,15 +93,15 @@ async function showTariffs(chatId: number, linkedEmail?: string | null, minutes 
     chat_id: chatId,
     text: minutes
       ? `✅ Ovozchi hisobingiz: ${linkedEmail || "ulandi"}\n\n` +
-        "Qo'shimcha daqiqa paketini tanlang. Paket daqiqalarining muddati yo'q, oy oxirida kuyib ketmaydi.\n" +
-        "Obunani uzaytirish uchun pastdagi Premium tugmalarini tanlang."
+        "Qöşimça daqiqa paketini tanlang. Paket daqiqalarining muddati yöq, oy oxirida kuyib ketmaydi.\n" +
+        "Obunani uzaytiriş uçun pastdagi Premium tugmalarini tanlang."
       : linkedEmail
       ? `✅ Ovozchi hisobingiz ulandi: ${linkedEmail}\n\n` +
-        "Tarifni tanlang. Obuna shu hisobga qo'shiladi.\n" +
-        "Qo'shimcha daqiqalar faqat faol Premium obunachilar uchun."
-      : "Assalomu alaykum! Bu Ovozchi to'lov boti.\n\n" +
-        "Tarifni tanlang. Obuna Ovozchi kengaytmasida Google orqali kirgan hisobingizga qo'shiladi.\n" +
-        "Qo'shimcha daqiqalar faqat faol Premium obunachilar uchun.",
+        "Tarifni tanlang. Obuna şu hisobga qöşiladi.\n" +
+        "Qöşimça daqiqalar faqat faol Premium obunaçilar uçun."
+      : "Assalomu alaykum! Bu Ovozchi tölov boti.\n\n" +
+        "Tarifni tanlang. Obuna Ovozchi kengaytmasida Google orqali kirgan hisobingizga qöşiladi.\n" +
+        "Qöşimça daqiqalar faqat faol Premium obunaçilar uçun.",
     reply_markup: { inline_keyboard: rows },
   });
 }
@@ -110,7 +110,7 @@ type OrderOrError = (OrderInfo & { error?: undefined }) | { error: string };
 
 async function replyOrder(chatId: number, out: OrderOrError): Promise<boolean> {
   if (out.error === "needs_premium") {
-    await say(chatId, "Qo'shimcha daqiqalar faqat faol Premium obunachilar uchun. Avval Premium tarifni tanlang: /start");
+    await say(chatId, "Qöşimça daqiqalar faqat faol Premium obunaçilar uçun. Avval Premium tarifni tanlang: /start");
     return true;
   }
   if (out.error) return false;
@@ -145,10 +145,24 @@ async function handleBuyChoice(q: CallbackQuery, productId: string) {
   });
 }
 
+function toNewAlphabet(text: string): string {
+  return text
+    .replace(/[o][ʻ‘’']/g, "ö")
+    .replace(/[O][ʻ‘’']/g, "Ö")
+    .replace(/[g][ʻ‘’']/g, "ğ")
+    .replace(/[G][ʻ‘’']/g, "Ğ")
+    .replace(/sh/g, "ş")
+    .replace(/Sh/g, "Ş")
+    .replace(/ch/g, "ç")
+    .replace(/Ch/g, "Ç");
+}
+
 async function handleEmail(chatId: number, email: string, replyText: string) {
   // Tarif bot xabaridagi "Tanlandi: <nomi> — ..." qatoridan aniqlanadi.
+  // Yangi alifbodan oldin yuborilgan xabarlarga javob ham tanilsin (o' -> ö va h.k.).
+  const reply = toNewAlphabet(replyText);
   const productId = SELLABLE.find((id) =>
-    replyText.startsWith(`Tanlandi: ${PRODUCTS[id].title} — ${formatSum(PRODUCTS[id].priceUzs)}`)
+    reply.startsWith(`Tanlandi: ${PRODUCTS[id].title} — ${formatSum(PRODUCTS[id].priceUzs)}`)
   );
   if (!productId) {
     await showTariffs(chatId);
@@ -171,14 +185,14 @@ async function handleEmail(chatId: number, email: string, replyText: string) {
     await say(
       chatId,
       `"${email}" bilan Ovozchi hisobi topilmadi.\n\n` +
-        "1. Ovozchi kengaytmasini o'rnating: " + installHint() + "\n" +
-        "2. Kengaytma oynasida \"Google bilan kirish\"ni bosing.\n" +
-        "3. Keyin shu yerga /start yozib, qayta urinib ko'ring."
+        "1. Ovozchi kengaytmasini örnating: " + installHint() + "\n" +
+        "2. Kengaytma oynasida \"Google bilan kiriş\"ni bosing.\n" +
+        "3. Keyin şu yerga /start yozib, qayta urinib köring."
     );
     return;
   }
   if (!(await replyOrder(chatId, out))) {
-    await say(chatId, "Buyurtma yaratib bo'lmadi. Birozdan keyin qayta urinib ko'ring.");
+    await say(chatId, "Buyurtma yaratib bölmadi. Birozdan keyin qayta urinib köring.");
   }
 }
 
@@ -186,8 +200,8 @@ async function handleStart(chatId: number, param: string, isAdmin: boolean) {
   if (!param && isAdmin) {
     await say(
       chatId,
-      "Ovozchi to'lov boti ulangan. Yangi cheklar shu yerga ✅/❌ tugmalari bilan keladi.\n" +
-        "Xaridor oqimini sinash uchun: /start buy"
+      "Ovozchi tölov boti ulangan. Yangi çeklar şu yerga ✅/❌ tugmalari bilan keladi.\n" +
+        "Xaridor oqimini sinaş uçun: /start buy"
     );
     return;
   }
@@ -198,7 +212,7 @@ async function handleStart(chatId: number, param: string, isAdmin: boolean) {
   if (param.startsWith("u")) {
     const userId = parseUserStart(param);
     if (!userId) {
-      await say(chatId, "Havola noto'g'ri yoki eskirgan. Kengaytmada \"Premium\"ni qayta bosing.");
+      await say(chatId, "Havola notöğri yoki eskirgan. Kengaytmada \"Premium\"ni qayta bosing.");
       return;
     }
     const linked = await supabaseRpc<{ email: string | null }>("ovozchi_tg_link", {
@@ -210,7 +224,7 @@ async function handleStart(chatId: number, param: string, isAdmin: boolean) {
   }
   const orderId = parseStartParam(param);
   if (!orderId) {
-    await say(chatId, "Havola noto'g'ri yoki eskirgan. Kengaytmada \"Premium\"ni qayta bosing yoki /start yozing.");
+    await say(chatId, "Havola notöğri yoki eskirgan. Kengaytmada \"Premium\"ni qayta bosing yoki /start yozing.");
     return;
   }
   const info = await supabaseRpc<OrderInfo | null>("ovozchi_tg_bind", {
@@ -218,15 +232,15 @@ async function handleStart(chatId: number, param: string, isAdmin: boolean) {
     p_chat: chatId,
   });
   if (!info) {
-    await say(chatId, "Bu buyurtma boshqa Telegram hisobiga bog'langan yoki topilmadi.");
+    await say(chatId, "Bu buyurtma boşqa Telegram hisobiga boğlangan yoki topilmadi.");
     return;
   }
   if (info.status === "paid") {
-    await say(chatId, `✅ #${info.id} allaqachon to'langan. Ovozchi kengaytmasida Premium faol.`);
+    await say(chatId, `✅ #${info.id} allaqaçon tölangan. Ovozchi kengaytmasida Premium faol.`);
     return;
   }
   if (info.status !== "pending") {
-    await say(chatId, `#${info.id} bekor qilingan. Yangi buyurtma uchun /start yozing.`);
+    await say(chatId, `#${info.id} bekor qilingan. Yangi buyurtma uçun /start yozing.`);
     return;
   }
   await say(chatId, paymentInstructions(info));
@@ -246,11 +260,11 @@ async function handleReceipt(msg: Message, chatId: number) {
 
   const who = msg.from?.username ? `@${msg.from.username}` : msg.from?.first_name || "—";
   const caption =
-    `💳 Yangi chek: #${info.id}\n` +
+    `💳 Yangi çek: #${info.id}\n` +
     `Summa: ${formatSum(info.amountUzs)}\n` +
     `Tarif: ${productTitle(info.product)}\n` +
-    `Foydalanuvchi: ${info.email || "—"} (${who})\n\n` +
-    "Kartangizga aynan shu summa tushganini tekshiring.";
+    `Foydalanuvçi: ${info.email || "—"} (${who})\n\n` +
+    "Kartangizga aynan şu summa tuşganini tekşiring.";
   const base = { chat_id: config.chatId, caption, reply_markup: orderButtons(info.id) };
 
   let sent;
@@ -264,7 +278,7 @@ async function handleReceipt(msg: Message, chatId: number) {
     // Fayl yuborilmasa ham admin xabarni olsin.
     sent = await tg("sendMessage", {
       chat_id: config.chatId,
-      text: caption + "\n\n(Chek faylini yuborib bo'lmadi, xaridordan qayta so'rang.)",
+      text: caption + "\n\n(Çek faylini yuborib bölmadi, xaridordan qayta sörang.)",
       reply_markup: orderButtons(info.id),
     });
   }
@@ -272,8 +286,8 @@ async function handleReceipt(msg: Message, chatId: number) {
   await say(
     chatId,
     sent.ok
-      ? `✅ Chek qabul qilindi (#${info.id}). To'lov tekshirilgach shu yerga xabar keladi.`
-      : "Chekni adminga yuborib bo'lmadi. Birozdan keyin qayta yuboring."
+      ? `✅ Çek qabul qilindi (#${info.id}). Tölov tekşirilgaç şu yerga xabar keladi.`
+      : "Çekni adminga yuborib bölmadi. Birozdan keyin qayta yuboring."
   );
 }
 
@@ -281,7 +295,7 @@ async function handleDecision(q: CallbackQuery, adminChatId: string) {
   const chatId = String(q.message?.chat?.id ?? "");
   const fromId = String(q.from?.id ?? "");
   if (chatId !== adminChatId && fromId !== adminChatId) {
-    await tg("answerCallbackQuery", { callback_query_id: q.id, text: "Ruxsat yo'q." });
+    await tg("answerCallbackQuery", { callback_query_id: q.id, text: "Ruxsat yöq." });
     return;
   }
   const m = (q.data || "").match(/^(ok|no):(\d{1,12})$/);
@@ -303,7 +317,7 @@ async function handleDecision(q: CallbackQuery, adminChatId: string) {
     console.error("[telegram] manual_set failed:", err);
     await tg("answerCallbackQuery", {
       callback_query_id: q.id,
-      text: "Bazaga yozib bo'lmadi, qayta urinib ko'ring.",
+      text: "Bazaga yozib bölmadi, qayta urinib köring.",
       show_alert: true,
     });
     return;
@@ -368,7 +382,7 @@ export async function POST(request: NextRequest) {
     } else if (!isAdmin) {
       await say(
         chatId,
-        "Chekni rasm (skrinshot) yoki fayl qilib yuboring. Yangi buyurtma uchun /start yozing."
+        "Çekni rasm (skrinşot) yoki fayl qilib yuboring. Yangi buyurtma uçun /start yozing."
       );
     }
   } catch (err) {
@@ -377,7 +391,7 @@ export async function POST(request: NextRequest) {
     const failedChat =
       update.message?.chat?.id ?? update.callback_query?.message?.chat?.id ?? update.callback_query?.from?.id;
     if (failedChat != null) {
-      await say(failedChat, "⚠️ Texnik xatolik yuz berdi. Birozdan keyin qayta urinib ko'ring.");
+      await say(failedChat, "⚠️ Texnik xatolik yuz berdi. Birozdan keyin qayta urinib köring.");
       if (String(failedChat) !== config.chatId) {
         await say(Number(config.chatId), `⚠️ Bot xatosi: ${String(err).slice(0, 300)}`);
       }

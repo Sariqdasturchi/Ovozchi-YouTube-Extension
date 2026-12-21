@@ -6,7 +6,7 @@ import { OvozchiLogo } from "@/components/brand/ovozchi-logo";
 export const metadata: Metadata = {
   title: "Maxfiylik siyosati",
   description:
-    "Ovozchi Chrome kengaytmasi va veb-platformasining maxfiylik siyosati hamda foydalanuvchi ma’lumotlarini himoya qilish qoidalari.",
+    "Ovozchi Chrome kengaytmasi va veb-platformasining maxfiylik siyosati hamda foydalanuvçi ma’lumotlarini himoya qiliş qoidalari.",
   alternates: {
     canonical: "/privacy",
   },
@@ -28,7 +28,7 @@ export default function PrivacyPage() {
             className="inline-flex items-center gap-1.5 text-xs font-medium text-zinc-400 transition-colors hover:text-white"
           >
             <ArrowLeft className="size-3.5" />
-            Bosh sahifaga qaytish
+            Boş sahifaga qaytiş
           </Link>
         </div>
       </header>
@@ -41,29 +41,29 @@ export default function PrivacyPage() {
           Maxfiylik siyosati
         </h1>
         <p className="mt-3 text-sm text-zinc-400">
-          Oxirgi yangilanish: 2026-yil 16-dekabr
+          Oxirgi yangilaniş: 2026-yil 16-dekabr
         </p>
 
         <div className="mt-10 space-y-8 text-sm leading-relaxed text-zinc-300">
           <section className="space-y-2.5">
             <h2 className="font-display text-lg font-medium text-white">
-              1. Qaysi ma’lumotlar qayta ishlanadi?
+              1. Qaysi ma’lumotlar qayta işlanadi?
             </h2>
             <p>
               Ovozchi Chrome kengaytmasi faqat siz YouTube pleyeridagi{" "}
               <strong className="text-white">Ovozchi</strong> tugmasini
-              bosganingizda faollashadi. Dublyaj yaratish uchun quyidagi
+              bosganingizda faollaşadi. Dublyaj yaratiş uçun quyidagi
               minimal texnik ma’lumotlar serverimizga yuboriladi:
             </p>
             <ul className="list-disc space-y-1.5 pl-5 text-zinc-400">
               <li>
-                Siz tomosha qilayotgan YouTube videosining ID raqami, sarlavhasi
+                Siz tomoşa qilayotgan YouTube videosining ID raqami, sarlavhasi
                 va joriy vaqt belgisi (timestamp);
               </li>
               <li>
-                Videodagi subtitr matni yoki (subtitr bo‘lmaganda) qisqa
-                audio parcha — faqat uni o‘zbek tiliga tarjima qilish va
-                ovoz sintez qilish uchun;
+                Videodagi subtitr matni yoki (subtitr bölmaganda) qisqa
+                audio parça — faqat uni özbek tiliga tarjima qiliş va
+                ovoz sintez qiliş uçun;
               </li>
               <li>
                 Siz tanlagan ovoz turi va fon ovozi (ducking) sozlamasi —
@@ -79,61 +79,61 @@ export default function PrivacyPage() {
               2. Ma’lumotlar qaysi xizmatlarga uzatiladi?
             </h2>
             <p>
-              Dublyaj yaratish uchun serverimiz yuqoridagi ma’lumotlarni
-              quyidagi xizmatlarga yuboradi. Ular faqat tarjima va ovoz yaratish
-              uchun ishlatiladi:
+              Dublyaj yaratiş uçun serverimiz yuqoridagi ma’lumotlarni
+              quyidagi xizmatlarga yuboradi. Ular faqat tarjima va ovoz yaratiş
+              uçun işlatiladi:
             </p>
             <ul className="list-disc space-y-1.5 pl-5 text-zinc-400">
-              <li>Google Gemini — matn yoki audio parchani tarjima qilish;</li>
+              <li>Google Gemini — matn yoki audio parçani tarjima qiliş;</li>
               <li>
-                Groq (Whisper) — subtitri yo‘q videolarda nutqni matnga
-                aylantirish;
+                Groq (Whisper) — subtitri yöq videolarda nutqni matnga
+                aylantiriş;
               </li>
-              <li>Microsoft Edge TTS yoki VoiceLab — o‘zbekcha ovoz yaratish.</li>
+              <li>Microsoft Edge TTS yoki VoiceLab — özbekça ovoz yaratiş.</li>
             </ul>
             <p>
-              Serverimiz ma’lumotlarni faqat qisqa muddat xotirada (kesh)
-              saqlaydi va so‘rovlarni cheklash (rate limit) uchun IP
-              manzilingizdan vaqtincha foydalanadi.
+              Serverimiz ma’lumotlarni faqat qisqa muddat xotirada (keş)
+              saqlaydi va sörovlarni çeklaş (rate limit) uçun IP
+              manzilingizdan vaqtinça foydalanadi.
             </p>
             <p>
-              Xizmatni yaxshilash uchun anonim statistika yuritamiz: qaysi
-              video (YouTube ID), qaysi ovoz va nechta jumla dublyaj
+              Xizmatni yaxşilaş uçun anonim statistika yuritamiz: qaysi
+              video (YouTube ID), qaysi ovoz va neçta jumla dublyaj
               qilingani. Unda IP manzil, brauzer ma’lumoti yoki subtitr matni
-              saqlanmaydi. Sayt tashriflari esa cookie ishlatmaydigan Vercel
+              saqlanmaydi. Sayt taşriflari esa cookie işlatmaydigan Vercel
               Analytics orqali umumiy holda hisoblanadi.
             </p>
           </section>
 
           <section className="space-y-2.5">
             <h2 className="font-display text-lg font-medium text-white">
-              3. Tarif limiti va Google orqali kirish
+              3. Tarif limiti va Google orqali kiriş
             </h2>
             <p>
-              Bepul tarif limitini hisoblash uchun kengaytma o‘rnatilganda
-              tasodifiy anonim ID yaratiladi. Har bir so‘rov bilan shu ID
-              yuboriladi. Serverda IP manzilingiz ochiq holda emas, faqat
-              tuzli xesh ko‘rinishida saqlanadi. Bunga kunlik sarflangan
-              daqiqalar soni bog‘lanadi.
+              Bepul tarif limitini hisoblaş uçun kengaytma örnatilganda
+              tasodifiy anonim ID yaratiladi. Har bir sörov bilan şu ID
+              yuboriladi. Serverda IP manzilingiz oçiq holda emas, faqat
+              tuzli xeş körinişida saqlanadi. Bunga kunlik sarflangan
+              daqiqalar soni boğlanadi.
             </p>
             <p>
-              Premium uchun Google orqali kirsangiz, Supabase Auth xizmatida
-              e-pochta manzilingiz va Google hisobingiz ID si saqlanadi. Bu
-              obuna va daqiqa qoldig‘ini sizga bog‘lash uchun kerak. Biz
-              Google parolingizni, kontaktlaringizni yoki boshqa
+              Premium uçun Google orqali kirsangiz, Supabase Auth xizmatida
+              e-poçta manzilingiz va Google hisobingiz ID si saqlanadi. Bu
+              obuna va daqiqa qoldiğini sizga boğlaş uçun kerak. Biz
+              Google parolingizni, kontaktlaringizni yoki boşqa
               ma’lumotlaringizni olmaymiz.
             </p>
           </section>
 
           <section className="space-y-2.5">
             <h2 className="font-display text-lg font-medium text-white">
-              4. Nimalar yig‘ilmaydi?
+              4. Nimalar yiğilmaydi?
             </h2>
             <p>
               Ovozchi brauzer tarixingizni, YouTube akkaunt
-              ma’lumotlaringizni, parollarni, cookie fayllarni yoki shaxsiy
-              xabarlaringizni yig‘maydi va saqlamaydi. Ma’lumotlar
-              reklama tarmoqlariga yoki uchinchi tomon brokerlariga sotilmaydi.
+              ma’lumotlaringizni, parollarni, cookie fayllarni yoki şaxsiy
+              xabarlaringizni yiğmaydi va saqlamaydi. Ma’lumotlar
+              reklama tarmoqlariga yoki uçinçi tomon brokerlariga sotilmaydi.
             </p>
           </section>
 
@@ -144,21 +144,21 @@ export default function PrivacyPage() {
             <ul className="list-disc space-y-1.5 pl-5 text-zinc-400">
               <li>
                 <strong className="text-zinc-200">storage</strong> — tanlangan
-                ovoz va fon balandligi sozlamalarini eslab qolish uchun;
+                ovoz va fon balandligi sozlamalarini eslab qoliş uçun;
               </li>
               <li>
                 <strong className="text-zinc-200">identity</strong> — faqat siz
-                «Google bilan kirish» tugmasini bosganingizda kirish oynasini
-                ochish uchun;
+                «Google bilan kiriş» tugmasini bosganingizda kiriş oynasini
+                oçiş uçun;
               </li>
               <li>
                 <strong className="text-zinc-200">youtube.com</strong> — video
-                pleyerga sinxron o‘zbekcha audio qatlamini qo‘shish
-                uchun;
+                pleyerga sinxron özbekça audio qatlamini qöşiş
+                uçun;
               </li>
               <li>
                 <strong className="text-zinc-200">ovozchi.uz</strong> — dublyaj
-                yaratuvchi Ovozchi serveriga ulanish uchun.
+                yaratuvçi Ovozchi serveriga ulaniş uçun.
               </li>
             </ul>
           </section>

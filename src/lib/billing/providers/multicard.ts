@@ -163,13 +163,13 @@ export function createMulticardProvider(): PaymentProvider | null {
         }
       } catch (err) {
         console.error("[multicard] invoice request failed:", err);
-        throw new ApiError("UPSTREAM_ERROR", "To'lov tizimiga ulanib bo'lmadi.", 502);
+        throw new ApiError("UPSTREAM_ERROR", "Tölov tizimiga ulanib bölmadi.", 502);
       }
 
       const data = out.json.data;
       if (!out.json.success || !data?.checkout_url) {
         console.error("[multicard] invoice rejected:", out.status, out.json.error);
-        throw new ApiError("UPSTREAM_ERROR", "To'lov sahifasini ochib bo'lmadi.", 502);
+        throw new ApiError("UPSTREAM_ERROR", "Tölov sahifasini oçib bölmadi.", 502);
       }
       if (data.uuid) {
         await supabaseRpc("ovozchi_multicard_attach", {
@@ -229,7 +229,7 @@ export function createMulticardProvider(): PaymentProvider | null {
         return { status: 200, body: { success: false, message: "Store mos kelmadi" } };
       }
       if (!sign || !safeEqualHex(md5(str(body.store_id) + invoiceId + amount + secret), sign)) {
-        return { status: 200, body: { success: false, message: "Imzo noto'g'ri" } };
+        return { status: 200, body: { success: false, message: "Imzo notöğri" } };
       }
       if (!Number.isSafeInteger(orderId) || orderId <= 0) {
         return { status: 200, body: { success: false, message: "Buyurtma topilmadi" } };
@@ -240,7 +240,7 @@ export function createMulticardProvider(): PaymentProvider | null {
       } catch (err) {
         // 500 -> Multicard pulni ushlab turadi va qayta yuboradi (bekor qilmaydi).
         console.error("[multicard] callback failed:", err);
-        return { status: 500, body: { success: false, message: "Vaqtinchalik xato" } };
+        return { status: 500, body: { success: false, message: "Vaqtinçalik xato" } };
       }
     },
   };

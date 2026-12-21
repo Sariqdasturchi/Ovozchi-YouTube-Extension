@@ -19,12 +19,12 @@ export async function GET(request: NextRequest) {
     }
     const identity = await resolveIdentity(request);
     if (!identity.userId) {
-      throw new ApiError("BAD_REQUEST", "Premium uchun Google orqali kiring.", 401);
+      throw new ApiError("BAD_REQUEST", "Premium uçun Google orqali kiring.", 401);
     }
     const minutes = request.nextUrl.searchParams.get("mode") === "minutes";
     const url = userStartLink(identity.userId, minutes);
     if (!url) {
-      throw new ApiError("PAYMENTS_NOT_READY", "To'lov boti hali ulanmagan.", 501);
+      throw new ApiError("PAYMENTS_NOT_READY", "Tölov boti hali ulanmagan.", 501);
     }
     return NextResponse.json(
       { url },
