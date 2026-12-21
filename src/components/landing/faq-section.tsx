@@ -10,47 +10,47 @@ import {
 const FAQS = [
   {
     id: "free",
-    question: "Ovozchi kengaytmasidan foydalanish bepulmi?",
+    question: "Ovozchi kengaytmasidan foydalaniş bepulmi?",
     answer:
-      "Ha. Bepul tarifda Edge ovozi bilan kuniga 30 daqiqa tinglash mumkin, ro‘yxatdan o‘tish shart emas. Tabiiy VoiceLab ovozi Premium obunada: oyiga 59 000 so‘m, 60 daqiqa. Batafsil: ovozchi.uz/narxlar.",
+      "Ha. Bepul tarifda Edge ovozi bilan kuniga 30 daqiqa tinglaş mumkin, röyxatdan ötiş şart emas. Tabiiy VoiceLab ovozi Premium obunada: oyiga 59 000 söm, 60 daqiqa. Batafsil: ovozchi.uz/narxlar.",
   },
   {
     id: "videos",
-    question: "Qaysi videolarda eng yuqori sifatda ishlaydi?",
+    question: "Qaysi videolarda eng yuqori sifatda işlaydi?",
     answer:
-      "Bitta spiker gapiradigan dasturlash darsliklari, universitet ma’ruzalari, texnik sharhlar va ta’limiy videolarda eng aniq va tabiiy natija beradi.",
+      "Bitta spiker gapiradigan dasturlaş darsliklari, universitet ma’ruzalari, texnik şarhlar va ta’limiy videolarda eng aniq va tabiiy natija beradi.",
   },
   {
     id: "browsers",
-    question: "Qaysi brauzerlarni qo‘llab-quvvatlaydi?",
+    question: "Qaysi brauzerlarni qöllab-quvvatlaydi?",
     answer:
-      "Google Chrome, Microsoft Edge, Brave, Arc va Opera kabi Chromium asosidagi barcha kompyuter brauzerlarida ishlaydi.",
+      "Google Chrome, Microsoft Edge, Brave, Arc va Opera kabi Chromium asosidagi barça kompyuter brauzerlarida işlaydi.",
   },
   {
     id: "speed",
-    question: "1.5x yoki 2x tezlikda ko‘rsam, ovoz ortda qolib ketmaydimi?",
+    question: "1.5x yoki 2x tezlikda körsam, ovoz ortda qolib ketmaydimi?",
     answer:
-      "Yo‘q. Ovozchi Web Audio API orqali dublyaj tezligini YouTube pleyerining joriy tezligiga avtomatik moslab boradi.",
+      "Yöq. Ovozchi Web Audio API orqali dublyaj tezligini YouTube pleyerining joriy tezligiga avtomatik moslab boradi.",
   },
   {
     id: "mobile",
-    question: "Mobil telefonda ham ishlatish mumkinmi?",
+    question: "Mobil telefonda ham işlatiş mumkinmi?",
     answer:
-      "Hozircha kengaytma faqat kompyuter brauzerlari uchun. Ikkinchi bosqichda telefonlar uchun Telegram bot va Telegram Mini App chiqariladi.",
+      "Hozirça kengaytma faqat kompyuter brauzerlari uçun. Ikkinçi bosqiçda telefonlar uçun Telegram bot va Telegram Mini App çiqariladi.",
   },
   {
     id: "privacy",
-    question: "Shaxsiy ma’lumotlarim xavfsizmi?",
+    question: "Şaxsiy ma’lumotlarim xavfsizmi?",
     answer:
-      "Albatta. Kengaytma faqat siz Ovozchi tugmasini bosganingizda ishlaydi va serverga faqat dublyaj uchun zarur ma’lumotlarni yuboradi: video ID raqami, sarlavhasi, joriy vaqt hamda subtitr matni yoki qisqa audio parcha. Brauzer tarixi va akkaunt ma’lumotlaringiz yig‘ilmaydi.",
+      "Albatta. Kengaytma faqat siz Ovozchi tugmasini bosganingizda işlaydi va serverga faqat dublyaj uçun zarur ma’lumotlarni yuboradi: video ID raqami, sarlavhasi, joriy vaqt hamda subtitr matni yoki qisqa audio parça. Brauzer tarixi va akkaunt ma’lumotlaringiz yiğilmaydi.",
   },
 ];
 
 const MOBILE_ORDER = ["mobile", "free", "browsers", "privacy"];
 const MOBILE_QUESTIONS: Record<string, string> = {
-  mobile: "Telefonda ishlaydimi?",
-  free: "Foydalanish bepulmi?",
-  browsers: "Qaysi brauzerlarda ishlaydi?",
+  mobile: "Telefonda işlaydimi?",
+  free: "Foydalaniş bepulmi?",
+  browsers: "Qaysi brauzerlarda işlaydi?",
   privacy: "Ma’lumotlarim xavfsizmi?",
 };
 const MOBILE_FAQS = MOBILE_ORDER.map((id) => FAQS.find((f) => f.id === id)!).map(
@@ -59,7 +59,7 @@ const MOBILE_FAQS = MOBILE_ORDER.map((id) => FAQS.find((f) => f.id === id)!).map
     question: MOBILE_QUESTIONS[f.id] ?? f.question,
     answer:
       f.id === "mobile"
-        ? "Hozircha yo‘q: kengaytma kompyuter brauzerlari uchun. Havolani kompyuteringizga yuborib, o‘sha yerda o‘rnating. Telefonlar uchun Telegram Mini App tayyorlanmoqda."
+        ? "Hozirça yöq: kengaytma kompyuter brauzerlari uçun. Havolani kompyuteringizga yuborib, öşa yerda örnating. Telefonlar uçun Telegram Mini App tayyorlanmoqda."
         : f.answer,
   }),
 );
@@ -79,10 +79,10 @@ export function FaqSection() {
               </p>
               <h2 className="bg-gradient-to-b from-white to-zinc-400 bg-clip-text font-display text-[22px] font-semibold tracking-[-0.02em] text-transparent md:mt-3 md:text-3xl">
                 <span className="md:hidden">Savollar</span>
-                <span className="hidden md:inline">Ko‘p beriladigan savollar</span>
+                <span className="hidden md:inline">Köp beriladigan savollar</span>
               </h2>
               <p className="mt-4 hidden text-sm leading-relaxed text-zinc-400 md:block">
-                Ovozchi qanday ishlashi, brauzerlarga mosligi va maxfiylik haqidagi
+                Ovozchi qanday işlaşi, brauzerlarga mosligi va maxfiylik haqidagi
                 eng muhim javoblar.
               </p>
             </div>

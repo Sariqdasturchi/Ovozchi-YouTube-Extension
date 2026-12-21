@@ -69,7 +69,7 @@ function minutes(seconds) {
 
 function renderAccount(res) {
   if (!res || !res.ok || !res.data) {
-    quotaText.textContent = "Tarif ma'lumotini olib bo'lmadi.";
+    quotaText.textContent = "Tarif ma'lumotini olib bölmadi.";
     authButton.hidden = true;
     return;
   }
@@ -81,7 +81,7 @@ function renderAccount(res) {
   planBadge.classList.toggle("premium", premium);
 
   if (!me.enforced) {
-    quotaText.textContent = "Beta: hozircha limit yo'q.";
+    quotaText.textContent = "Beta: hozirça limit yöq.";
   } else if (premium) {
     const until = me.premiumUntil
       ? new Date(me.premiumUntil).toLocaleDateString("uz-UZ")
@@ -90,7 +90,7 @@ function renderAccount(res) {
       `Tabiiy ovoz: ${minutes(me.naturalRemainingSec)} daqiqa qoldi` +
       (me.extraSec ? ` (paket: ${minutes(me.extraSec)})` : "") +
       `. Edge bugun: ${minutes(me.edgeRemainingTodaySec)} daqiqa.` +
-      (until ? ` ${until} gacha.` : "");
+      (until ? ` ${until} gaça.` : "");
   } else {
     quotaText.textContent =
       `Bugun ${minutes(me.edgeRemainingTodaySec)} / ` +
@@ -100,10 +100,10 @@ function renderAccount(res) {
   accountEmail.textContent = signedIn ? me.email || res.localEmail || "" : "";
   authButton.hidden = false;
   authButton.disabled = false;
-  authButton.textContent = signedIn ? "Chiqish" : "Google bilan kirish";
+  authButton.textContent = signedIn ? "Çiqiş" : "Google bilan kiriş";
   upgradeLink.hidden = false;
   upgradeLink.textContent = premium
-    ? "Daqiqangiz tugadimi? Daqiqa olish →"
+    ? "Daqiqangiz tugadimi? Daqiqa oliş →"
     : "Premium: tabiiy ovoz →";
   upgradeLink.dataset.mode = premium ? "minutes" : "";
 }
@@ -113,7 +113,7 @@ upgradeLink.addEventListener("click", (event) => {
   if (upgradeLink.dataset.busy) return;
   upgradeLink.dataset.busy = "1";
   const label = upgradeLink.textContent;
-  upgradeLink.textContent = signedIn ? "Telegram bot ochilmoqda..." : "Google orqali kirish...";
+  upgradeLink.textContent = signedIn ? "Telegram bot oçilmoqda..." : "Google orqali kiriş...";
   // Kirish oynasi ochilsa popup yopilishi mumkin: ish fonda davom etadi.
   chrome.runtime.sendMessage({ type: "OVOZCHI_OPEN_BOT", mode: upgradeLink.dataset.mode || "" }, (res) => {
     delete upgradeLink.dataset.busy;
@@ -122,7 +122,7 @@ upgradeLink.addEventListener("click", (event) => {
       window.close();
       return;
     }
-    quotaText.textContent = (res && res.error) || "To'lov botini ochib bo'lmadi.";
+    quotaText.textContent = (res && res.error) || "Tölov botini oçib bölmadi.";
     loadAccount();
   });
 });

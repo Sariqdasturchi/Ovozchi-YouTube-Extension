@@ -14,44 +14,44 @@ const FEATURES = [
   {
     icon: AudioLines,
     title: "Real vaqtda tabiiy dublyaj",
-    short: "Tugmani bosing, o‘zbekcha ovoz darhol boshlanadi.",
+    short: "Tugmani bosing, özbekça ovoz darhol boşlanadi.",
     description:
-      "Videoni yuklab olish yoki navbat kutish shart emas. Tugmani bosishingiz bilan o‘zbekcha ovoz darhol yangray boshlaydi.",
+      "Videoni yuklab oliş yoki navbat kutiş şart emas. Tugmani bosişingiz bilan özbekça ovoz darhol yangray boşlaydi.",
   },
   {
     icon: BookOpenCheck,
     title: "IT atamalari aniq saqlanadi",
-    short: "API, React, Docker zo‘rma-zo‘raki tarjima qilinmaydi.",
+    short: "API, React, Docker zörma-zöraki tarjima qilinmaydi.",
     description:
-      "API, React, Docker, backend kabi xalqaro atamalarni zo‘rma-zo‘raki tarjima qilmay, kontekstga mos va tushunarli talaffuzda o‘qiydi.",
+      "API, React, Docker, backend kabi xalqaro atamalarni zörma-zöraki tarjima qilmay, kontekstga mos va tuşunarli talaffuzda öqiydi.",
   },
   {
     icon: SlidersHorizontal,
-    title: "Asl ovozni aqlli pasaytirish",
-    short: "Spiker ovozi 15–20% gacha pasayadi, o‘zbekcha ovoz tiniq.",
+    title: "Asl ovozni aqlli pasaytiriş",
+    short: "Spiker ovozi 15–20% gaça pasayadi, özbekça ovoz tiniq.",
     description:
-      "Dublyaj paytida spikerning asl ovozi 15–20% gacha pasaytiriladi (audio ducking): jonli fon saqlanib qoladi, o‘zbekcha ovoz esa tiniq va aniq eshitiladi.",
+      "Dublyaj paytida spikerning asl ovozi 15–20% gaça pasaytiriladi (audio ducking): jonli fon saqlanib qoladi, özbekça ovoz esa tiniq va aniq eşitiladi.",
   },
   {
     icon: Gauge,
-    title: "Video tezligiga to‘liq mos",
-    short: "1.25x, 1.5x, 2x: ovoz pleyer bilan birga tezlashadi.",
+    title: "Video tezligiga töliq mos",
+    short: "1.25x, 1.5x, 2x: ovoz pleyer bilan birga tezlaşadi.",
     description:
-      "Darsliklarni 1.25x, 1.5x yoki 2x tezlikda ko‘rasizmi? Ovozchi ovoz tezligini pleyerga bir zumda moslashtiradi.",
+      "Darsliklarni 1.25x, 1.5x yoki 2x tezlikda körasizmi? Ovozchi ovoz tezligini pleyerga bir zumda moslaştiradi.",
   },
   {
     icon: ShieldCheck,
     title: "Reklamada avtomatik pauza",
-    short: "Reklama tugagach aynan o‘sha joydan davom etadi.",
+    short: "Reklama tugagaç aynan öşa joydan davom etadi.",
     description:
-      "YouTube reklamasi chiqqanda dublyaj o‘z-o‘zidan to‘xtaydi va asosiy video qaytishi bilan aynan o‘sha soniyadan davom etadi.",
+      "YouTube reklamasi çiqqanda dublyaj öz-özidan töxtaydi va asosiy video qaytişi bilan aynan öşa soniyadan davom etadi.",
   },
   {
     icon: Zap,
-    title: "Tezkor bulutli kesh",
-    short: "Ko‘p ko‘rilgan darslar bir zumda yuklanadi.",
+    title: "Tezkor bulutli keş",
+    short: "Köp körilgan darslar bir zumda yuklanadi.",
     description:
-      "Avval tarjima qilingan ommabop kurs va ma’ruzalar keshdan bir zumda yuklanadi — har safar qayta kutish shart emas.",
+      "Avval tarjima qilingan ommabop kurs va ma’ruzalar keşdan bir zumda yuklanadi — har safar qayta kutiş şart emas.",
   },
 ];
 
@@ -67,11 +67,11 @@ export function FeaturesSection() {
             Imkoniyatlar
           </p>
           <h2 className="mt-2 bg-gradient-to-b from-white to-zinc-400 bg-clip-text font-display text-[22px] leading-tight font-semibold tracking-[-0.02em] text-transparent md:mt-3 md:text-4xl">
-            Nima uchun Ovozchi?
+            Nima uçun Ovozchi?
           </h2>
           <p className="mt-4 hidden text-base text-zinc-400 md:block">
             Oddiy tarjimon emas — YouTube’dagi uzun darsliklar va texnik
-            kurslarni charchamasdan tinglash uchun yaratilgan aniq ovoz tizimi.
+            kurslarni çarçamasdan tinglaş uçun yaratilgan aniq ovoz tizimi.
           </p>
         </div>
 

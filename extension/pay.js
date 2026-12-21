@@ -9,9 +9,9 @@ const manualEl = document.getElementById("manual");
 
 const NOTES = {
   premium_month: "Har oy 60 daqiqa tabiiy ovoz",
-  premium_year: "12 oy, 2 oyi sovg'a",
-  pack_30: "Muddatsiz: oy oxirida kuymaydi. Faqat Premium uchun",
-  pack_100: "Muddatsiz: oy oxirida kuymaydi. Faqat Premium uchun",
+  premium_year: "12 oy, 2 oyi sovğa",
+  pack_30: "Muddatsiz: oy oxirida kuymaydi. Faqat Premium uçun",
+  pack_100: "Muddatsiz: oy oxirida kuymaydi. Faqat Premium uçun",
 };
 
 let me = null;
@@ -29,19 +29,19 @@ function say(text, kind = "") {
 }
 
 function formatUzs(amount) {
-  return `${Number(amount).toLocaleString("en-US").replace(/,/g, " ")} so'm`;
+  return `${Number(amount).toLocaleString("en-US").replace(/,/g, " ")} söm`;
 }
 
 function renderAccount() {
   const signedIn = Boolean(me && me.signedIn);
   const premium = Boolean(me && me.plan === "premium");
   if (!me) {
-    accountText.textContent = "Tarif ma'lumotini olib bo'lmadi.";
+    accountText.textContent = "Tarif ma'lumotini olib bölmadi.";
   } else if (!signedIn) {
-    accountText.textContent = "Sotib olish uchun Google orqali kiring.";
+    accountText.textContent = "Sotib oliş uçun Google orqali kiring.";
   } else {
     const until = me.premiumUntil
-      ? ` (${new Date(me.premiumUntil).toLocaleDateString("uz-UZ")} gacha)`
+      ? ` (${new Date(me.premiumUntil).toLocaleDateString("uz-UZ")} gaça)`
       : "";
     accountText.textContent = `${me.email || "Hisob"} · ${premium ? "Premium" + until : "Bepul"}`;
   }
@@ -85,8 +85,8 @@ function renderProviders() {
     if (b.dataset.provider === "manual") {
       b.textContent =
         options && options.manualVia === "telegram"
-          ? "Telegram bot orqali to'lash"
-          : "Karta orqali o'tkazma";
+          ? "Telegram bot orqali tölaş"
+          : "Karta orqali ötkazma";
     }
     b.hidden = !enabled.has(b.dataset.provider);
     b.disabled = !signedIn || !selected || !enabled.has(b.dataset.provider);
@@ -100,8 +100,8 @@ async function load() {
   ]);
   me = meRes && meRes.ok ? meRes.data : null;
   options = optRes && optRes.ok ? optRes.data : null;
-  if (!options) say("Serverga ulanib bo'lmadi. Keyinroq urinib ko'ring.", "err");
-  else if (!options.providers.length) say("To'lov tez orada ulanadi.");
+  if (!options) say("Serverga ulanib bölmadi. Keyinroq urinib köring.", "err");
+  else if (!options.providers.length) say("Tölov tez orada ulanadi.");
   renderAccount();
   renderProducts();
   renderProviders();
@@ -130,10 +130,10 @@ function showManual(m) {
   manualOrder = m;
   receiptData = null;
   document.getElementById("receipt").value = "";
-  document.getElementById("receipt-name").textContent = "Chek skrinshoti (ixtiyoriy)";
+  document.getElementById("receipt-name").textContent = "Çek skrinşoti (ixtiyoriy)";
   const claimBtn = document.getElementById("claim");
   claimBtn.disabled = false;
-  claimBtn.textContent = "To'ladim";
+  claimBtn.textContent = "Töladim";
   showField("m-order", `#${m.orderId}`);
   showField("m-amount", formatUzs(m.amountUzs));
   showField("m-card", m.card);
@@ -148,7 +148,7 @@ function showManual(m) {
     link.hidden = true;
   }
   document.getElementById("m-contact").textContent = m.contact
-    ? `Savol bo'lsa: ${m.contact}`
+    ? `Savol bölsa: ${m.contact}`
     : "";
   manualEl.hidden = false;
   manualEl.scrollIntoView({ behavior: "smooth", block: "start" });
@@ -161,7 +161,7 @@ async function copyText(text, button) {
     button.textContent = "Nusxalandi";
     setTimeout(() => (button.textContent = old), 1500);
   } catch {
-    say("Nusxalab bo'lmadi, qo'lda belgilang.", "err");
+    say("Nusxalab bölmadi, qölda belgilang.", "err");
   }
 }
 
@@ -199,14 +199,14 @@ document.getElementById("receipt").addEventListener("change", async (e) => {
   const nameEl = document.getElementById("receipt-name");
   receiptData = null;
   if (!file) {
-    nameEl.textContent = "Chek skrinshoti (ixtiyoriy)";
+    nameEl.textContent = "Çek skrinşoti (ixtiyoriy)";
     return;
   }
   try {
     receiptData = await shrinkImage(file);
     nameEl.textContent = `📎 ${file.name}`;
   } catch {
-    nameEl.textContent = "Rasmni o'qib bo'lmadi";
+    nameEl.textContent = "Rasmni öqib bölmadi";
   }
 });
 
@@ -222,13 +222,13 @@ document.getElementById("claim").addEventListener("click", async () => {
   });
   if (!res || !res.ok) {
     button.disabled = false;
-    button.textContent = "To'ladim";
-    say((res && res.error) || "Yuborib bo'lmadi. Qayta urinib ko'ring.", "err");
+    button.textContent = "Töladim";
+    say((res && res.error) || "Yuborib bölmadi. Qayta urinib köring.", "err");
     return;
   }
   button.textContent = "Yuborildi ✓";
   say(
-    "Rahmat! To'lovingiz tekshirilmoqda. Tasdiqlangach Premium o'zi yoqiladi, bu sahifani yopsangiz ham bo'ladi.",
+    "Rahmat! Tölovingiz tekşirilmoqda. Tasdiqlangaç Premium özi yoqiladi, bu sahifani yopsangiz ham böladi.",
     "ok"
   );
 });
@@ -240,12 +240,12 @@ function pollOrder(orderId, startedAt = Date.now(), maxMs = 30 * 60 * 1000) {
     const status = res && res.ok && res.data ? res.data.status : null;
     if (status === "paid") {
       manualEl.hidden = true;
-      say("To'lov qabul qilindi! Premium hisobingizga qo'shildi.", "ok");
+      say("Tölov qabul qilindi! Premium hisobingizga qöşildi.", "ok");
       await load();
       return;
     }
     if (status === "cancelled" || status === "failed") {
-      say("To'lov bekor qilindi. Qaytadan urinib ko'rishingiz mumkin.", "err");
+      say("Tölov bekor qilindi. Qaytadan urinib körişingiz mumkin.", "err");
       return;
     }
     // Karta to'lovida 30 daqiqagacha, qo'lda to'lovda sahifa ochiq turguncha kutamiz.
@@ -257,7 +257,7 @@ for (const button of providerButtons) {
   button.addEventListener("click", async () => {
     if (!selected) return;
     providerButtons.forEach((b) => (b.disabled = true));
-    say("To'lov sahifasi tayyorlanmoqda...");
+    say("Tölov sahifasi tayyorlanmoqda...");
     const res = await send({
       type: "OVOZCHI_CHECKOUT",
       productId: selected,
@@ -266,24 +266,24 @@ for (const button of providerButtons) {
     renderProviders();
     if (res && res.ok && res.data && res.data.manual) {
       showManual(res.data.manual);
-      say(`Buyurtma #${res.data.orderId} yaratildi. To'lovni o'tkazing.`);
+      say(`Buyurtma #${res.data.orderId} yaratildi. Tölovni ötkazing.`);
       pollOrder(res.data.orderId, Date.now(), 48 * 60 * 60 * 1000);
       return;
     }
     if (!res || !res.ok || !res.data || !res.data.redirectUrl) {
-      say((res && res.error) || "To'lovni boshlab bo'lmadi.", "err");
+      say((res && res.error) || "Tölovni boşlab bölmadi.", "err");
       return;
     }
     manualEl.hidden = true;
     chrome.tabs.create({ url: res.data.redirectUrl });
     if (res.data.via === "telegram") {
       say(
-        `Buyurtma #${res.data.orderId}: Telegram bot ochildi. "Start"ni bosing, kartaga to'lang va chekni botga yuboring. Tasdiqlangach Premium o'zi yoqiladi.`
+        `Buyurtma #${res.data.orderId}: Telegram bot oçildi. "Start"ni bosing, kartaga tölang va çekni botga yuboring. Tasdiqlangaç Premium özi yoqiladi.`
       );
       pollOrder(res.data.orderId, Date.now(), 48 * 60 * 60 * 1000);
       return;
     }
-    say(`Buyurtma #${res.data.orderId}: to'lov oynasi ochildi. To'lovdan keyin shu sahifa avtomatik yangilanadi.`);
+    say(`Buyurtma #${res.data.orderId}: tölov oynasi oçildi. Tölovdan keyin şu sahifa avtomatik yangilanadi.`);
     pollOrder(res.data.orderId);
   });
 }

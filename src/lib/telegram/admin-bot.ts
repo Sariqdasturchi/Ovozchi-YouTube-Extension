@@ -47,15 +47,15 @@ export async function tg<T = unknown>(
 }
 
 export function formatSum(n: number): string {
-  return `${Math.round(n).toLocaleString("en-US").replace(/,/g, " ")} so'm`;
+  return `${Math.round(n).toLocaleString("en-US").replace(/,/g, " ")} söm`;
 }
 
 export function orderButtons(orderId: number) {
   return {
     inline_keyboard: [
       [
-        { text: "✅ Tasdiqlash", callback_data: `ok:${orderId}` },
-        { text: "❌ Rad etish", callback_data: `no:${orderId}` },
+        { text: "✅ Tasdiqlaş", callback_data: `ok:${orderId}` },
+        { text: "❌ Rad etiş", callback_data: `no:${orderId}` },
       ],
     ],
   };
@@ -72,11 +72,11 @@ export async function notifyManualClaim(info: {
   const config = telegramConfig();
   if (!config) return false;
   const text =
-    `💳 To'lov kutilmoqda: #${info.orderId}\n` +
+    `💳 Tölov kutilmoqda: #${info.orderId}\n` +
     `Summa: ${formatSum(info.payAmountUzs)}\n` +
     `Tarif: ${info.product}\n` +
-    `Foydalanuvchi: ${info.email || "—"}\n\n` +
-    `Kartangizga aynan shu summa tushganini tekshiring.`;
+    `Foydalanuvçi: ${info.email || "—"}\n\n` +
+    `Kartangizga aynan şu summa tuşganini tekşiring.`;
   const markup = orderButtons(info.orderId);
 
   if (info.receipt) {
@@ -136,13 +136,13 @@ export function paymentInstructions(info: { id: number; product: string; payAmou
   const lines = [
     `🧾 Buyurtma #${info.id}: ${productTitle(info.product)}`,
     "",
-    `💰 To'lov summasi: ${formatSum(info.amountUzs)}`,
+    `💰 Tölov summasi: ${formatSum(info.amountUzs)}`,
   ];
   if (card) lines.push("", `💳 Karta: ${card}`);
   if (holder) lines.push(`👤 Egasi: ${holder}`);
-  if (url) lines.push(`🔗 To'lov havolasi: ${url}`);
+  if (url) lines.push(`🔗 Tölov havolasi: ${url}`);
   if (note) lines.push("", note);
-  lines.push("", "📸 To'lovdan keyin chek skrinshotini shu chatga yuboring.");
+  lines.push("", "📸 Tölovdan keyin çek skrinşotini şu çatga yuboring.");
   return lines.join("\n");
 }
 
@@ -156,10 +156,10 @@ export async function notifyBuyer(
   const contact = process.env.MANUAL_PAY_CONTACT?.trim();
   const text =
     action === "confirm"
-      ? `🎉 To'lov tasdiqlandi! #${orderId}: ${productTitle(result.product || "")} hisobingizga qo'shildi.\n\n` +
-        "Ovozchi kengaytmasini oching: tarifingiz \"Premium\" bo'lib turibdi. Yoqimli tomosha!"
-      : `❌ #${orderId} to'lov tasdiqlanmadi: kartaga mos summa tushmadi.\n` +
-        (contact ? `Xato deb o'ylasangiz, yozing: ${contact}` : "Xato deb o'ylasangiz, chekni qayta yuboring.");
+      ? `🎉 Tölov tasdiqlandi! #${orderId}: ${productTitle(result.product || "")} hisobingizga qöşildi.\n\n` +
+        "Ovozchi kengaytmasini oçing: tarifingiz \"Premium\" bölib turibdi. Yoqimli tomoşa!"
+      : `❌ #${orderId} tölov tasdiqlanmadi: kartaga mos summa tuşmadi.\n` +
+        (contact ? `Xato deb öylasangiz, yozing: ${contact}` : "Xato deb öylasangiz, çekni qayta yuboring.");
   await tg("sendMessage", { chat_id: result.chatId, text });
 }
 

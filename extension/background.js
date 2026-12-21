@@ -114,7 +114,7 @@ async function getAccessToken() {
 async function signInWithGoogle() {
   const config = await getAuthConfig();
   if (!config.authEnabled) {
-    return { ok: false, error: "Kirish hali yoqilmagan." };
+    return { ok: false, error: "Kiriş hali yoqilmagan." };
   }
   const redirectTo = chrome.identity.getRedirectURL();
   const url =
@@ -127,7 +127,7 @@ async function signInWithGoogle() {
   });
   const hash = new URL(resultUrl).hash.replace(/^#/, "");
   const session = sessionFromParams(new URLSearchParams(hash));
-  if (!session) return { ok: false, error: "Kirish yakunlanmadi." };
+  if (!session) return { ok: false, error: "Kiriş yakunlanmadi." };
 
   // Read the email for display.
   try {
@@ -157,10 +157,10 @@ async function openPaymentBot(mode = "") {
       const res = await signInWithGoogle();
       if (!res.ok) return res;
     } catch {
-      return { ok: false, error: "Kirish bekor qilindi yoki xato." };
+      return { ok: false, error: "Kiriş bekor qilindi yoki xato." };
     }
     session = await readSession();
-    if (!session) return { ok: false, error: "Kirish yakunlanmadi." };
+    if (!session) return { ok: false, error: "Kiriş yakunlanmadi." };
   }
   const link = await getJson(
     `/api/billing/bot-link${mode === "minutes" ? "?mode=minutes" : ""}`,
@@ -174,7 +174,7 @@ async function openPaymentBot(mode = "") {
     await chrome.tabs.create({ url: chrome.runtime.getURL("pay.html") });
     return { ok: true, via: "page" };
   }
-  return { ok: false, error: (link && link.error) || "To'lov botini ochib bo'lmadi." };
+  return { ok: false, error: (link && link.error) || "Tölov botini oçib bölmadi." };
 }
 
 async function signOut() {
@@ -243,7 +243,7 @@ async function postJson(path, payload, timeoutMs) {
       status: 0,
       data: null,
       code: aborted ? "TIMEOUT" : "NETWORK_ERROR",
-      error: aborted ? "Server javob bermadi." : "Serverga ulanib bo'lmadi.",
+      error: aborted ? "Server javob bermadi." : "Serverga ulanib bölmadi.",
     };
   } finally {
     clearTimeout(timer);
@@ -278,7 +278,7 @@ async function getJson(path, timeoutMs) {
       status: 0,
       data: null,
       code: "NETWORK_ERROR",
-      error: "Serverga ulanib bo'lmadi.",
+      error: "Serverga ulanib bölmadi.",
     };
   }
 }
@@ -344,7 +344,7 @@ chrome.runtime.onMessage.addListener((message, _sender, sendResponse) => {
     signInWithGoogle()
       .then(sendResponse)
       .catch(() =>
-        sendResponse({ ok: false, error: "Kirish bekor qilindi yoki xato." })
+        sendResponse({ ok: false, error: "Kiriş bekor qilindi yoki xato." })
       );
     return true;
   }

@@ -6,25 +6,25 @@ import "./globals.css";
 
 const unbounded = Unbounded({
   variable: "--font-unbounded",
-  subsets: ["latin"],
+  subsets: ["latin", "latin-ext"],
   weight: ["400", "500", "600", "700"],
 });
 
 const plusJakarta = Plus_Jakarta_Sans({
   variable: "--font-jakarta",
-  subsets: ["latin"],
+  subsets: ["latin", "latin-ext"],
   weight: ["400", "500", "600", "700"],
 });
 
 const jetbrainsMono = JetBrains_Mono({
   variable: "--font-mono",
-  subsets: ["latin"],
+  subsets: ["latin", "latin-ext"],
   weight: ["400", "500"],
 });
 
-const TITLE = "Ovozchi — YouTube videolarini real vaqtda o‘zbek tilida tinglang";
+const TITLE = "Ovozchi — YouTube videolarini real vaqtda özbek tilida tinglang";
 const DESCRIPTION =
-  "Xorijiy YouTube darsliklari, dasturlash kurslari va ma’ruzalarni real vaqtda tabiiy o‘zbek ovozida sinxron dublyaj qiluvchi bepul Chrome kengaytmasi.";
+  "Xorijiy YouTube darsliklari, dasturlaş kurslari va ma’ruzalarni real vaqtda tabiiy özbek ovozida sinxron dublyaj qiluvçi bepul Chrome kengaytmasi.";
 
 export const viewport: Viewport = {
   themeColor: "#309B42",
@@ -47,14 +47,19 @@ export const metadata: Metadata = {
   category: "technology",
   keywords: [
     "Ovozchi",
+    "YouTube özbekça dublyaj",
+    "YouTube videolarni özbek tiliga tarjima qiliş",
+    "AI dublyaj özbek tilida",
+    "real vaqtda video tarjima",
+    "YouTube Chrome extension özbek",
+    "dasturlaş darslari özbek tilida",
+    "ovozli tarjimon YouTube",
+    "uzbek voice dubbing",
+    // Eski yozuvda qidiradiganlar uchun (o', g', sh, ch)
     "YouTube o'zbekcha dublyaj",
     "YouTube videolarni o'zbek tiliga tarjima qilish",
     "AI dublyaj o'zbek tilida",
-    "real vaqtda video tarjima",
-    "YouTube Chrome extension o'zbek",
     "dasturlash darslari o'zbek tilida",
-    "ovozli tarjimon YouTube",
-    "uzbek voice dubbing",
   ],
   alternates: {
     canonical: "/",

@@ -106,7 +106,7 @@ async function downloadByteRange(
     signal: AbortSignal.timeout(30_000),
   });
   if (!res.ok) {
-    throw new Error(`Audio bo'lakni yuklab bo'lmadi (${res.status}).`);
+    throw new Error(`Audio bölakni yuklab bölmadi (${res.status}).`);
   }
   return new Uint8Array(await res.arrayBuffer());
 }
@@ -160,7 +160,7 @@ async function downloadFullAudioFast(
     cache: "no-store",
   });
   if (!audioRes.ok) {
-    throw new Error("Audio faylni yuklab bo'lmadi.");
+    throw new Error("Audio faylni yuklab bölmadi.");
   }
   const buf = await audioRes.arrayBuffer();
   return new Uint8Array(
@@ -333,7 +333,7 @@ export async function transcribeYouTubeWithGroq(
 
   const audioStream = await getYouTubeAudioStreamUrl(videoId);
   if (!audioStream) {
-    throw new Error("YouTube audio oqimini olib bo'lmadi.");
+    throw new Error("YouTube audio oqimini olib bölmadi.");
   }
 
   // Fast-Start path: first ~60s of WebM/Opus via &range=0-450000

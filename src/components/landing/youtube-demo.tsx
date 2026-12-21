@@ -24,15 +24,15 @@ type Phase = "idle" | "click" | "loading" | "active";
 const LINES = [
   {
     en: "Caching audio chunks at the edge keeps playback perfectly synced.",
-    uz: "Audio bo‘laklarni edge keshda saqlash ovozni video bilan aniq sinxron ushlab turadi.",
+    uz: "Audio bölaklarni edge keşda saqlaş ovozni video bilan aniq sinxron uşlab turadi.",
   },
   {
     en: "First, the server splits the transcript into short segments.",
-    uz: "Avval server transkriptni qisqa bo‘laklarga ajratadi.",
+    uz: "Avval server transkriptni qisqa bölaklarga ajratadi.",
   },
   {
     en: "Each segment is translated and voiced before you reach it.",
-    uz: "Har bir bo‘lak siz unga yetib kelguningizcha tarjima qilinib, ovozlashtiriladi.",
+    uz: "Har bir bölak siz unga yetib kelguningizça tarjima qilinib, ovozlaştiriladi.",
   },
 ];
 
@@ -46,7 +46,7 @@ const LINE_MS = 3400;
 const K = "text-[#C586C0]"; // import/await/if/return
 const D = "text-[#569CD6]"; // const/async/function
 const F = "text-[#DCDCAA]"; // funksiya nomlari
-const V = "text-[#9CDCFE]"; // o'zgaruvchilar
+const V = "text-[#9CDCFE]"; // özgaruvçilar
 const T = "text-[#4EC9B0]"; // turlar
 const S = "text-[#CE9178]"; // satrlar
 const C = "text-[#6A9955]"; // izohlar
@@ -55,7 +55,7 @@ const P = "text-[#D4D4D4]"; // qolganlari
 const CODE: [string, string][][] = [
   [[K, "import"], [P, " { "], [V, "edge"], [P, " } "], [K, "from"], [S, " \"./edge\""], [P, ";"]],
   [],
-  [[C, "// Audio bo‘laklarini edge keshda saqlaymiz"]],
+  [[C, "// Audio bölaklarini edge keşda saqlaymiz"]],
   [[K, "export"], [D, " async function"], [F, " getChunk"], [P, "("], [V, "id"], [P, ": "], [T, "string"], [P, ") {"]],
   [[D, "  const"], [V, " cached"], [P, " = "], [K, "await"], [V, " edge"], [P, "."], [F, "get"], [P, "("], [V, "id"], [P, ");"]],
   [[K, "  if"], [P, " ("], [V, "cached"], [P, ") "], [K, "return"], [V, " cached"], [P, ";"]],
@@ -67,9 +67,9 @@ const CODE: [string, string][][] = [
 ]
 
 const STEPS = [
-  { id: 1, label: "Videoni oching" },
+  { id: 1, label: "Videoni oçing" },
   { id: 2, label: "Ovozchi tugmasini bosing" },
-  { id: 3, label: "O‘zbekcha tinglang" },
+  { id: 3, label: "Özbekça tinglang" },
 ];
 
 function OvozchiBadge({ mode }: { mode: "idle" | "loading" | "active" }) {
@@ -268,7 +268,7 @@ export function YoutubeDemo() {
           >
             <Image
               src="/demo/presenter.png"
-              alt="Darslikni tushuntirayotgan spiker"
+              alt="Darslikni tuşuntirayotgan spiker"
               fill
               sizes="(min-width: 640px) 280px, 34vw"
               className={`object-contain object-bottom brightness-[0.88] contrast-[1.06] saturate-[0.92] transition-[filter] duration-500 ${
@@ -439,7 +439,7 @@ export function YoutubeDemo() {
         ))}
       </div>
       <p className="mt-3 text-center text-xs text-zinc-500">
-        Pleyerdagi Ovozchi tugmasini bosib, o‘zingiz sinab ko‘ring.
+        Pleyerdagi Ovozchi tugmasini bosib, özingiz sinab köring.
       </p>
     </div>
   );

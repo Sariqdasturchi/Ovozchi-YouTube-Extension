@@ -24,7 +24,7 @@ export async function GET(request: NextRequest) {
     }
     const orderId = Number(request.nextUrl.searchParams.get("id"));
     if (!Number.isSafeInteger(orderId) || orderId <= 0) {
-      throw new ApiError("BAD_REQUEST", "Buyurtma raqami noto'g'ri.", 400);
+      throw new ApiError("BAD_REQUEST", "Buyurtma raqami notöğri.", 400);
     }
     const identity = await resolveIdentity(request);
     if (!identity.userId) {

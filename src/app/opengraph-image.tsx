@@ -1,7 +1,7 @@
 import { ImageResponse } from "next/og";
 
 export const alt =
-  "Ovozchi — YouTube videolarini real vaqtda o‘zbek tilida tinglang";
+  "Ovozchi — YouTube videolarini real vaqtda özbek tilida tinglang";
 export const size = {
   width: 1200,
   height: 630,
@@ -86,7 +86,7 @@ export default function OpenGraphImage() {
               maxWidth: "960px",
             }}
           >
-            Xorijiy YouTube videolarini o‘zbek tilida tinglang
+            Xorijiy YouTube videolarini özbek tilida tinglang
           </div>
           <div
             style={{
@@ -96,7 +96,7 @@ export default function OpenGraphImage() {
               maxWidth: "860px",
             }}
           >
-            Dasturlash darslari, kurslar va ma’ruzalar uchun real vaqtda
+            Dasturlaş darslari, kurslar va ma’ruzalar uçun real vaqtda
             sinxron AI dublyaj kengaytmasi.
           </div>
         </div>

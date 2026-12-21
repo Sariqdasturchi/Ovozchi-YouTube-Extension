@@ -17,7 +17,7 @@ export function openSendSheet() {
 }
 
 const SHARE_TEXT =
-  "Ovozchi: YouTube videolarini o‘zbek tilida tinglash uchun Chrome kengaytmasi. Kompyuterda oching:";
+  "Ovozchi: YouTube videolarini özbek tilida tinglaş uçun Chrome kengaytmasi. Kompyuterda oçing:";
 
 export function SendToDesktopButton({
   className,
@@ -117,17 +117,17 @@ export function SendToDesktopSheet() {
                   id="send-sheet-title"
                   className="font-display text-[19px] leading-snug font-semibold text-white"
                 >
-                  Kompyuteringizda oching
+                  Kompyuteringizda oçing
                 </h2>
                 <p className="mt-2 text-sm leading-relaxed text-zinc-400">
-                  Ovozchi kompyuter brauzeri uchun kengaytma. Havolani
-                  o‘zingizga yuboring va kompyuterda bir bosishda o‘rnating.
+                  Ovozchi kompyuter brauzeri uçun kengaytma. Havolani
+                  özingizga yuboring va kompyuterda bir bosişda örnating.
                 </p>
               </div>
               <button
                 type="button"
                 onClick={close}
-                aria-label="Yopish"
+                aria-label="Yopiş"
                 className="inline-flex size-11 shrink-0 items-center justify-center rounded-full bg-white/[0.06] text-white"
               >
                 <X className="size-[18px]" />
@@ -146,10 +146,10 @@ export function SendToDesktopSheet() {
                 </span>
                 <span className="min-w-0 flex-1">
                   <span className="block text-[15px] font-semibold">
-                    Telegram’ga yuborish
+                    Telegram’ga yuboriş
                   </span>
                   <span className="mt-0.5 block text-xs text-zinc-400">
-                    «Saqlangan xabarlar»ga, kompyuterdagi Telegram’da ochasiz
+                    «Saqlangan xabarlar»ga, kompyuterdagi Telegram’da oçasiz
                   </span>
                 </span>
               </a>
@@ -160,7 +160,7 @@ export function SendToDesktopSheet() {
                 </span>
                 <span className="min-w-0 flex-1">
                   <span className="block text-[15px] font-semibold">
-                    {copied ? "Nusxalandi" : "Havolani nusxalash"}
+                    {copied ? "Nusxalandi" : "Havolani nusxalaş"}
                   </span>
                   <span className="mt-0.5 block text-xs text-zinc-400">{host}</span>
                 </span>
@@ -173,10 +173,10 @@ export function SendToDesktopSheet() {
                   </span>
                   <span className="min-w-0 flex-1">
                     <span className="block text-[15px] font-semibold">
-                      Boshqa ilova orqali ulashish
+                      Boşqa ilova orqali ulaşiş
                     </span>
                     <span className="mt-0.5 block text-xs text-zinc-400">
-                      Pochta, messenjer va boshqalar
+                      Poçta, messenjer va boşqalar
                     </span>
                   </span>
                 </button>

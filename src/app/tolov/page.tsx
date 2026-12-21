@@ -5,7 +5,7 @@ import { CheckCircle2 } from "lucide-react";
 import { OvozchiLogo } from "@/components/brand/ovozchi-logo";
 
 export const metadata: Metadata = {
-  title: "To‘lov",
+  title: "Tölov",
   robots: { index: false, follow: false },
 };
 
@@ -36,21 +36,21 @@ export default function PaymentReturnPage({
           Rahmat!
         </h1>
         <p className="mt-3 text-sm leading-relaxed text-zinc-400">
-          To‘lov tasdiqlangach Premium yoki daqiqalar hisobingizga bir necha
-          soniyada qo‘shiladi. Kengaytma oynasini ochib, tarifingizni
-          tekshiring.
+          Tölov tasdiqlangaç Premium yoki daqiqalar hisobingizga bir neça
+          soniyada qöşiladi. Kengaytma oynasini oçib, tarifingizni
+          tekşiring.
         </p>
         <Suspense fallback={null}>
           <OrderNumber searchParams={searchParams} />
         </Suspense>
         <p className="mt-4 text-xs text-zinc-500">
-          Muammo bo‘lsa, buyurtma raqami bilan bizga yozing.
+          Muammo bölsa, buyurtma raqami bilan bizga yozing.
         </p>
         <Link
           href="/"
           className="mt-8 inline-flex h-11 items-center justify-center rounded-full bg-[#309B42] px-6 text-sm font-semibold text-white hover:bg-[#43B856]"
         >
-          Bosh sahifa
+          Boş sahifa
         </Link>
       </main>
     </div>

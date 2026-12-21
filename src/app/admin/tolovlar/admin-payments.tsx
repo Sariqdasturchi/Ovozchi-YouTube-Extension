@@ -15,7 +15,7 @@ type Order = {
   email: string | null;
 };
 
-const formatUzs = (n: number) => `${n.toLocaleString("en-US").replace(/,/g, " ")} so‘m`;
+const formatUzs = (n: number) => `${n.toLocaleString("en-US").replace(/,/g, " ")} söm`;
 
 export function AdminPayments() {
   const [token, setToken] = useState("");
@@ -93,7 +93,7 @@ export function AdminPayments() {
           className="h-10 rounded-lg border border-white/10 bg-[#18181B] px-3 text-sm"
         >
           <option value="pending">Kutilmoqda</option>
-          <option value="paid">To‘langan</option>
+          <option value="paid">Tölangan</option>
           <option value="cancelled">Bekor qilingan</option>
           <option value="all">Hammasi</option>
         </select>
@@ -101,7 +101,7 @@ export function AdminPayments() {
           type="submit"
           className="h-10 rounded-lg bg-[#309B42] px-4 text-sm font-semibold hover:bg-[#43B856]"
         >
-          Yangilash
+          Yangilaş
         </button>
       </form>
 
@@ -110,13 +110,13 @@ export function AdminPayments() {
         onClick={() => void setupBot()}
         className="h-9 rounded-lg border border-white/15 px-3 text-sm hover:bg-white/5"
       >
-        Telegram botni ulash
+        Telegram botni ulaş
       </button>
 
       {message && <p className="text-sm text-zinc-300">{message}</p>}
 
       {orders && orders.length === 0 && (
-        <p className="text-sm text-zinc-500">Buyurtma yo‘q.</p>
+        <p className="text-sm text-zinc-500">Buyurtma yöq.</p>
       )}
 
       {orders && orders.length > 0 && (
@@ -128,7 +128,7 @@ export function AdminPayments() {
                   #{o.id} · {formatUzs(o.amountUzs)} · {o.product}
                   {o.claimedAt && o.status === "pending" && (
                     <span className="ml-2 rounded-full bg-amber-500/20 px-2 py-0.5 text-xs text-amber-300">
-                      To‘ladim deb belgiladi
+                      Töladim deb belgiladi
                     </span>
                   )}
                 </div>
@@ -144,7 +144,7 @@ export function AdminPayments() {
                     onClick={() => void act(o.id, "confirm")}
                     className="h-9 rounded-lg bg-[#309B42] px-3 font-semibold hover:bg-[#43B856] disabled:opacity-50"
                   >
-                    Tasdiqlash
+                    Tasdiqlaş
                   </button>
                   <button
                     type="button"

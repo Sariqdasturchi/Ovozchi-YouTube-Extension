@@ -21,7 +21,7 @@ const JSON_LD = {
       url: SITE_URL,
       inLanguage: "uz",
       description:
-        "Xorijiy YouTube darsliklari, dasturlash kurslari va ma’ruzalarni real vaqtda tabiiy o‘zbek ovozida dublyaj qiluvchi bepul Chrome kengaytmasi.",
+        "Xorijiy YouTube darsliklari, dasturlaş kurslari va ma’ruzalarni real vaqtda tabiiy özbek ovozida dublyaj qiluvçi bepul Chrome kengaytmasi.",
       offers: {
         "@type": "Offer",
         price: "0",
@@ -33,26 +33,26 @@ const JSON_LD = {
       mainEntity: [
         {
           "@type": "Question",
-          name: "Ovozchi kengaytmasidan foydalanish bepulmi?",
+          name: "Ovozchi kengaytmasidan foydalaniş bepulmi?",
           acceptedAnswer: {
             "@type": "Answer",
-            text: "Ha. Bepul tarifda Edge ovozi bilan kuniga 30 daqiqa tinglash mumkin, ro‘yxatdan o‘tish shart emas. Tabiiy VoiceLab ovozi Premium obunada: oyiga 59 000 so‘m, 60 daqiqa. Batafsil: ovozchi.uz/narxlar.",
+            text: "Ha. Bepul tarifda Edge ovozi bilan kuniga 30 daqiqa tinglaş mumkin, röyxatdan ötiş şart emas. Tabiiy VoiceLab ovozi Premium obunada: oyiga 59 000 söm, 60 daqiqa. Batafsil: ovozchi.uz/narxlar.",
           },
         },
         {
           "@type": "Question",
-          name: "Qaysi brauzerlarni qo‘llab-quvvatlaydi?",
+          name: "Qaysi brauzerlarni qöllab-quvvatlaydi?",
           acceptedAnswer: {
             "@type": "Answer",
-            text: "Google Chrome, Microsoft Edge, Brave, Arc va Opera kabi Chromium asosidagi barcha kompyuter brauzerlarida ishlaydi.",
+            text: "Google Chrome, Microsoft Edge, Brave, Arc va Opera kabi Chromium asosidagi barça kompyuter brauzerlarida işlaydi.",
           },
         },
         {
           "@type": "Question",
-          name: "1.5x yoki 2x tezlikda ko‘rsam, ovoz ortda qolib ketmaydimi?",
+          name: "1.5x yoki 2x tezlikda körsam, ovoz ortda qolib ketmaydimi?",
           acceptedAnswer: {
             "@type": "Answer",
-            text: "Yo‘q. Ovozchi Web Audio API orqali dublyaj tezligini YouTube pleyerining joriy tezligiga avtomatik moslab boradi.",
+            text: "Yöq. Ovozchi Web Audio API orqali dublyaj tezligini YouTube pleyerining joriy tezligiga avtomatik moslab boradi.",
           },
         },
       ],

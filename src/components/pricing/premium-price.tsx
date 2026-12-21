@@ -22,7 +22,7 @@ export function PremiumPriceMobile({
     <div className="md:hidden">
       <div
         role="group"
-        aria-label="To‘lov davri"
+        aria-label="Tölov davri"
         className="mt-4 grid grid-cols-2 gap-1 rounded-full border border-white/[0.08] bg-white/[0.05] p-1"
       >
         <button type="button" aria-pressed={!year} onClick={() => setYear(false)} className={tab(!year)}>

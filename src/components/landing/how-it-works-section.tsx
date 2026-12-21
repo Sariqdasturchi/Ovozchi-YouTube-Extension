@@ -5,27 +5,27 @@ import { motion } from "framer-motion";
 const STEPS = [
   {
     number: "01",
-    title: "Chrome’ga qo‘shing",
-    mobileTitle: "Kompyuterda ovozchi.uz ni oching",
-    mobileText: "Havolani shu yerdan o‘zingizga yuboring va Chrome’ga qo‘shing.",
+    title: "Chrome’ga qöşing",
+    mobileTitle: "Kompyuterda ovozchi.uz ni oçing",
+    mobileText: "Havolani şu yerdan özingizga yuboring va Chrome’ga qöşing.",
     description:
-      "Chrome Web Store sahifasida «Add to Chrome» («Chrome’ga qo‘shish») tugmasini bir marta bosing — kengaytma darhol brauzeringizga o‘rnatiladi.",
+      "Chrome Web Store sahifasida «Add to Chrome» («Chrome’ga qöşiş») tugmasini bir marta bosing — kengaytma darhol brauzeringizga örnatiladi.",
   },
   {
     number: "02",
-    title: "YouTube videosini oching",
-    mobileTitle: "YouTube videosini oching",
-    mobileText: "Pleyerda Ovozchi tugmasi o‘zi paydo bo‘ladi.",
+    title: "YouTube videosini oçing",
+    mobileTitle: "YouTube videosini oçing",
+    mobileText: "Pleyerda Ovozchi tugmasi özi paydo böladi.",
     description:
-      "Istalgan xorijiy darslik, texnik kurs yoki ma’ruzani oching — pleyerda Ovozchi tugmasi avtomatik paydo bo‘ladi.",
+      "Istalgan xorijiy darslik, texnik kurs yoki ma’ruzani oçing — pleyerda Ovozchi tugmasi avtomatik paydo böladi.",
   },
   {
     number: "03",
-    title: "Bir bosishda tinglang",
+    title: "Bir bosişda tinglang",
     mobileTitle: "Ovozchi tugmasini bosing",
-    mobileText: "Video o‘zbekcha ovoz bilan davom etadi.",
+    mobileText: "Video özbekça ovoz bilan davom etadi.",
     description:
-      "Ovozchi tugmasini yoqing va videoni real vaqtda, pleyer tezligiga mos o‘zbekcha ovoz bilan tomosha qiling.",
+      "Ovozchi tugmasini yoqing va videoni real vaqtda, pleyer tezligiga mos özbekça ovoz bilan tomoşa qiling.",
   },
 ];
 
@@ -38,14 +38,14 @@ export function HowItWorksSection() {
       <div className="mx-auto max-w-6xl px-5 sm:px-6 lg:px-8">
         <div className="mx-auto max-w-2xl md:text-center">
           <p className="text-[11px] font-semibold tracking-[0.14em] text-[#43B856] uppercase md:text-xs md:font-medium md:tracking-widest">
-            Qanday ishlaydi
+            Qanday işlaydi
           </p>
           <h2 className="mt-2 bg-gradient-to-b from-white to-zinc-400 bg-clip-text font-display text-[22px] leading-tight font-semibold tracking-[-0.02em] text-transparent md:mt-3 md:text-4xl">
             <span className="md:hidden">Kompyuterda 3 qadam</span>
-            <span className="hidden md:inline">3 ta oddiy qadamda ishga tushadi</span>
+            <span className="hidden md:inline">3 ta oddiy qadamda işga tuşadi</span>
           </h2>
           <p className="mt-4 hidden text-base text-zinc-400 md:block">
-            Arxivni ochish, qo‘lda sozlash yoki texnik bilim talab etilmaydi.
+            Arxivni oçiş, qölda sozlaş yoki texnik bilim talab etilmaydi.
           </p>
         </div>
 

@@ -11,13 +11,13 @@ export function MobilePricingTeaser() {
         Narxlar
       </p>
       <h2 className="mt-2 font-display text-[22px] leading-tight font-semibold text-white">
-        Bepul boshlang
+        Bepul boşlang
       </h2>
       <div className="mt-5 grid grid-cols-2 gap-2.5">
         <div className="rounded-2xl border border-white/[0.08] bg-white/[0.03] p-4">
           <p className="text-[13px] text-zinc-400">Bepul</p>
           <p className="mt-1.5 font-display text-xl font-semibold whitespace-nowrap text-white">
-            0 so‘m
+            0 söm
           </p>
           <p className="mt-2 text-xs leading-relaxed text-zinc-300">
             Kuniga {Math.round(LIMITS.freeDailySeconds / 60)} daqiqa, Edge ovozi
@@ -29,7 +29,7 @@ export function MobilePricingTeaser() {
             {formatUzs(month.priceUzs).replace(/\s*so[‘']m$/, "")}
           </p>
           <p className="mt-2 text-xs leading-relaxed text-zinc-300">
-            so‘m/oy · {Math.round(LIMITS.premiumMonthlyNaturalSeconds / 60)} daqiqa tabiiy ovoz
+            söm/oy · {Math.round(LIMITS.premiumMonthlyNaturalSeconds / 60)} daqiqa tabiiy ovoz
           </p>
         </div>
       </div>
@@ -37,7 +37,7 @@ export function MobilePricingTeaser() {
         href="/narxlar"
         className="mt-3.5 inline-flex min-h-11 items-center gap-1.5 text-sm font-semibold text-[#5AD26E]"
       >
-        Barcha tariflar
+        Barça tariflar
         <ArrowRight className="size-4" />
       </Link>
     </section>
@@ -57,8 +57,8 @@ export function MobileTelegramSoon() {
         </p>
         <p className="mt-2 text-[13px] leading-relaxed text-zinc-400">
           {CHANNEL_URL
-            ? "Chiqqan kuni birinchilardan bo‘lib xabar oling."
-            : "Hozircha Ovozchi kompyuter brauzerida ishlaydi. Telefon versiyasi ustida ishlayapmiz."}
+            ? "Çiqqan kuni birinçilardan bölib xabar oling."
+            : "Hozirça Ovozchi kompyuter brauzerida işlaydi. Telefon versiyasi ustida işlayapmiz."}
         </p>
         {CHANNEL_URL && (
           <a
@@ -68,7 +68,7 @@ export function MobileTelegramSoon() {
             className="mt-4 flex h-12 items-center justify-center gap-2 rounded-full bg-[#2AABEE] text-sm font-bold text-[#06131C]"
           >
             <Send className="size-[18px]" />
-            Telegram’da xabardor bo‘lish
+            Telegram’da xabardor böliş
           </a>
         )}
       </div>

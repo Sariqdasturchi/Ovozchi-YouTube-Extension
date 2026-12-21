@@ -2,8 +2,8 @@ import { OvozchiLogo } from "@/components/brand/ovozchi-logo";
 
 const LINKS: { href: string; label: string; desktopOnly?: boolean }[] = [
   { href: "/#imkoniyatlar", label: "Imkoniyatlar" },
-  { href: "/#qanday-ishlaydi", label: "Qanday ishlaydi" },
-  { href: "/#yuklab-olish", label: "Qo‘shish", desktopOnly: true },
+  { href: "/#qanday-ishlaydi", label: "Qanday işlaydi" },
+  { href: "/#yuklab-olish", label: "Qöşiş", desktopOnly: true },
   { href: "/#faq", label: "Savollar" },
   { href: "/narxlar", label: "Narxlar" },
   { href: "/privacy", label: "Maxfiylik" },
@@ -35,8 +35,8 @@ export function Footer() {
         </div>
 
         <div className="mt-10 flex flex-col justify-between gap-2 border-t border-white/[0.06] pt-6 text-xs text-[#8B8B93] sm:flex-row">
-          <span>© 2026 Ovozchi. Barcha huquqlar himoyalangan.</span>
-          <span>O‘zbekistonda yaratilgan</span>
+          <span>© 2026 Ovozchi. Barça huquqlar himoyalangan.</span>
+          <span>Özbekistonda yaratilgan</span>
         </div>
       </div>
     </footer>

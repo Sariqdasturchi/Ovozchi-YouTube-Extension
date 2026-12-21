@@ -13,7 +13,7 @@ import {
 export const metadata: Metadata = {
   title: "Narxlar",
   description:
-    "Ovozchi tariflari: bepul Edge ovozi kuniga 30 daqiqa, Premium obunada tabiiy VoiceLab ovozi va qo‘shimcha daqiqa paketlari.",
+    "Ovozchi tariflari: bepul Edge ovozi kuniga 30 daqiqa, Premium obunada tabiiy VoiceLab ovozi va qöşimça daqiqa paketlari.",
   alternates: { canonical: "/narxlar" },
 };
 
@@ -22,33 +22,33 @@ const min = (seconds: number) => Math.round(seconds / 60);
 const FREE_FEATURES = [
   `Kuniga ${min(LIMITS.freeDailySeconds)} daqiqa dublyaj`,
   "Edge ovozi: Sardor yoki Madina",
-  "Ro‘yxatdan o‘tish shart emas",
-  "Limit har kuni 00:00 da (Toshkent) yangilanadi",
+  "Röyxatdan ötiş şart emas",
+  "Limit har kuni 00:00 da (Toşkent) yangilanadi",
 ];
 
 const PREMIUM_FEATURES = [
   `Oyiga ${min(LIMITS.premiumMonthlyNaturalSeconds)} daqiqa tabiiy VoiceLab ovozi`,
-  `Tabiiy daqiqalar tugagach, Edge ovozi kuniga ${min(LIMITS.premiumDailyEdgeSeconds)} daqiqagacha`,
-  "Google orqali kirish: istalgan kompyuterda ishlaydi",
-  "Qo‘shimcha daqiqa paketlarini sotib olish imkoni",
+  `Tabiiy daqiqalar tugagaç, Edge ovozi kuniga ${min(LIMITS.premiumDailyEdgeSeconds)} daqiqagaça`,
+  "Google orqali kiriş: istalgan kompyuterda işlaydi",
+  "Qöşimça daqiqa paketlarini sotib oliş imkoni",
 ];
 
 const FAQ = [
   {
     q: "Daqiqa qanday hisoblanadi?",
-    a: "Video vaqti bo‘yicha: ovozlantirilgan gaplarning davomiyligi hisoblanadi. Jim joylar va siz ko‘rmagan qismlar hisobga kirmaydi.",
+    a: "Video vaqti böyiça: ovozlantirilgan gaplarning davomiyligi hisoblanadi. Jim joylar va siz körmagan qismlar hisobga kirmaydi.",
   },
   {
-    q: "Nega Premium uchun kirish kerak?",
-    a: "To‘lov sizning hisobingizga bog‘lanadi. Shunda kengaytmani qayta o‘rnatsangiz yoki boshqa kompyuterda ochsangiz ham obunangiz saqlanadi.",
+    q: "Nega Premium uçun kiriş kerak?",
+    a: "Tölov sizning hisobingizga boğlanadi. Şunda kengaytmani qayta örnatsangiz yoki boşqa kompyuterda oçsangiz ham obunangiz saqlanadi.",
   },
   {
-    q: "Tabiiy daqiqalar tugasa nima bo‘ladi?",
-    a: "Dublyaj to‘xtamaydi: avtomatik Edge ovoziga o‘tadi. Keyingi oy boshida tabiiy daqiqalar yangilanadi yoki paket sotib olishingiz mumkin.",
+    q: "Tabiiy daqiqalar tugasa nima böladi?",
+    a: "Dublyaj töxtamaydi: avtomatik Edge ovoziga ötadi. Keyingi oy boşida tabiiy daqiqalar yangilanadi yoki paket sotib olişingiz mumkin.",
   },
   {
     q: "Paket daqiqalari kuyib ketadimi?",
-    a: "Yo‘q. Paket daqiqalarining muddati yo‘q: oy oxirida o‘chib ketmaydi va Premium faol bo‘lgan paytda ishlatiladi. Avval oylik daqiqalar, keyin paket daqiqalari sarflanadi.",
+    a: "Yöq. Paket daqiqalarining muddati yöq: oy oxirida öçib ketmaydi va Premium faol bölgan paytda işlatiladi. Avval oylik daqiqalar, keyin paket daqiqalari sarflanadi.",
   },
 ];
 
@@ -80,7 +80,7 @@ export default function PricingPage() {
             className="inline-flex items-center gap-1.5 text-xs font-medium text-zinc-400 transition-colors hover:text-white"
           >
             <ArrowLeft className="size-3.5" />
-            Bosh sahifa
+            Boş sahifa
           </Link>
         </div>
       </header>
@@ -91,11 +91,11 @@ export default function PricingPage() {
             Narxlar
           </p>
           <h1 className="mt-3 font-display text-[26px] leading-tight font-semibold tracking-tight text-white md:text-4xl">
-            Bepul boshlang, tabiiy ovoz uchun Premium
+            Bepul boşlang, tabiiy ovoz uçun Premium
           </h1>
           <p className="mx-auto mt-4 max-w-2xl text-sm leading-relaxed text-zinc-400">
-            Har kuni bepul tinglang. Jonli insonga o‘xshash o‘zbek ovozi kerak
-            bo‘lsa, Premium obunaga o‘ting.
+            Har kuni bepul tinglang. Jonli insonga öxşaş özbek ovozi kerak
+            bölsa, Premium obunaga öting.
           </p>
         </div>
 
@@ -104,7 +104,7 @@ export default function PricingPage() {
           <section className="order-2 flex flex-col rounded-[20px] border border-white/[0.08] bg-white/[0.03] p-5 md:order-none md:rounded-2xl md:p-7">
             <h2 className="font-display text-lg font-medium text-white">Bepul</h2>
             <p className="mt-4 font-display text-[28px] font-semibold whitespace-nowrap text-white md:text-4xl">
-              0 so‘m
+              0 söm
             </p>
             <p className="mt-1 text-xs text-zinc-500">har doim</p>
             <ul className="mt-6 flex-1 space-y-3 text-sm text-zinc-300">
@@ -121,10 +121,10 @@ export default function PricingPage() {
               rel={IS_STORE_LIVE ? "noopener noreferrer" : undefined}
               className="mt-8 hidden h-11 items-center justify-center rounded-full border border-white/15 bg-white/[0.05] text-sm font-semibold text-white transition-colors hover:bg-white/[0.09] md:inline-flex"
             >
-              Brauzerga qo‘shish
+              Brauzerga qöşiş
             </a>
             <SendToDesktopButton className="mt-6 inline-flex h-12 items-center justify-center rounded-full border border-white/15 bg-white/[0.05] text-sm font-semibold text-white md:hidden">
-              Kompyuterga havola yuborish
+              Kompyuterga havola yuboriş
             </SendToDesktopButton>
           </section>
 
@@ -155,7 +155,7 @@ export default function PricingPage() {
             </ul>
             {!buy.viaBot && (
               <SendToDesktopButton className="mt-6 inline-flex h-[50px] items-center justify-center rounded-full bg-[#309B42] text-[15px] font-bold text-white md:hidden">
-                Kompyuterda Premium olish
+                Kompyuterda Premium oliş
               </SendToDesktopButton>
             )}
             <a
@@ -164,22 +164,22 @@ export default function PricingPage() {
               rel={buy.viaBot || IS_STORE_LIVE ? "noopener noreferrer" : undefined}
               className={`mt-6 h-[50px] items-center justify-center rounded-full bg-[#309B42] text-[15px] font-bold text-white transition-colors hover:bg-[#43B856] md:mt-8 md:inline-flex md:h-11 md:text-sm md:font-semibold ${buy.viaBot ? "inline-flex" : "hidden"}`}
             >
-              {buy.viaBot ? "Telegram bot orqali sotib olish" : "Kengaytmada sotib olish"}
+              {buy.viaBot ? "Telegram bot orqali sotib oliş" : "Kengaytmada sotib oliş"}
             </a>
             <p className="mt-3 text-center text-xs leading-relaxed text-[#8B8B93]">
               {buy.viaBot
-                ? "Botda tarifni tanlang va Ovozchi kengaytmasida Google orqali kirgan Gmail manzilingizni yozing. To‘lov kartadan, chekni botga yuborasiz."
-                : "Kengaytma oynasida Google orqali kiring va “Premium” tugmasini bosing. To‘lov Telegram bot orqali kartadan amalga oshiriladi."}
+                ? "Botda tarifni tanlang va Ovozchi kengaytmasida Google orqali kirgan Gmail manzilingizni yozing. Tölov kartadan, çekni botga yuborasiz."
+                : "Kengaytma oynasida Google orqali kiring va “Premium” tugmasini bosing. Tölov Telegram bot orqali kartadan amalga oşiriladi."}
             </p>
           </section>
         </div>
 
         <section className="mt-8 rounded-[20px] border border-white/[0.08] bg-white/[0.02] p-5 md:mt-12 md:rounded-2xl md:p-7">
           <h2 className="font-display text-lg font-medium text-white">
-            Qo‘shimcha daqiqa paketlari
+            Qöşimça daqiqa paketlari
           </h2>
           <p className="mt-2 text-sm text-zinc-400">
-            Faqat Premium obunachilar uchun. Paket daqiqalarining muddati yo‘q: oy oxirida kuyib ketmaydi.
+            Faqat Premium obunaçilar uçun. Paket daqiqalarining muddati yöq: oy oxirida kuyib ketmaydi.
           </p>
           <div className="mt-6 grid gap-4 sm:grid-cols-2">
             {packs.map((p) => (
@@ -200,7 +200,7 @@ export default function PricingPage() {
 
         <section className="mt-10 md:mt-14">
           <h2 className="font-display text-xl font-medium text-white">
-            Ko‘p beriladigan savollar
+            Köp beriladigan savollar
           </h2>
           <div className="mt-6 grid gap-5 sm:grid-cols-2">
             {FAQ.map((item) => (

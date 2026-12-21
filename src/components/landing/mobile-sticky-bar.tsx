@@ -42,12 +42,12 @@ export function MobileStickyBar() {
             onClick={openSendSheet}
             className="flex h-12 flex-1 items-center justify-center rounded-full bg-[#309B42] text-sm font-bold text-white"
           >
-            Kompyuterga yuborish
+            Kompyuterga yuboriş
           </button>
           <button
             type="button"
             onClick={copy}
-            aria-label={copied ? "Havola nusxalandi" : "Havolani nusxalash"}
+            aria-label={copied ? "Havola nusxalandi" : "Havolani nusxalaş"}
             className="flex size-12 items-center justify-center rounded-full border border-white/12 text-white"
           >
             {copied ? <Check className="size-[18px] text-[#5AD26E]" /> : <Copy className="size-[18px]" />}

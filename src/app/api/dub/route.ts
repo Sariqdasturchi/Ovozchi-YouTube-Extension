@@ -134,7 +134,7 @@ function normalizeCaptionTimeline(segments: CaptionSegment[]): CaptionSegment[] 
 function parseClientCaptions(input: unknown): CaptionSegment[] | null {
   if (input === undefined || input === null) return null;
   if (!Array.isArray(input) || input.length > MAX_CLIENT_CAPTIONS) {
-    throw new ApiError("BAD_REQUEST", "Subtitr ma'lumoti noto'g'ri.", 400);
+    throw new ApiError("BAD_REQUEST", "Subtitr ma'lumoti notöğri.", 400);
   }
 
   // Skip bad items instead of rejecting the whole request: real YouTube
@@ -230,7 +230,7 @@ async function resolveServerCaptions(
   // The extension falls back to live audio mode on this code.
   throw new ApiError(
     "NO_CAPTIONS",
-    "Bu video uchun subtitr yoki audio matnini olib bo'lmadi.",
+    "Bu video uçun subtitr yoki audio matnini olib bölmadi.",
     422
   );
 }
@@ -246,7 +246,7 @@ export async function POST(request: NextRequest) {
 
     const videoId = typeof body.videoId === "string" ? body.videoId.trim() : "";
     if (!/^[a-zA-Z0-9_-]{11}$/.test(videoId)) {
-      throw new ApiError("BAD_REQUEST", "Noto'g'ri YouTube videoId yuborildi.", 400);
+      throw new ApiError("BAD_REQUEST", "Notöğri YouTube videoId yuborildi.", 400);
     }
 
     const videoTitle = String(body.videoTitle || "")
@@ -273,7 +273,7 @@ export async function POST(request: NextRequest) {
         "LIMIT_REACHED",
         quota.plan === "premium"
           ? "Bugungi limit tugadi. Ertaga yana davom eting."
-          : "Bugungi bepul 30 daqiqa tugadi. Premium bilan ko'proq tinglang.",
+          : "Bugungi bepul 30 daqiqa tugadi. Premium bilan köproq tinglang.",
         402
       );
     }
@@ -400,7 +400,7 @@ export async function POST(request: NextRequest) {
       if (!freshByKey.size && !cachedByKey.size && translated.length) {
         throw new ApiError(
           "TTS_FAILED",
-          "Ovoz yaratish vaqtincha ishlamayapti. Birozdan keyin qayta urinib ko'ring.",
+          "Ovoz yaratiş vaqtinça işlamayapti. Birozdan keyin qayta urinib köring.",
           502
         );
       }
