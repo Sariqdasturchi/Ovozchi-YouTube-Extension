@@ -3,7 +3,7 @@
 import { memo, useEffect, useRef, useState } from "react";
 import Image from "next/image";
 import { Pause, Play } from "lucide-react";
-import { SAMPLE_LINES, VOICE_SAMPLES } from "@/components/landing/voice-samples";
+import { VOICE_SAMPLES } from "@/components/landing/voice-samples";
 
 /** Ovozchi yoqilgunga qadar o'tgan ustunlar: bu yerda faqat asl ovoz bor. */
 const LEAD_BARS = 26;
@@ -121,10 +121,11 @@ export function VoiceStage() {
     }
   };
 
+  const sample = VOICE_SAMPLES[voice];
   const played = bar ?? IDLE_BAR;
   const uzbekBars = [
     ...Array.from({ length: LEAD_BARS }, () => 4),
-    ...VOICE_SAMPLES[voice].peaks,
+    ...sample.peaks,
   ];
 
   return (
@@ -138,13 +139,13 @@ export function VoiceStage() {
             aria-hidden="true"
             className="absolute top-[18px] left-[18px] text-[38px] leading-none font-bold tracking-[-0.04em] text-[#06250F] max-[380px]:text-[32px] sm:text-[56px] lg:top-[34px] lg:left-9 lg:text-[76px]"
           >
-            React
+            {sample.title[0]}
             <br />
-            nima?
+            {sample.title[1]}
           </p>
           <Image
             src="/demo/presenter.png"
-            alt="Dars örgatuvçi spiker"
+            alt="Videodagi boşlovçi"
             width={520}
             height={520}
             sizes="(min-width: 1024px) 420px, 60vw"
@@ -153,7 +154,7 @@ export function VoiceStage() {
           />
           <p className="absolute inset-x-3 bottom-3 lg:inset-x-7 lg:bottom-6">
             <span className="inline-block rounded-[10px] bg-[#06130B] px-3 py-2 text-[15px] leading-[1.35] lg:px-4 lg:py-2.5 lg:text-xl">
-              {SAMPLE_LINES[line]}
+              {sample.lines[line]}
             </span>
           </p>
         </div>
@@ -162,16 +163,16 @@ export function VoiceStage() {
           <h2 className="mb-1.5 text-[22px] leading-[1.2] font-semibold tracking-[-0.02em] md:text-[26px]">
             Ovozni özingiz eşitib tanlang
           </h2>
-          {VOICE_SAMPLES.map((sample, i) => {
+          {VOICE_SAMPLES.map((item, i) => {
             const selected = voice === i;
             const active = selected && playing;
             const Icon = active ? Pause : Play;
             return (
               <button
-                key={sample.id}
+                key={item.id}
                 type="button"
                 onClick={() => void toggle(i)}
-                aria-label={`${sample.name}: ${active ? "töxtatiş" : "eşitiş"}`}
+                aria-label={`${item.name}: ${active ? "töxtatiş" : "eşitiş"}`}
                 className={`flex min-h-[72px] w-full flex-auto items-center gap-3.5 rounded-[14px] px-4 py-3 text-left transition-colors ${
                   selected
                     ? "bg-[#DDF7E3] text-forest"
@@ -185,10 +186,10 @@ export function VoiceStage() {
                 </span>
                 <span>
                   <span className="block text-lg leading-tight font-semibold">
-                    {sample.name}
+                    {item.name}
                   </span>
                   <span className="block text-[15px] leading-[1.35]">
-                    {sample.note}
+                    {item.note}
                   </span>
                 </span>
               </button>

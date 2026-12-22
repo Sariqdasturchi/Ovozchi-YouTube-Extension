@@ -18,7 +18,7 @@ const unbounded = Unbounded({
 
 const TITLE = "Ovozchi — YouTube videolarini real vaqtda özbek tilida tinglang";
 const DESCRIPTION =
-  "Xorijiy YouTube darsliklari, dasturlaş kurslari va ma’ruzalarni real vaqtda tabiiy özbek ovozida sinxron dublyaj qiluvçi bepul Chrome kengaytmasi.";
+  "Xorijiy YouTube videolarini, yangilik, hujjatli film, sayohat va darslarni, siz körayotgan paytda özbek tilida ovozlaştiradigan bepul Chrome kengaytmasi.";
 
 export const viewport: Viewport = {
   themeColor: "#F4F7F1",
@@ -46,6 +46,9 @@ export const metadata: Metadata = {
     "AI dublyaj özbek tilida",
     "real vaqtda video tarjima",
     "YouTube Chrome extension özbek",
+    "xorijiy videolar özbek tilida",
+    "xorijiy yangiliklar özbek tilida",
+    "hujjatli filmlar özbek tilida",
     "dasturlaş darslari özbek tilida",
     "ovozli tarjimon YouTube",
     "uzbek voice dubbing",
@@ -53,6 +56,8 @@ export const metadata: Metadata = {
     "YouTube o'zbekcha dublyaj",
     "YouTube videolarni o'zbek tiliga tarjima qilish",
     "AI dublyaj o'zbek tilida",
+    "xorijiy videolar o'zbek tilida",
+    "hujjatli filmlar o'zbek tilida",
     "dasturlash darslari o'zbek tilida",
   ],
   alternates: {

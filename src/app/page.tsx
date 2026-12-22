@@ -32,7 +32,15 @@ const FAQ: FaqItem[] = [
   },
   {
     q: "Qaysi videolarda yaxşi natija beradi?",
-    a: "Bitta odam gapiradigan dars, ma’ruza va şarhlarda ovoz eng aniq çiqadi.",
+    a: "Bitta odam gapiradigan yangilik, sayohat, hujjatli film va darslarda ovoz eng aniq çiqadi.",
+  },
+  {
+    q: "Kino körsa böladimi?",
+    a: "Ovozchi hozir faqat YouTube videolarida işlaydi. Kinolar keyingi rejamizda.",
+  },
+  {
+    q: "Dasturlaş darslarida atamalar buzilmaydimi?",
+    a: "Yöq. API, React, Docker kabi sözlar asl holiça qoladi va töğri talaffuz qilinadi.",
   },
   {
     q: "Ovozchi qaysi ma’lumotlarimni oladi?",
@@ -105,7 +113,7 @@ const JSON_LD = {
       inLanguage: "uz",
       publisher: { "@id": `${SITE_URL}/#organization` },
       description:
-        "Xorijiy YouTube darsliklari, dasturlaş kurslari va ma’ruzalarni real vaqtda tabiiy özbek ovozida dublyaj qiluvçi bepul Chrome kengaytmasi.",
+        "Xorijiy YouTube videolarini, yangilik, hujjatli film, sayohat va darslarni, siz körayotgan paytda özbek tilida ovozlaştiradigan bepul Chrome kengaytmasi.",
       offers: {
         "@type": "Offer",
         price: "0",
@@ -137,15 +145,16 @@ export default function HomePage() {
       <div className="mx-auto w-full max-w-[1240px] pt-5 md:px-8 md:pt-[clamp(28px,4vw,56px)] lg:px-10">
         <div className="mb-7 flex flex-col gap-5 px-5 md:mb-[clamp(32px,4vw,52px)] md:px-0 lg:flex-row lg:items-end lg:justify-between lg:gap-14">
           <h1 className="text-[clamp(40px,11.8vw,60px)] leading-none font-bold tracking-[-0.05em] md:text-[clamp(56px,6.3vw,88px)] lg:flex-[1_1_620px]">
-            Xorijiy darslarni özbekça tinglang
+            Xorijiy videolarni özbekça tinglang
           </h1>
           <div
             id="yuklab-olish"
             className="flex scroll-mt-8 flex-col items-start gap-5 lg:flex-[0_1_380px]"
           >
             <p className="text-[17px] leading-normal text-body md:text-[19px]">
-              Ovozchi YouTube videosini siz körayotgan paytda özbek tiliga
-              ovozlaştiradi. Har kuni 30 daqiqa bepul.
+              Yangiliklar, sayohat, hujjatli filmlar, darslar. Ovozchi YouTube
+              videosini siz körayotgan paytda özbekça ovozlaştiradi. Har kuni 30
+              daqiqa bepul.
             </p>
             <InstallButton className={`${BUTTON_PRIMARY} min-h-[58px]!`}>
               Chrome’ga bepul qöşiş
@@ -163,7 +172,7 @@ export default function HomePage() {
 
       <section id="imkoniyatlar" className={SECTION}>
         <h2 className={`${SECTION_TITLE} max-w-[760px]`}>
-          Uzun darslarni çarçamasdan tinglaş uçun
+          Subtitr öqimasdan tomoşa qiling
         </h2>
         <FeatureCards />
       </section>
