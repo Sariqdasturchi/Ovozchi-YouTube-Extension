@@ -2,8 +2,8 @@
 
 import { useState } from "react";
 
-/** Telefonda Premium narxi: oylik / yillik almashtirgich bilan. */
-export function PremiumPriceMobile({
+/** Premium sarlavhasi va narxi: oylik / yillik almashtirgich bilan. */
+export function PremiumPrice({
   monthly,
   yearly,
   yearlyPerMonth,
@@ -14,30 +14,45 @@ export function PremiumPriceMobile({
 }) {
   const [year, setYear] = useState(false);
   const tab = (active: boolean) =>
-    `h-10 rounded-full text-sm font-semibold transition-colors ${
-      active ? "bg-[#309B42] text-white" : "text-zinc-400"
+    `min-h-11 flex-1 rounded-[10px] px-3.5 text-[15px] font-semibold whitespace-nowrap ${
+      active ? "bg-white text-forest" : "text-white hover:bg-white/10"
     }`;
 
   return (
-    <div className="md:hidden">
-      <div
-        role="group"
-        aria-label="Tölov davri"
-        className="mt-4 grid grid-cols-2 gap-1 rounded-full border border-white/[0.08] bg-white/[0.05] p-1"
-      >
-        <button type="button" aria-pressed={!year} onClick={() => setYear(false)} className={tab(!year)}>
-          Oylik
-        </button>
-        <button type="button" aria-pressed={year} onClick={() => setYear(true)} className={tab(year)}>
-          Yillik · 2 oy bepul
-        </button>
+    <>
+      <div className="flex flex-wrap items-center justify-between gap-3.5">
+        <h3 className="text-[22px] font-semibold">Premium</h3>
+        <div
+          role="group"
+          aria-label="Tölov davri"
+          className="flex gap-1 rounded-[14px] bg-leaf-dark p-1 max-sm:w-full"
+        >
+          <button
+            type="button"
+            aria-pressed={!year}
+            onClick={() => setYear(false)}
+            className={tab(!year)}
+          >
+            Oylik
+          </button>
+          <button
+            type="button"
+            aria-pressed={year}
+            onClick={() => setYear(true)}
+            className={tab(year)}
+          >
+            Yillik, 2 oy bepul
+          </button>
+        </div>
       </div>
-      <p className="mt-4 font-display text-[34px] leading-tight font-semibold whitespace-nowrap text-white">
-        {year ? yearly : monthly}
-      </p>
-      <p className="mt-1 text-[13px] text-zinc-400">
-        {year ? `yiliga · oyiga ~${yearlyPerMonth}` : "oyiga"}
-      </p>
-    </div>
+      <div aria-live="polite">
+        <p className="text-[40px] leading-[1.05] font-bold tracking-[-0.04em] whitespace-nowrap md:text-[52px]">
+          {year ? yearly : monthly}
+        </p>
+        <p className="mt-2">
+          {year ? `yiliga, oyiga taxminan ${yearlyPerMonth}` : "oyiga"}
+        </p>
+      </div>
+    </>
   );
 }

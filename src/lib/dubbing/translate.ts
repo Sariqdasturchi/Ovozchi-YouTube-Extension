@@ -41,7 +41,7 @@ export async function translateSegmentsToUzbek(
   const glossaryBlock = buildGlossaryPromptBlock();
   const titleContext = videoTitle.trim()
     ? `Video sarlavhasi (mavzu konteksti): "${videoTitle.trim()}"`
-    : "Video mavzusi: ta'limiy / texnik video.";
+    : "Video mavzusi noma'lum: uni matnning o'zidan aniqla.";
 
   const contextBlock = [
     context.before?.trim()
@@ -62,15 +62,16 @@ export async function translateSegmentsToUzbek(
     return { index, durationSec, maxChars, text: s.text };
   });
 
-  const prompt = `Sen YouTube dasturlash darslari va ta'limiy videolari uchun professional o'zbekcha dublyaj tarjimonisan.
+  const prompt = `Sen istalgan mavzudagi xorijiy YouTube videolari (yangilik, hujjatli film, sayohat, intervyu, sport, dars va boshqalar) uchun professional o'zbekcha dublyaj tarjimonisan. Kirish matni istalgan tilda bo'lishi mumkin.
 ${titleContext}
 
-Quyidagi subtitr bo'laklarini tabiiy, jonli, og'zaki nutqqa mos o'zbek tiliga tarjima qil.
+Quyidagi subtitr bo'laklarini tabiiy, jonli, og'zaki nutqqa mos o'zbek tiliga tarjima qil. Uslubni video mavzusiga mosla: yangilikda rasmiy va aniq, vlog yoki suhbatda jonli va sodda.
 
 Muhim qoidalar:
-1. YouTube avtomatik subtitrlari (ASR) ko'pincha xato yoziladi (masalan, "next chase" -> "Next.js", "react books" -> "React hooks", "dock her" -> "Docker"). Avval video sarlavhasi va kontekstdan kelib chiqib bu xatolarni ichingda to'g'rila, keyin to'g'ri ma'noni o'zbekchaga o'gir.
+1. YouTube avtomatik subtitrlari (ASR) ko'pincha xato yoziladi (masalan, "next chase" -> "Next.js", "react books" -> "React hooks", "dock her" -> "Docker", "new clear energy" -> "nuclear energy"). Avval video sarlavhasi va kontekstdan kelib chiqib bu xatolarni ichingda to'g'rila, keyin to'g'ri ma'noni o'zbekchaga o'gir.
 2. SINXRONIZATSIYA QOIDASI: Har bir bo'lak uchun "durationSec" (soniya) va "maxChars" (maksimal belgi soni) berilgan. Tarjima "maxChars" belgidan oshmasin — ortiqcha kirish so'zlarisiz, lo'nda va jonli og'zaki o'zbekchada yoz, toki dublyaj ovozi video vaqtiga aniq sig'sin va orqada qolmasin.
-3. IT va texnik atamalar bo'yicha qoidalar:
+3. Odam va joy nomlarini, sanalar va raqamlarni aniq saqla. Nomlarni o'zbekchada qabul qilingan shaklda yoz (London, Xitoy, Tinch okeani). Matnda yo'q ma'lumot qo'shma.
+Faqat IT va texnik mavzudagi videolarda atamalar bo'yicha qoidalar:
 ${glossaryBlock}
 4. Bo'laklar bitta uzluksiz nutqning ketma-ket qismlari. Har bir bo'lakni o'z ma'nosi doirasida, oldingi va keyingi nutq bilan mantiqan bog'lanadigan qilib tarjima qil. Boshqa bo'lak yoki kontekstdagi gaplarni qo'shib yuborma, so'zni defis bilan ikkiga bo'lma, har bir tarjima tugallangan so'zlar bilan tugasin. "maxChars" ga sig'dirish uchun gapni o'rtasidan KESMA, balki qisqaroq qilib qayta ifodala. Kontekstdagi gaplarni tarjimaga kiritma.
 5. TALAFFUZ QOIDASI (matn ovozga aylantiriladi): o' va g' harflarini doim apostrof bilan yoz (o'zbek, to'g'ri), tutuq belgisini ham (ma'no, e'tibor). Kod parchalarini belgilarsiz, og'zaki aytiladigan qilib yoz: "const { firstName } = user" -> "const firstName teng user". Emoji ishlatma.
@@ -199,7 +200,7 @@ export async function translateAudioChunkToUzbek(
         text: `Bu YouTube videosidan olingan audio parcha. ${titleContext}
 Undagi nutqni aniq tingla va tabiiy, qisqa, jonli og'zaki o'zbek tiliga tarjima qil.
 Qoidalar:
-1. IT va texnik atamalarni video mavzusiga qarab to'g'ri tani. Ular bo'yicha qoidalar:
+1. Nutq istalgan tilda va mavzuda bo'lishi mumkin. Odam va joy nomlarini, raqamlarni aniq saqla. Faqat IT va texnik mavzudagi videolarda atamalar bo'yicha qoidalar:
 ${glossaryBlock}
 2. Faqat o'zbekcha tarjima matnini qaytar (izohsiz, qo'shtirnoqsiz).
 3. Agar audioda aniq inson nutqi bo'lmasa (faqat musiqa yoki jimlik bo'lsa), butunlay bo'sh matn qaytar.`,

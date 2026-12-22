@@ -68,7 +68,7 @@ export const PRODUCTS: Record<ProductId, Product> = {
 };
 
 export function isProductId(value: unknown): value is ProductId {
-  return typeof value === "string" && value in PRODUCTS;
+  return typeof value === "string" && Object.hasOwn(PRODUCTS, value);
 }
 
 export function formatUzs(amount: number): string {

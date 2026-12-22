@@ -1,220 +1,170 @@
 import type { Metadata } from "next";
-import Link from "next/link";
-import { ArrowLeft, Check } from "lucide-react";
-import { OvozchiLogo } from "@/components/brand/ovozchi-logo";
-import { INSTALL_HREF, IS_STORE_LIVE } from "@/lib/constants";
+import { buyLink } from "@/components/pricing/buy-link";
+import { Plans } from "@/components/pricing/plans";
+import { Faq, type FaqItem } from "@/components/site/faq";
+import { SiteShell } from "@/components/site/shell";
+import { Steps } from "@/components/site/steps";
+import { InstallButton } from "@/components/site/install-button";
+import { BUTTON_SOFT, H2, WRAP } from "@/components/site/styles";
 import { LIMITS, PRODUCTS, formatUzs } from "@/lib/billing/plans";
-import { PremiumPriceMobile } from "@/components/pricing/premium-price";
-import {
-  SendToDesktopButton,
-  SendToDesktopSheet,
-} from "@/components/landing/send-to-desktop";
+import { REFUND_RULE } from "@/lib/billing/refund";
 
 export const metadata: Metadata = {
   title: "Narxlar",
   description:
-    "Ovozchi tariflari: bepul Edge ovozi kuniga 30 daqiqa, Premium obunada tabiiy VoiceLab ovozi va qöşimça daqiqa paketlari.",
+    "Ovozchi tariflari: har kuni 30 daqiqa bepul, Premium obunada oyiga 60 daqiqa tabiiy özbek ovozi va qöşimça daqiqa paketlari.",
   alternates: { canonical: "/narxlar" },
 };
 
-const min = (seconds: number) => Math.round(seconds / 60);
+const minutes = (seconds: number) => Math.round(seconds / 60);
 
-const FREE_FEATURES = [
-  `Kuniga ${min(LIMITS.freeDailySeconds)} daqiqa dublyaj`,
-  "Edge ovozi: Sardor yoki Madina",
-  "Röyxatdan ötiş şart emas",
-  "Limit har kuni 00:00 da (Toşkent) yangilanadi",
-];
-
-const PREMIUM_FEATURES = [
-  `Oyiga ${min(LIMITS.premiumMonthlyNaturalSeconds)} daqiqa tabiiy VoiceLab ovozi`,
-  `Tabiiy daqiqalar tugagaç, Edge ovozi kuniga ${min(LIMITS.premiumDailyEdgeSeconds)} daqiqagaça`,
-  "Google orqali kiriş: istalgan kompyuterda işlaydi",
-  "Qöşimça daqiqa paketlarini sotib oliş imkoni",
-];
-
-const FAQ = [
+const COMPARISON = [
   {
-    q: "Daqiqa qanday hisoblanadi?",
-    a: "Video vaqti böyiça: ovozlantirilgan gaplarning davomiyligi hisoblanadi. Jim joylar va siz körmagan qismlar hisobga kirmaydi.",
+    label: "Kunlik vaqt",
+    free: `${minutes(LIMITS.freeDailySeconds)} daqiqa`,
+    premium: `${minutes(LIMITS.premiumDailyEdgeSeconds)} daqiqagaça`,
+  },
+  { label: "Sardor va Madina ovozi", free: "Bor", premium: "Bor" },
+  {
+    label: "Tabiiy ovoz",
+    free: "Yöq",
+    premium: `Oyiga ${minutes(LIMITS.premiumMonthlyNaturalSeconds)} daqiqa`,
+  },
+  { label: "Qöşimça daqiqa oliş", free: "Yöq", premium: "Bor" },
+  { label: "Google orqali kiriş", free: "Şart emas", premium: "Kerak" },
+];
+
+const PAYMENT_STEPS = [
+  {
+    title: "Kengaytmada kiring",
+    text: "Google hisobingiz bilan. Obuna şu hisobga yoziladi.",
   },
   {
-    q: "Nega Premium uçun kiriş kerak?",
-    a: "Tölov sizning hisobingizga boğlanadi. Şunda kengaytmani qayta örnatsangiz yoki boşqa kompyuterda oçsangiz ham obunangiz saqlanadi.",
+    title: "Botda tarif tanlang",
+    text: "Telegram bot karta raqami va summani körsatadi.",
+  },
+  {
+    title: "Çekni yuboring",
+    text: "Tasdiqlangaç, Premium yoqiladi va bot xabar beradi.",
+  },
+];
+
+const FAQ: FaqItem[] = [
+  {
+    q: "Daqiqa qanday hisoblanadi?",
+    a: "Faqat ovozlaştirilgan gaplar vaqti hisoblanadi. Jim joylar va siz körmagan qismlar hisobga kirmaydi.",
   },
   {
     q: "Tabiiy daqiqalar tugasa nima böladi?",
-    a: "Dublyaj töxtamaydi: avtomatik Edge ovoziga ötadi. Keyingi oy boşida tabiiy daqiqalar yangilanadi yoki paket sotib olişingiz mumkin.",
+    a: "Dublyaj töxtamaydi, Sardor yoki Madina ovoziga ötadi. Keyingi oyda daqiqalar yangilanadi.",
   },
   {
     q: "Paket daqiqalari kuyib ketadimi?",
-    a: "Yöq. Paket daqiqalarining muddati yöq: oy oxirida öçib ketmaydi va Premium faol bölgan paytda işlatiladi. Avval oylik daqiqalar, keyin paket daqiqalari sarflanadi.",
+    a: "Yöq, ularning muddati yöq. Premium faol paytda işlatiladi.",
+  },
+  {
+    q: "Pulni qaytarib oliş mumkinmi?",
+    a: REFUND_RULE,
+    link: { href: "/oferta#qaytarish", label: "Töliq qoida" },
   },
 ];
 
-/** Premium tugmasi: to'lov boti (sozlangan bo'lsa), aks holda kengaytmani o'rnatish. */
-function premiumHref(): { href: string; viaBot: boolean } {
-  const bot = process.env.TELEGRAM_BOT_USERNAME?.trim().replace(/^@/, "");
-  if (bot && /^\w{4,64}$/.test(bot)) return { href: `https://t.me/${bot}?start=buy`, viaBot: true };
-  return { href: INSTALL_HREF, viaBot: false };
-}
+const SECTION = `${WRAP} pt-16 md:pt-[clamp(64px,8vw,104px)]`;
+const CELL = "border-t border-line py-[18px] pr-4 text-left align-top";
+const PACK_BUTTON = `${BUTTON_SOFT} min-h-12! max-sm:w-full`;
 
 export default function PricingPage() {
-  const buy = premiumHref();
-  const month = PRODUCTS.premium_month;
-  const year = PRODUCTS.premium_year;
+  const buy = buyLink();
   const packs = [PRODUCTS.pack_30, PRODUCTS.pack_100];
 
   return (
-    <div className="min-h-screen bg-[#09090B] text-[#FAFAFA]">
-      <header className="border-b border-white/[0.07] bg-[#09090B]/80 backdrop-blur-xl">
-        <div className="mx-auto flex h-16 max-w-5xl items-center justify-between px-4 sm:px-6">
-          <Link href="/" className="flex items-center gap-2.5">
-            <OvozchiLogo size={30} animated={false} />
-            <span className="font-display text-base font-semibold tracking-tight text-white">
-              Ovozchi
-            </span>
-          </Link>
-          <Link
-            href="/"
-            className="inline-flex items-center gap-1.5 text-xs font-medium text-zinc-400 transition-colors hover:text-white"
-          >
-            <ArrowLeft className="size-3.5" />
-            Boş sahifa
-          </Link>
-        </div>
-      </header>
+    <SiteShell>
+      <div className={`${WRAP} pt-5 md:pt-[clamp(28px,4vw,56px)]`}>
+        <h1 className="text-[clamp(36px,10.4vw,54px)] leading-[1.02] font-bold tracking-[-0.05em] md:text-[clamp(48px,5.4vw,76px)]">
+          Har kuni bepul.
+          <br />
+          Tabiiy ovoz Premiumda.
+        </h1>
+        <p className="mt-[18px] mb-8 max-w-[56ch] text-[17px] text-body md:mb-10 md:text-[19px]">
+          Avval bepul tinglab köring. Jonliroq ovoz kerak bölsa, Premiumga
+          ötasiz.
+        </p>
+        <h2 className="sr-only">Tariflar</h2>
+        <Plans />
+      </div>
 
-      <main className="mx-auto max-w-5xl px-5 py-8 sm:px-6 md:py-20">
-        <div className="text-center">
-          <p className="text-xs font-medium tracking-widest text-[#43B856] uppercase">
-            Narxlar
-          </p>
-          <h1 className="mt-3 font-display text-[26px] leading-tight font-semibold tracking-tight text-white md:text-4xl">
-            Bepul boşlang, tabiiy ovoz uçun Premium
-          </h1>
-          <p className="mx-auto mt-4 max-w-2xl text-sm leading-relaxed text-zinc-400">
-            Har kuni bepul tinglang. Jonli insonga öxşaş özbek ovozi kerak
-            bölsa, Premium obunaga öting.
-          </p>
-        </div>
-
-        <div className="mt-8 grid gap-4 md:mt-12 md:grid-cols-2 md:gap-5">
-          {/* Bepul */}
-          <section className="order-2 flex flex-col rounded-[20px] border border-white/[0.08] bg-white/[0.03] p-5 md:order-none md:rounded-2xl md:p-7">
-            <h2 className="font-display text-lg font-medium text-white">Bepul</h2>
-            <p className="mt-4 font-display text-[28px] font-semibold whitespace-nowrap text-white md:text-4xl">
-              0 söm
-            </p>
-            <p className="mt-1 text-xs text-zinc-500">har doim</p>
-            <ul className="mt-6 flex-1 space-y-3 text-sm text-zinc-300">
-              {FREE_FEATURES.map((f) => (
-                <li key={f} className="flex gap-2.5">
-                  <Check className="mt-0.5 size-4 shrink-0 text-[#43B856]" />
-                  {f}
-                </li>
+      <section className={SECTION}>
+        <h2 className={`${H2} mb-6 md:mb-8`}>Tariflar farqi</h2>
+        <table className="w-full border-collapse text-[15px] md:text-lg">
+          <thead>
+            <tr>
+              {["Imkoniyat", "Bepul", "Premium"].map((name, i) => (
+                <th
+                  key={name}
+                  scope="col"
+                  className={`pr-4 pb-4 text-left ${["font-medium text-soft", "font-semibold", "font-semibold text-leaf"][i]}`}
+                >
+                  {name}
+                </th>
               ))}
-            </ul>
-            <a
-              href={INSTALL_HREF}
-              target={IS_STORE_LIVE ? "_blank" : undefined}
-              rel={IS_STORE_LIVE ? "noopener noreferrer" : undefined}
-              className="mt-8 hidden h-11 items-center justify-center rounded-full border border-white/15 bg-white/[0.05] text-sm font-semibold text-white transition-colors hover:bg-white/[0.09] md:inline-flex"
-            >
-              Brauzerga qöşiş
-            </a>
-            <SendToDesktopButton className="mt-6 inline-flex h-12 items-center justify-center rounded-full border border-white/15 bg-white/[0.05] text-sm font-semibold text-white md:hidden">
-              Kompyuterga havola yuboriş
-            </SendToDesktopButton>
-          </section>
+            </tr>
+          </thead>
+          <tbody>
+            {COMPARISON.map((row) => (
+              <tr key={row.label}>
+                <th scope="row" className={`${CELL} font-medium`}>
+                  {row.label}
+                </th>
+                <td className={`${CELL} text-body`}>{row.free}</td>
+                <td className={`${CELL} font-semibold`}>{row.premium}</td>
+              </tr>
+            ))}
+          </tbody>
+        </table>
+      </section>
 
-          {/* Premium */}
-          <section className="relative order-1 flex flex-col rounded-[20px] border border-[#309B42]/60 bg-[#309B42]/[0.07] p-5 shadow-[0_0_40px_rgba(48,155,66,0.18)] md:order-none md:rounded-2xl md:p-7">
-            <span className="absolute -top-3 right-6 rounded-full bg-[#309B42] px-3 py-1 text-[11px] font-semibold text-white">
-              Tabiiy ovoz
-            </span>
-            <h2 className="font-display text-lg font-medium text-white">Premium</h2>
-            <PremiumPriceMobile
-              monthly={formatUzs(month.priceUzs)}
-              yearly={formatUzs(year.priceUzs)}
-              yearlyPerMonth={formatUzs(Math.round(year.priceUzs / 12 / 100) * 100)}
-            />
-            <p className="mt-4 hidden font-display text-4xl font-semibold text-white md:block">
-              {formatUzs(month.priceUzs)}
-            </p>
-            <p className="mt-1 hidden text-xs text-zinc-400 md:block">
-              oyiga · yoki {formatUzs(year.priceUzs)} yiliga (2 oy bepul)
-            </p>
-            <ul className="mt-6 flex-1 space-y-3 text-sm text-zinc-200">
-              {PREMIUM_FEATURES.map((f) => (
-                <li key={f} className="flex gap-2.5">
-                  <Check className="mt-0.5 size-4 shrink-0 text-[#43B856]" />
-                  {f}
-                </li>
-              ))}
-            </ul>
-            {!buy.viaBot && (
-              <SendToDesktopButton className="mt-6 inline-flex h-[50px] items-center justify-center rounded-full bg-[#309B42] text-[15px] font-bold text-white md:hidden">
-                Kompyuterda Premium oliş
-              </SendToDesktopButton>
-            )}
-            <a
-              href={buy.href}
-              target={buy.viaBot || IS_STORE_LIVE ? "_blank" : undefined}
-              rel={buy.viaBot || IS_STORE_LIVE ? "noopener noreferrer" : undefined}
-              className={`mt-6 h-[50px] items-center justify-center rounded-full bg-[#309B42] text-[15px] font-bold text-white transition-colors hover:bg-[#43B856] md:mt-8 md:inline-flex md:h-11 md:text-sm md:font-semibold ${buy.viaBot ? "inline-flex" : "hidden"}`}
+      <section className={SECTION}>
+        <h2 className={H2}>Qöşimça tabiiy ovoz</h2>
+        <p className="mt-3.5 mb-7 max-w-[60ch] text-body">
+          Premium obunaçilar uçun. Daqiqalarning muddati yöq.
+        </p>
+        <div className="grid gap-4 md:gap-5 lg:grid-cols-2">
+          {packs.map((pack) => (
+            <div
+              key={pack.id}
+              className="flex flex-wrap items-center justify-between gap-4 rounded-3xl bg-white px-6 py-6 md:px-7"
             >
-              {buy.viaBot ? "Telegram bot orqali sotib oliş" : "Kengaytmada sotib oliş"}
-            </a>
-            <p className="mt-3 text-center text-xs leading-relaxed text-[#8B8B93]">
-              {buy.viaBot
-                ? "Botda tarifni tanlang va Ovozchi kengaytmasida Google orqali kirgan Gmail manzilingizni yozing. Tölov kartadan, çekni botga yuborasiz."
-                : "Kengaytma oynasida Google orqali kiring va “Premium” tugmasini bosing. Tölov Telegram bot orqali kartadan amalga oşiriladi."}
-            </p>
-          </section>
+              <div>
+                <h3 className="text-[30px] leading-[1.1] font-bold tracking-[-0.03em] whitespace-nowrap">
+                  {minutes(pack.extraNaturalSeconds)} daqiqa
+                </h3>
+                <p className="mt-1.5 text-body">{formatUzs(pack.priceUzs)}</p>
+              </div>
+              {buy.viaBot ? (
+                <a
+                  href={buy.href}
+                  target="_blank"
+                  rel="noopener noreferrer"
+                  className={PACK_BUTTON}
+                >
+                  Sotib oliş
+                </a>
+              ) : (
+                <InstallButton className={PACK_BUTTON}>
+                  Kengaytmada oliş
+                </InstallButton>
+              )}
+            </div>
+          ))}
         </div>
+      </section>
 
-        <section className="mt-8 rounded-[20px] border border-white/[0.08] bg-white/[0.02] p-5 md:mt-12 md:rounded-2xl md:p-7">
-          <h2 className="font-display text-lg font-medium text-white">
-            Qöşimça daqiqa paketlari
-          </h2>
-          <p className="mt-2 text-sm text-zinc-400">
-            Faqat Premium obunaçilar uçun. Paket daqiqalarining muddati yöq: oy oxirida kuyib ketmaydi.
-          </p>
-          <div className="mt-6 grid gap-4 sm:grid-cols-2">
-            {packs.map((p) => (
-              <div
-                key={p.id}
-                className="flex min-h-[60px] items-center justify-between gap-3 rounded-xl border border-white/[0.08] bg-[#121215] px-4 py-3 md:px-5 md:py-4"
-              >
-                <span className="text-sm text-zinc-200">
-                  {min(p.extraNaturalSeconds)} daqiqa tabiiy ovoz
-                </span>
-                <span className="font-display text-[15px] font-semibold whitespace-nowrap text-white md:text-base">
-                  {formatUzs(p.priceUzs)}
-                </span>
-              </div>
-            ))}
-          </div>
-        </section>
+      <section className={SECTION}>
+        <h2 className={`${H2} mb-7 md:mb-9`}>Tölov qanday ötadi</h2>
+        <Steps items={PAYMENT_STEPS} />
+      </section>
 
-        <section className="mt-10 md:mt-14">
-          <h2 className="font-display text-xl font-medium text-white">
-            Köp beriladigan savollar
-          </h2>
-          <div className="mt-6 grid gap-5 sm:grid-cols-2">
-            {FAQ.map((item) => (
-              <div key={item.q}>
-                <h3 className="text-sm font-semibold text-white">{item.q}</h3>
-                <p className="mt-1.5 text-sm leading-relaxed text-zinc-400">
-                  {item.a}
-                </p>
-              </div>
-            ))}
-          </div>
-        </section>
-      </main>
-      <SendToDesktopSheet />
-    </div>
+      <Faq items={FAQ} />
+    </SiteShell>
   );
 }

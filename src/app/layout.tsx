@@ -1,34 +1,28 @@
 import type { Metadata, Viewport } from "next";
 import { Analytics } from "@vercel/analytics/next";
-import { JetBrains_Mono, Plus_Jakarta_Sans, Unbounded } from "next/font/google";
+import { Geologica, Unbounded } from "next/font/google";
 import { SITE_NAME, SITE_URL } from "@/lib/constants";
 import "./globals.css";
 
+const geologica = Geologica({
+  variable: "--font-geologica",
+  subsets: ["latin", "latin-ext"],
+});
+
+// Faqat "Ovozchi" yozuvi uchun.
 const unbounded = Unbounded({
   variable: "--font-unbounded",
-  subsets: ["latin", "latin-ext"],
-  weight: ["400", "500", "600", "700"],
-});
-
-const plusJakarta = Plus_Jakarta_Sans({
-  variable: "--font-jakarta",
-  subsets: ["latin", "latin-ext"],
-  weight: ["400", "500", "600", "700"],
-});
-
-const jetbrainsMono = JetBrains_Mono({
-  variable: "--font-mono",
-  subsets: ["latin", "latin-ext"],
-  weight: ["400", "500"],
+  subsets: ["latin"],
+  weight: "600",
 });
 
 const TITLE = "Ovozchi — YouTube videolarini real vaqtda özbek tilida tinglang";
 const DESCRIPTION =
-  "Xorijiy YouTube darsliklari, dasturlaş kurslari va ma’ruzalarni real vaqtda tabiiy özbek ovozida sinxron dublyaj qiluvçi bepul Chrome kengaytmasi.";
+  "Xorijiy YouTube videolarini, yangilik, hujjatli film, sayohat va darslarni, siz körayotgan paytda özbek tilida ovozlaştiradigan bepul Chrome kengaytmasi.";
 
 export const viewport: Viewport = {
-  themeColor: "#309B42",
-  colorScheme: "dark",
+  themeColor: "#F4F7F1",
+  colorScheme: "light",
   width: "device-width",
   initialScale: 1,
 };
@@ -52,6 +46,9 @@ export const metadata: Metadata = {
     "AI dublyaj özbek tilida",
     "real vaqtda video tarjima",
     "YouTube Chrome extension özbek",
+    "xorijiy videolar özbek tilida",
+    "xorijiy yangiliklar özbek tilida",
+    "hujjatli filmlar özbek tilida",
     "dasturlaş darslari özbek tilida",
     "ovozli tarjimon YouTube",
     "uzbek voice dubbing",
@@ -59,6 +56,8 @@ export const metadata: Metadata = {
     "YouTube o'zbekcha dublyaj",
     "YouTube videolarni o'zbek tiliga tarjima qilish",
     "AI dublyaj o'zbek tilida",
+    "xorijiy videolar o'zbek tilida",
+    "hujjatli filmlar o'zbek tilida",
     "dasturlash darslari o'zbek tilida",
   ],
   alternates: {
@@ -104,11 +103,11 @@ export default function RootLayout({
   return (
     <html
       lang="uz"
-      className={`dark ${unbounded.variable} ${plusJakarta.variable} ${jetbrainsMono.variable} h-full scroll-smooth antialiased`}
+      className={`${geologica.variable} ${unbounded.variable} h-full antialiased motion-safe:scroll-smooth`}
     >
       <body
         suppressHydrationWarning
-        className="min-h-full flex flex-col bg-[#09090B] text-[#FAFAFA] selection:bg-[#309B42] selection:text-white"
+        className="flex min-h-full flex-col text-[17px] leading-[1.55] selection:bg-leaf selection:text-white"
       >
         {children}
         <Analytics />

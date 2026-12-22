@@ -1,7 +1,6 @@
 "use client";
 
-import { useCallback, useEffect, useState } from "react";
-import { AnimatePresence, motion } from "framer-motion";
+import { useEffect, useRef, useState } from "react";
 import { Check, Copy, Send, Share2, X } from "lucide-react";
 
 /**
@@ -33,8 +32,11 @@ export function SendToDesktopButton({
   );
 }
 
+const ROW =
+  "flex min-h-16 w-full items-center gap-3.5 rounded-2xl bg-white px-4 py-3 text-left hover:bg-tint";
+
 export function SendToDesktopSheet() {
-  const [open, setOpen] = useState(false);
+  const dialogRef = useRef<HTMLDialogElement>(null);
   const [copied, setCopied] = useState(false);
   const [canShare, setCanShare] = useState(false);
   const [url, setUrl] = useState("https://ovozchi.uz");
@@ -44,27 +46,13 @@ export function SendToDesktopSheet() {
       setUrl(window.location.origin);
       setCanShare(typeof navigator.share === "function");
       setCopied(false);
-      setOpen(true);
+      if (!dialogRef.current?.open) dialogRef.current?.showModal();
     };
     window.addEventListener(OPEN_EVENT, onOpen);
     return () => window.removeEventListener(OPEN_EVENT, onOpen);
   }, []);
 
-  const close = useCallback(() => setOpen(false), []);
-
-  useEffect(() => {
-    if (!open) return;
-    const onKey = (e: KeyboardEvent) => {
-      if (e.key === "Escape") close();
-    };
-    document.addEventListener("keydown", onKey);
-    const prev = document.body.style.overflow;
-    document.body.style.overflow = "hidden";
-    return () => {
-      document.removeEventListener("keydown", onKey);
-      document.body.style.overflow = prev;
-    };
-  }, [open, close]);
+  const close = () => dialogRef.current?.close();
 
   const copy = async () => {
     try {
@@ -86,105 +74,87 @@ export function SendToDesktopSheet() {
   const telegramHref = `https://t.me/share/url?url=${encodeURIComponent(url)}&text=${encodeURIComponent(SHARE_TEXT)}`;
   const host = url.replace(/^https?:\/\//, "");
 
-  const rowClass =
-    "flex min-h-16 w-full items-center gap-3.5 rounded-2xl border border-white/[0.08] bg-white/[0.03] px-4 py-3 text-left text-white transition-colors hover:bg-white/[0.06]";
-
   return (
-    <AnimatePresence>
-      {open && (
-        <div className="fixed inset-0 z-[70]">
-          <motion.div
-            className="absolute inset-0 bg-black/60"
-            initial={{ opacity: 0 }}
-            animate={{ opacity: 1 }}
-            exit={{ opacity: 0 }}
-            onClick={close}
-          />
-          <motion.div
-            role="dialog"
-            aria-modal="true"
-            aria-labelledby="send-sheet-title"
-            initial={{ y: "100%" }}
-            animate={{ y: 0 }}
-            exit={{ y: "100%" }}
-            transition={{ type: "spring", damping: 30, stiffness: 320 }}
-            className="absolute inset-x-0 bottom-0 mx-auto max-w-lg rounded-t-3xl border-t border-white/10 bg-[#121215] px-5 pt-2.5 pb-[max(1.75rem,env(safe-area-inset-bottom))] shadow-[0_-20px_60px_rgba(0,0,0,0.6)] sm:bottom-6 sm:rounded-3xl sm:border"
+    <dialog
+      ref={dialogRef}
+      aria-labelledby="send-sheet-title"
+      // Oynadan tashqari (backdrop) bosilganda target dialog'ning o'zi bo'ladi.
+      onClick={(e) => {
+        if (e.target === e.currentTarget) close();
+      }}
+      className="mx-auto mt-auto mb-0 w-full max-w-lg rounded-t-3xl bg-ground text-ink backdrop:bg-forest/70 sm:mb-6 sm:rounded-3xl motion-safe:open:animate-in motion-safe:open:slide-in-from-bottom-8 motion-safe:open:fade-in"
+    >
+      <div className="px-5 pt-5 pb-[max(1.75rem,env(safe-area-inset-bottom))]">
+        <div className="flex items-start justify-between gap-3">
+          <h2
+            id="send-sheet-title"
+            className="pt-1.5 text-2xl leading-tight font-semibold tracking-[-0.03em]"
           >
-            <div className="mx-auto h-[5px] w-10 rounded-full bg-white/20" />
-            <div className="mt-4 flex items-start justify-between gap-3">
-              <div>
-                <h2
-                  id="send-sheet-title"
-                  className="font-display text-[19px] leading-snug font-semibold text-white"
-                >
-                  Kompyuteringizda oçing
-                </h2>
-                <p className="mt-2 text-sm leading-relaxed text-zinc-400">
-                  Ovozchi kompyuter brauzeri uçun kengaytma. Havolani
-                  özingizga yuboring va kompyuterda bir bosişda örnating.
-                </p>
-              </div>
-              <button
-                type="button"
-                onClick={close}
-                aria-label="Yopiş"
-                className="inline-flex size-11 shrink-0 items-center justify-center rounded-full bg-white/[0.06] text-white"
-              >
-                <X className="size-[18px]" />
-              </button>
-            </div>
-
-            <div className="mt-5 flex flex-col gap-2.5">
-              <a
-                href={telegramHref}
-                target="_blank"
-                rel="noopener noreferrer"
-                className={rowClass}
-              >
-                <span className="flex size-10 shrink-0 items-center justify-center rounded-xl bg-[#2AABEE] text-[#06131C]">
-                  <Send className="size-5" />
-                </span>
-                <span className="min-w-0 flex-1">
-                  <span className="block text-[15px] font-semibold">
-                    Telegram’ga yuboriş
-                  </span>
-                  <span className="mt-0.5 block text-xs text-zinc-400">
-                    «Saqlangan xabarlar»ga, kompyuterdagi Telegram’da oçasiz
-                  </span>
-                </span>
-              </a>
-
-              <button type="button" onClick={copy} className={rowClass}>
-                <span className="flex size-10 shrink-0 items-center justify-center rounded-xl bg-[#309B42]/20 text-[#5AD26E]">
-                  {copied ? <Check className="size-5" /> : <Copy className="size-5" />}
-                </span>
-                <span className="min-w-0 flex-1">
-                  <span className="block text-[15px] font-semibold">
-                    {copied ? "Nusxalandi" : "Havolani nusxalaş"}
-                  </span>
-                  <span className="mt-0.5 block text-xs text-zinc-400">{host}</span>
-                </span>
-              </button>
-
-              {canShare && (
-                <button type="button" onClick={share} className={rowClass}>
-                  <span className="flex size-10 shrink-0 items-center justify-center rounded-xl bg-white/[0.08] text-zinc-200">
-                    <Share2 className="size-5" />
-                  </span>
-                  <span className="min-w-0 flex-1">
-                    <span className="block text-[15px] font-semibold">
-                      Boşqa ilova orqali ulaşiş
-                    </span>
-                    <span className="mt-0.5 block text-xs text-zinc-400">
-                      Poçta, messenjer va boşqalar
-                    </span>
-                  </span>
-                </button>
-              )}
-            </div>
-          </motion.div>
+            Kompyuteringizda oçing
+          </h2>
+          <button
+            type="button"
+            onClick={close}
+            aria-label="Yopiş"
+            className="grid size-11 shrink-0 place-items-center rounded-[12px] bg-tint"
+          >
+            <X className="size-5" />
+          </button>
         </div>
-      )}
-    </AnimatePresence>
+        <p className="mt-2 text-base text-body">
+          Ovozchi kompyuter brauzerida işlaydi. Havolani özingizga yuboring va
+          kompyuterda oçib örnating.
+        </p>
+
+        <div className="mt-5 flex flex-col gap-2.5">
+          <a
+            href={telegramHref}
+            target="_blank"
+            rel="noopener noreferrer"
+            className={ROW}
+          >
+            <span className="grid size-10 shrink-0 place-items-center rounded-[12px] bg-leaf text-white">
+              <Send className="size-5" />
+            </span>
+            <span className="min-w-0 flex-1">
+              <span className="block text-base font-semibold">
+                Telegram’ga yuboriş
+              </span>
+              <span className="block text-sm text-soft">
+                «Saqlangan xabarlar» eng qulayi
+              </span>
+            </span>
+          </a>
+
+          <button type="button" onClick={copy} className={ROW}>
+            <span className="grid size-10 shrink-0 place-items-center rounded-[12px] bg-mint text-forest">
+              {copied ? <Check className="size-5" /> : <Copy className="size-5" />}
+            </span>
+            <span className="min-w-0 flex-1">
+              <span role="status" className="block text-base font-semibold">
+                {copied ? "Nusxalandi" : "Havolani nusxalaş"}
+              </span>
+              <span className="block truncate text-sm text-soft">{host}</span>
+            </span>
+          </button>
+
+          {canShare && (
+            <button type="button" onClick={share} className={ROW}>
+              <span className="grid size-10 shrink-0 place-items-center rounded-[12px] bg-tint text-forest">
+                <Share2 className="size-5" />
+              </span>
+              <span className="min-w-0 flex-1">
+                <span className="block text-base font-semibold">
+                  Boşqa ilova orqali ulaşiş
+                </span>
+                <span className="block text-sm text-soft">
+                  Poçta, messenjer va boşqalar
+                </span>
+              </span>
+            </button>
+          )}
+        </div>
+      </div>
+    </dialog>
   );
 }
