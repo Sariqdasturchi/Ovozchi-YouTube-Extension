@@ -33,6 +33,8 @@ export type Plan = "free" | "premium";
 
 export interface QuotaStatus {
   enforced: boolean;
+  /** The database could not be read: dubbing goes on, but with Edge voices only. */
+  degraded?: boolean;
   plan: Plan;
   signedIn: boolean;
   email: string | null;
@@ -123,9 +125,10 @@ export async function getQuotaStatus(identity: Identity): Promise<QuotaStatus> {
       p_ip_subject: identity.ipSubject,
     });
   } catch (err) {
-    // Fail open: a database hiccup must not stop dubbing for everyone.
+    // A database hiccup must not stop dubbing for everyone, but it must not
+    // hand out paid VoiceLab minutes either: Premium cannot be checked now.
     console.warn("[ovozchi-quota] status failed:", err);
-    return unlimitedStatus(identity);
+    return { ...unlimitedStatus(identity), degraded: true, naturalRemainingSec: 0 };
   }
 
   const premium =
@@ -193,6 +196,7 @@ export function pickAllowedVoice(
   if (
     wantsNatural &&
     naturalAvailable &&
+    !status.degraded &&
     (!status.enforced || (status.plan === "premium" && status.naturalRemainingSec > 0))
   ) {
     return requested;

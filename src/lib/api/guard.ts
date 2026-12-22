@@ -1,4 +1,5 @@
 import { NextRequest, NextResponse } from "next/server";
+import { SITE_URL } from "@/lib/constants";
 
 /**
  * Shared API protection for public Ovozchi endpoints:
@@ -39,10 +40,6 @@ function getAllowedExtensionIds(): string[] {
     .filter(Boolean);
 }
 
-function getSiteOrigin(): string {
-  return (process.env.NEXT_PUBLIC_SITE_URL || "").replace(/\/$/, "");
-}
-
 /**
  * Returns true when the request may use the API.
  * - No Origin header (server-to-server, curl): allowed, rate limit still applies.
@@ -60,8 +57,7 @@ export function isOriginAllowed(origin: string | null): boolean {
     return ids.includes(origin.slice("chrome-extension://".length));
   }
 
-  const site = getSiteOrigin();
-  if (site && origin === site) return true;
+  if (origin === SITE_URL) return true;
   if (
     process.env.NODE_ENV !== "production" &&
     /^http:\/\/localhost(:\d+)?$/.test(origin)

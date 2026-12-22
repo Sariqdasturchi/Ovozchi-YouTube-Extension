@@ -1,8 +1,22 @@
 export const SITE_NAME = "Ovozchi";
 
+// NEXT_PUBLIC_SITE_URL Vercel'da berilmagan bo'lsa ham canonical, og:url,
+// sitemap va JSON-LD localhost'ni ko'rsatib qolmasin.
 export const SITE_URL = (
-  process.env.NEXT_PUBLIC_SITE_URL || "http://localhost:3000"
+  process.env.NEXT_PUBLIC_SITE_URL?.trim() ||
+  (process.env.NODE_ENV === "production"
+    ? "https://ovozchi.uz"
+    : "http://localhost:3000")
 ).replace(/\/$/, "");
+
+/** Saytdagi aloqa ma'lumotlari: footer, oferta, maxfiylik, to'lov sahifalari. */
+export const CONTACT = {
+  telegramUrl: "https://t.me/ovozchiuz",
+  telegramLabel: "@ovozchiuz",
+  phoneHref: "tel:+998999448922",
+  phoneLabel: "+998 99 944-89-22",
+  email: "sukhrobbozorov6@gmail.com",
+} as const;
 
 // Chrome Web Store sahifasi (kengaytma 2026-12-16 da tasdiqlandi).
 // Kerak bo'lsa NEXT_PUBLIC_CHROME_STORE_URL orqali almashtirish mumkin.

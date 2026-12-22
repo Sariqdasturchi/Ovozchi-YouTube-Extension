@@ -9,7 +9,7 @@ export default function manifest(): MetadataRoute.Manifest {
       "YouTube videolarini real vaqtda tabiiy özbek ovozida dublyaj qiluvçi Chrome kengaytmasi.",
     start_url: "/",
     display: "standalone",
-    background_color: "#09090B",
+    background_color: "#F4F7F1",
     theme_color: "#309B42",
     lang: "uz",
     icons: [
@@ -17,6 +17,11 @@ export default function manifest(): MetadataRoute.Manifest {
         src: "/icon.svg",
         sizes: "any",
         type: "image/svg+xml",
+      },
+      {
+        src: "/ovozchi-logo-512.png",
+        sizes: "512x512",
+        type: "image/png",
       },
     ],
   };

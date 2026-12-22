@@ -1,12 +1,24 @@
+import { readFile } from "node:fs/promises";
+import { join } from "node:path";
 import { ImageResponse } from "next/og";
 
-export const alt =
-  "Ovozchi — YouTube videolarini real vaqtda özbek tilida tinglang";
-export const size = {
-  width: 1200,
-  height: 630,
-};
+export const alt = "Ovozchi: xorijiy YouTube darslarini özbekça tinglang";
+export const size = { width: 1200, height: 630 };
 export const contentType = "image/png";
+
+const font = (file: string) =>
+  readFile(join(process.cwd(), "src/app/_og", file));
+
+const [latin, latinExt] = await Promise.all([
+  font("geologica-latin-600-normal.woff"),
+  font("geologica-latin-ext-600-normal.woff"),
+]);
+
+const LOGO_BARS = [54, 35, 19];
+const WAVE = [
+  30, 62, 44, 88, 70, 100, 58, 84, 40, 66, 92, 52, 76, 34, 60, 96, 72, 46, 82,
+  56, 90, 38, 68, 50, 78, 32, 64, 86, 48, 74, 42, 58,
+];
 
 export default function OpenGraphImage() {
   return new ImageResponse(
@@ -18,87 +30,49 @@ export default function OpenGraphImage() {
           display: "flex",
           flexDirection: "column",
           justifyContent: "space-between",
-          padding: "64px 72px",
-          backgroundColor: "#09090B",
-          backgroundImage:
-            "radial-gradient(circle at 50% 0%, rgba(48, 155, 66, 0.28) 0%, rgba(9, 9, 11, 0) 65%)",
-          color: "#FAFAFA",
-          fontFamily: "sans-serif",
+          padding: "60px 68px 0",
+          backgroundColor: "#F4F7F1",
+          color: "#0C1F13",
+          fontFamily: "Geologica, GeologicaExt",
         }}
       >
-        <div style={{ display: "flex", alignItems: "center", gap: "20px" }}>
+        <div style={{ display: "flex", alignItems: "center", gap: 20 }}>
           <div
             style={{
-              width: "68px",
-              height: "68px",
-              borderRadius: "18px",
+              width: 76,
+              height: 76,
+              borderRadius: 20,
               backgroundColor: "#309B42",
-              border: "2px solid #43B856",
               display: "flex",
               alignItems: "center",
               justifyContent: "center",
-              gap: "7px",
+              gap: 6,
             }}
           >
-            <div
-              style={{
-                width: "9px",
-                height: "36px",
-                borderRadius: "999px",
-                backgroundColor: "#FFFFFF",
-              }}
-            />
-            <div
-              style={{
-                width: "9px",
-                height: "24px",
-                borderRadius: "999px",
-                backgroundColor: "#FFFFFF",
-              }}
-            />
-            <div
-              style={{
-                width: "9px",
-                height: "13px",
-                borderRadius: "999px",
-                backgroundColor: "#FFFFFF",
-              }}
-            />
+            {LOGO_BARS.map((height) => (
+              <div
+                key={height}
+                style={{
+                  width: 10,
+                  height: height * 0.75,
+                  borderRadius: 5,
+                  backgroundColor: "#FFFFFF",
+                }}
+              />
+            ))}
           </div>
-          <span
-            style={{
-              fontSize: "34px",
-              fontWeight: 700,
-              letterSpacing: "-0.02em",
-            }}
-          >
-            Ovozchi
-          </span>
+          <span style={{ fontSize: 40 }}>Ovozchi</span>
         </div>
 
-        <div style={{ display: "flex", flexDirection: "column", gap: "22px" }}>
-          <div
-            style={{
-              fontSize: "58px",
-              fontWeight: 700,
-              lineHeight: 1.12,
-              letterSpacing: "-0.03em",
-              maxWidth: "960px",
-            }}
-          >
-            Xorijiy YouTube videolarini özbek tilida tinglang
-          </div>
-          <div
-            style={{
-              fontSize: "26px",
-              color: "#A1A1AA",
-              lineHeight: 1.4,
-              maxWidth: "860px",
-            }}
-          >
-            Dasturlaş darslari, kurslar va ma’ruzalar uçun real vaqtda
-            sinxron AI dublyaj kengaytmasi.
-          </div>
+        <div
+          style={{
+            fontSize: 98,
+            lineHeight: 1,
+            letterSpacing: "-0.05em",
+            maxWidth: 980,
+          }}
+        >
+          Xorijiy darslarni özbekça tinglang
         </div>
 
         <div
@@ -106,19 +80,35 @@ export default function OpenGraphImage() {
             display: "flex",
             alignItems: "center",
             justifyContent: "space-between",
-            borderTop: "1px solid rgba(255,255,255,0.1)",
-            paddingTop: "24px",
+            margin: "0 -68px",
+            padding: "0 68px",
+            height: 170,
+            backgroundColor: "#0C2415",
           }}
         >
-          <span style={{ fontSize: "22px", color: "#43B856", fontWeight: 600 }}>
-            ovozchi.uz
-          </span>
-          <span style={{ fontSize: "20px", color: "#A1A1AA" }}>
-            Chrome • Edge • Brave • Arc
-          </span>
+          <div style={{ display: "flex", alignItems: "center", gap: 9 }}>
+            {WAVE.map((height, i) => (
+              <div
+                key={i}
+                style={{
+                  width: 11,
+                  height: height,
+                  borderRadius: 5,
+                  backgroundColor: i < 20 ? "#6FE38B" : "#35774A",
+                }}
+              />
+            ))}
+          </div>
+          <span style={{ fontSize: 34, color: "#FFFFFF" }}>ovozchi.uz</span>
         </div>
       </div>
     ),
-    { ...size }
+    {
+      ...size,
+      fonts: [
+        { name: "Geologica", data: latin, weight: 600 },
+        { name: "GeologicaExt", data: latinExt, weight: 600 },
+      ],
+    }
   );
 }
