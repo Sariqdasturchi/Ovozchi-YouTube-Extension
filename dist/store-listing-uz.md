@@ -15,23 +15,28 @@ Har bir maydonga quyidagi matnni nusxalab qo'ying. Bo'limlar Dashboard'dagi chap
 ### Tavsif*
 
 ```
-Ovozchi xorijiy tildagi YouTube videolarini o'zbek tilida tinglash imkonini beradi.
+Ovozchi YouTube'dagi xorijiy videolarni özbek tilida gapirtiradi: yangiliklar, podkastlar, sport, sayohat, ilm-fan, darslar va boşqalar.
 
-Qanday ishlaydi:
-1. Istalgan YouTube videosini oching.
-2. Pleyerdagi "Ovozchi" tugmasini bosing.
-3. Video o'zbekcha ovoz bilan dublyaj qilinadi, asl ovoz esa pasaytiriladi.
+Qanday işlaydi:
+1. YouTube'da istalgan videoni oçing.
+2. Pleyerning yuqori öng burçagidagi Ovozchi tugmasini bosing.
+3. Video özbekça ovoz bilan davom etadi, asl ovozi pasayadi.
 
 Imkoniyatlar:
-• Ingliz, rus va boshqa tillardagi videolarni o'zbek tiliga tarjima qilib ovozlashtirish
-• Bir nechta ovoz turini tanlash (popup oynasida)
-• Asl ovoz balandligini sozlash (fon ovozi)
-• Subtitrli videolarda subtitr asosida, subtitrsiz videolarda qisqa audio parchalar asosida ishlaydi
-• Ro'yxatdan o'tish talab qilinmaydi
+• Ingliz, rus va boşqa tillardagi videolarni özbekça dublyaj (o'zbekcha dublyaj) qiliş
+• Erkak va ayol ovozi: Sardor va Madina
+• Videoning asl ovozi qançalik eşitilişini sozlaş
+• Subtitri bor videoda subtitr asosida, subtitri yöq videoda ovozning özi asosida işlaş
+
+Narxi:
+• Har kuni 30 daqiqa bepul, röyxatdan ötiş şart emas
+• Premium: yanada tabiiy ovozlar va köproq daqiqa. Uning uçun Google orqali kiriladi, tölov Telegram bot orqali qilinadi
 
 Maxfiylik:
-Kengaytma faqat siz "Ovozchi" tugmasini bosganingizda ishlaydi. Tarjima uchun faqat joriy videoning ID raqami, sarlavhasi, subtitr matni yoki qisqa audio parchasi serverimizga yuboriladi. Shaxsiy ma'lumotlaringiz yig'ilmaydi va sotilmaydi.
-Maxfiylik siyosati: https://ovozchi.uz/privacy
+Ovozchi faqat siz tugmani bosganingizda işlaydi. Tarjima uçun videoning ID raqami, sarlavhasi, joriy vaqti va subtitr matni yoki qisqa audio parçasi serverimizga yuboriladi. Bepul daqiqalarni hisoblaş uçun tasodifiy ID işlatiladi. E-poçta manzilingiz faqat Google orqali kirsangiz saqlanadi. Ma'lumotlaringizni sotmaymiz.
+Batafsil: https://ovozchi.uz/privacy
+
+Savol va takliflar: https://t.me/ovozchiuz
 ```
 
 ### Kategoriya*
@@ -118,7 +123,7 @@ Kirish (login) talab qilinmaydi, shuning uchun login/parol maydonlarini bo'sh qo
 ```
 No login required.
 1. Install the extension and open any English YouTube video with captions, e.g. https://www.youtube.com/watch?v=jNQXAC9IVRw
-2. Click the "Ovozchi" button in the YouTube player controls.
+2. Click the "Ovozchi" button in the top right corner of the YouTube player.
 3. The video will be dubbed into Uzbek; the original audio is lowered automatically.
 4. Click the extension icon to choose a voice and adjust the original volume.
 ```
