@@ -45,8 +45,9 @@ Maxfiylik siyosati: https://ovozchi.uz/privacy
 | Maydon | Fayl |
 |---|---|
 | Do'kon belgisi (128×128) | `extension/icons/icon128.png` |
-| Skrinshotlar (1280×800) | `dist/store-assets/screenshot-1-dublyaj.jpg`, `dist/store-assets/screenshot-2-sozlamalar.jpg`, `dist/store-assets/screenshot-3-qanday-ishlaydi.jpg` |
+| Skrinshotlar (1280×800) | `dist/store-assets/screenshot-1-dublyaj.jpg`, `dist/store-assets/screenshot-2-sozlamalar.jpg`, `dist/store-assets/screenshot-3-qanday-ishlaydi.jpg`, `dist/store-assets/screenshot-4-barcha-videolar.jpg`, `dist/store-assets/screenshot-5-bepul.jpg` |
 | Kichik reklama rasmi (440×280) | `dist/store-assets/promo-small-440x280.jpg` |
+| Katta reklama rasmi (1400×560) | `dist/store-assets/promo-marquee-1400x560.jpg` |
 
 ### Qo'shimcha maydonlar (ixtiyoriy)
 - Rasmiy URL / Bosh sahifa: `https://ovozchi.uz`
