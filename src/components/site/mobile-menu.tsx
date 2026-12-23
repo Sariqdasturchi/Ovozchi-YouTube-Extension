@@ -27,24 +27,24 @@ export function MobileMenu() {
         aria-label={open ? "Menyuni yopiş" : "Menyuni oçiş"}
         aria-expanded={open}
         aria-controls="mobil-menyu"
-        className="grid size-11 place-items-center rounded-[12px] bg-tint"
+        className="grid size-12 place-items-center rounded-full bg-panel md:hidden"
       >
         {open ? <X className="size-5" /> : <Menu className="size-5" />}
       </button>
       <div
         id="mobil-menyu"
         hidden={!open}
-        className="absolute inset-x-0 top-full z-50 rounded-b-3xl bg-ground px-5 pt-2 pb-6 shadow-[0_24px_40px_-20px_rgba(12,31,19,0.35)]"
+        className="absolute inset-x-0 top-full z-50 rounded-b-[34px] bg-panel px-5 pt-2 pb-6 md:hidden"
       >
         {NAV_LINKS.map((link) => (
           <Link
             key={link.href}
             href={link.href}
             onClick={() => setOpen(false)}
-            className="flex min-h-14 items-center justify-between border-b border-line text-lg font-semibold"
+            className="flex min-h-14 items-center justify-between border-b border-line text-xl font-extrabold"
           >
             {link.label}
-            <ChevronRight className="size-5 text-leaf" aria-hidden="true" />
+            <ChevronRight className="size-5 text-lime" aria-hidden="true" />
           </Link>
         ))}
         <button

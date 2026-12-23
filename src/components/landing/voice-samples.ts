@@ -8,8 +8,6 @@ export interface VoiceSample {
   name: string;
   note: string;
   src: string;
-  /** Video panelidagi sarlavha, ikki qatorda. */
-  title: [string, string];
   lines: [string, string];
   secondLineAt: number;
   peaks: number[];
@@ -21,7 +19,6 @@ export const VOICE_SAMPLES: VoiceSample[] = [
     name: "Sardor",
     note: "Erkak ovozi, bepul",
     src: "/audio/sardor.mp3",
-    title: ["Okean", "yangiligi"],
     lines: [
       "Xayrli oqşom. Olimlar Tinç okeanidan baliqning yangi turini kaşf etişdi.",
       "U quyoş nuri tuşmaydigan sakkiz kilometr çuqurlikda yaşaydi.",
@@ -34,7 +31,6 @@ export const VOICE_SAMPLES: VoiceSample[] = [
     name: "Madina",
     note: "Ayol ovozi, bepul",
     src: "/audio/madina.mp3",
-    title: ["Tungi", "Tokio"],
     lines: [
       "Tokioga xuş kelibsiz! Bugun keçqurun şaharning eng qadimiy bozorida köça taomlarini tatib köramiz.",
       "Qovurilgan baliq hididan ergaşib, özingiz eng zör joyni topasiz.",
@@ -44,10 +40,9 @@ export const VOICE_SAMPLES: VoiceSample[] = [
   },
   {
     id: "tabiiy",
-    name: "Tabiiy ovoz",
+    name: "Tabiiy",
     note: "Jonli nutqqa yaqin, Premium",
     src: "/audio/tabiiy.mp3",
-    title: ["React", "nima?"],
     lines: [
       "Assalomu alaykum! Bugun biz React kutubxonasi bilan tanişamiz.",
       "useState hook yordamida komponent içida holatni saqlaşimiz mumkin.",

@@ -15,7 +15,7 @@ async function OrderNumber({ searchParams }: { searchParams: SearchParams }) {
   const { order } = await searchParams;
   if (typeof order !== "string" || !/^\d{1,12}$/.test(order)) return null;
   return (
-    <p className="rounded-[12px] bg-tint px-4 py-2.5 font-semibold text-ink">
+    <p className="rounded-full bg-panel px-5 py-3 font-extrabold text-ink">
       Buyurtma raqami: {order}
     </p>
   );
@@ -43,7 +43,7 @@ export default function PaymentReturnPage({
         Körinmasa, buyurtma raqami bilan bizga yozing yoki{" "}
         <a
           href={CONTACT.phoneHref}
-          className="whitespace-nowrap text-leaf underline underline-offset-4"
+          className="whitespace-nowrap text-lime underline underline-offset-4"
         >
           {CONTACT.phoneLabel}
         </a>{" "}
