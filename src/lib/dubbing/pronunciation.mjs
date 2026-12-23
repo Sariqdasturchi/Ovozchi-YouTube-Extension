@@ -238,6 +238,17 @@ const LETTERS = {
 // O'zbekcha qisqartmalar — harflab o'qilmaydi, tegmaymiz.
 const UZBEK_ACRONYMS = new Set(["AQSH", "BMT", "MDH", "OAV", "TV", "OTM", "IIV"]);
 
+// Lug'atdagi atama + qo'shimcha ko'rinishiga tushib qoladigan oddiy o'zbekcha
+// so'zlar ("bun" + "i" = "buni"). Ular hech qachon almashtirilmaydi.
+const UZBEK_WORDS = new Set([
+  "buni", "buning", "bunda", "bundagi", "bundan", "bunga", "bunim", "bunimiz",
+  "chunki",
+  "ini", "idi",
+]);
+
+// Kichik harfda oddiy o'zbekcha so'z, atama esa faqat katta harfda: "ip" va "IP".
+const UPPERCASE_ONLY = new Set(["ip"]);
+
 // So'z sifatida o'qiladigan qisqartmalar.
 const ACRONYM_WORDS = {
   JSON: "jeyson",
@@ -259,6 +270,16 @@ const ACRONYM_WORDS = {
   YAML: "yaml",
   NaN: "nan",
   WiFi: "vay fay",
+  NATO: "nato",
+  FIFA: "fifa",
+  UEFA: "uyefa",
+  // O'zbekcha harf nomlari bilan o'qiladiganlar
+  DNK: "de en ka",
+  RNK: "er en ka",
+  XXR: "xe xe er",
+  BAA: "be a a",
+  YEI: "ye i",
+  YeI: "ye i",
 };
 
 // O'zbekcha qo'shimchalar: "username'ni", "userlar", "React-da".
@@ -303,7 +324,9 @@ export function applyPronunciation(text) {
   }
 
   // 2) Lug'at
-  out = out.replace(TERM_RE, (_, term, _sep, suffix) => {
+  out = out.replace(TERM_RE, (_, term, sep, suffix) => {
+    if (!sep && UZBEK_WORDS.has(`${term}${suffix ?? ""}`.toLowerCase())) return _;
+    if (UPPERCASE_ONLY.has(term)) return _;
     const reading = PRONUNCIATION[term.toLowerCase()];
     if (!reading) return _;
     return suffix ? `${reading}${suffix.toLowerCase()}` : reading;

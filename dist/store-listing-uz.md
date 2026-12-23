@@ -6,7 +6,7 @@ Har bir maydonga quyidagi matnni nusxalab qo'ying. Bo'limlar Dashboard'dagi chap
 
 ## 1. Paket (Пакет)
 
-- Yuklanadigan fayl: `dist/ovozchi-extension-1.0.1.zip` (buni allaqachon yukladingiz)
+- Yuklanadigan fayl: `dist/ovozchi-extension-1.2.2.zip`
 
 ---
 
@@ -45,7 +45,7 @@ Maxfiylik siyosati: https://ovozchi.uz/privacy
 | Maydon | Fayl |
 |---|---|
 | Do'kon belgisi (128×128) | `extension/icons/icon128.png` |
-| Skrinshotlar (1280×800) | `dist/store-assets/screenshot-real.jpg`, `dist/store-assets/screenshot-1-youtube-dubbing.jpg`, `dist/store-assets/screenshot-2-extension-popup.jpg` |
+| Skrinshotlar (1280×800) | `dist/store-assets/screenshot-1-dublyaj.jpg`, `dist/store-assets/screenshot-2-sozlamalar.jpg`, `dist/store-assets/screenshot-3-qanday-ishlaydi.jpg` |
 | Kichik reklama rasmi (440×280) | `dist/store-assets/promo-small-440x280.jpg` |
 
 ### Qo'shimcha maydonlar (ixtiyoriy)
@@ -65,7 +65,12 @@ Ovozchi bitta maqsadga xizmat qiladi: foydalanuvchi YouTube'da tomosha qilayotga
 
 **storage:**
 ```
-Foydalanuvchi popup oynasida tanlagan ovoz turi va asl ovoz balandligi sozlamasini chrome.storage.sync'da saqlash uchun ishlatiladi. Boshqa hech qanday ma'lumot saqlanmaydi.
+Foydalanuvchi popup oynasida tanlagan ovoz turi va asl ovoz balandligi sozlamasini, bepul daqiqalarni hisoblash uchun tasodifiy o'rnatish ID raqamini va foydalanuvchi o'zi Google orqali kirgan bo'lsa, kirish sessiyasini saqlash uchun ishlatiladi.
+```
+
+**identity:**
+```
+Foydalanuvchi Premium tarifi uchun o'z xohishi bilan "Google bilan kirish" tugmasini bosganda Google kirish oynasini ochish uchun ishlatiladi. Kirmasdan ham kengaytmadan bepul foydalanish mumkin.
 ```
 
 **Host ruxsatlari (https://www.youtube.com/*, https://ovozchi.uz/*):**

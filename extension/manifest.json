@@ -1,7 +1,7 @@
 {
   "manifest_version": 3,
   "name": "Ovozchi — YouTube Özbekça Dublyaj",
-  "version": "1.2.1",
+  "version": "1.2.2",
   "description": "Xorijiy YouTube videolarini real vaqtda özbek tilida tinglang.",
   "icons": {
     "16": "icons/icon16.png",

@@ -1,0 +1,115 @@
+/* Popup va to'lov sahifasi uchun umumiy ko'rinish: qora, oq va laym (ovozchi.uz bilan bir xil). */
+@font-face {
+  font-family: "Nunito";
+  src: url("fonts/nunito-latin.woff2") format("woff2");
+  font-weight: 200 1000;
+}
+@font-face {
+  font-family: "Nunito";
+  src: url("fonts/nunito-latin-ext.woff2") format("woff2");
+  font-weight: 200 1000;
+  unicode-range: U+0100-02BA, U+02BD-02C5, U+02C7-02CC, U+02CE-02D7,
+    U+02DD-02FF, U+1E00-1E9F, U+1EF2-1EFF, U+20A0-20AB, U+20AD-20C0;
+}
+
+:root {
+  color-scheme: dark;
+  --ground: #0b0b0c;
+  --panel: #17171a;
+  --panel-hover: #232327;
+  --line: #2a2a2e;
+  --body: #d4d4d8;
+  --soft: #b4b4ba;
+  --lime: #c6f432;
+  --lime-hover: #d7fa66;
+}
+
+* {
+  box-sizing: border-box;
+  margin: 0;
+  padding: 0;
+}
+
+[hidden] {
+  display: none !important;
+}
+
+body {
+  background: var(--ground);
+  color: #fff;
+  font-family: "Nunito", system-ui, -apple-system, "Segoe UI", sans-serif;
+  font-weight: 600;
+  line-height: 1.4;
+}
+
+button,
+input {
+  font: inherit;
+}
+
+button,
+a {
+  color: inherit;
+}
+
+:focus-visible {
+  outline: 3px solid #fff;
+  outline-offset: 2px;
+}
+
+.button {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  width: 100%;
+  min-height: 46px;
+  padding: 8px 20px;
+  border: 0;
+  border-radius: 999px;
+  background: var(--lime);
+  color: var(--ground);
+  font-size: 15px;
+  font-weight: 800;
+  line-height: 1.2;
+  text-align: center;
+  text-decoration: none;
+  cursor: pointer;
+  transition: background-color 0.18s ease;
+}
+
+.button:hover {
+  background: var(--lime-hover);
+}
+
+.button:disabled {
+  opacity: 0.5;
+  cursor: default;
+}
+
+.button.white {
+  background: #fff;
+}
+
+.button.white:hover {
+  background: var(--lime);
+}
+
+.text-button {
+  border: 0;
+  background: none;
+  font-size: 13px;
+  font-weight: 700;
+  text-decoration: underline;
+  text-decoration-color: #6b6b72;
+  text-underline-offset: 3px;
+  cursor: pointer;
+}
+
+.text-button:hover {
+  color: var(--lime);
+}
+
+.text-button:disabled {
+  opacity: 0.5;
+  cursor: default;
+}

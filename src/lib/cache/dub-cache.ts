@@ -30,11 +30,15 @@ export interface DubCacheStore {
 
 /** Bump when the translation prompt or voices change, to invalidate old entries. */
 const CACHE_VERSION = "v2";
+// Edge audio made before 2026-12-24 may mispronounce "buni", "chunki" and
+// similar words. Remaking it is free, unlike the natural (VoiceLab) voices.
+const EDGE_CACHE_VERSION = "v3";
 
 export function dubCacheKey(voice: string, originalText: string): string {
   const normalized = originalText.replace(/\s+/g, " ").trim().toLowerCase();
+  const version = voice.startsWith("edge") ? EDGE_CACHE_VERSION : CACHE_VERSION;
   return createHash("sha256")
-    .update(`${CACHE_VERSION}|${voice}|${normalized}`)
+    .update(`${version}|${voice}|${normalized}`)
     .digest("hex")
     .slice(0, 40);
 }
