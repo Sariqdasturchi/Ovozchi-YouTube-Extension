@@ -14,44 +14,42 @@ export function PremiumPrice({
 }) {
   const [year, setYear] = useState(false);
   const tab = (active: boolean) =>
-    `min-h-11 flex-1 rounded-[10px] px-3.5 text-[15px] font-semibold whitespace-nowrap ${
-      active ? "bg-white text-forest" : "text-white hover:bg-white/10"
+    `min-h-[50px] flex-1 rounded-full px-3 text-base font-extrabold whitespace-nowrap transition-colors md:px-5 ${
+      active ? "bg-ground text-white" : "hover:bg-ground/10"
     }`;
 
   return (
     <>
-      <div className="flex flex-wrap items-center justify-between gap-3.5">
-        <h3 className="text-[22px] font-semibold">Premium</h3>
-        <div
-          role="group"
-          aria-label="Tölov davri"
-          className="flex gap-1 rounded-[14px] bg-leaf-dark p-1 max-sm:w-full"
-        >
-          <button
-            type="button"
-            aria-pressed={!year}
-            onClick={() => setYear(false)}
-            className={tab(!year)}
-          >
-            Oylik
-          </button>
-          <button
-            type="button"
-            aria-pressed={year}
-            onClick={() => setYear(true)}
-            className={tab(year)}
-          >
-            Yillik, 2 oy bepul
-          </button>
-        </div>
-      </div>
-      <div aria-live="polite">
-        <p className="text-[40px] leading-[1.05] font-bold tracking-[-0.04em] whitespace-nowrap md:text-[52px]">
+      <h3 className="relative text-2xl font-extrabold">Premium</h3>
+      <div aria-live="polite" className="relative">
+        <p className="text-[clamp(44px,14vw,56px)] leading-none font-black tracking-[-0.035em] whitespace-nowrap md:text-[clamp(56px,5.8vw,84px)]">
           {year ? yearly : monthly}
         </p>
-        <p className="mt-2">
+        <p className="mt-2.5">
           {year ? `yiliga, oyiga taxminan ${yearlyPerMonth}` : "oyiga"}
         </p>
+      </div>
+      <div
+        role="group"
+        aria-label="Tölov davri"
+        className="relative flex gap-1 rounded-full border-2 border-ground p-[5px] md:max-w-[374px]"
+      >
+        <button
+          type="button"
+          aria-pressed={!year}
+          onClick={() => setYear(false)}
+          className={tab(!year)}
+        >
+          Oylik
+        </button>
+        <button
+          type="button"
+          aria-pressed={year}
+          onClick={() => setYear(true)}
+          className={tab(year)}
+        >
+          Yillik, 2 oy bepul
+        </button>
       </div>
     </>
   );

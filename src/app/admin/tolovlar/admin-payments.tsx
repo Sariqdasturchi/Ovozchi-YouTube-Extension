@@ -82,7 +82,7 @@ export function AdminPayments() {
           onChange={(e) => setToken(e.target.value)}
           placeholder="ADMIN_TOKEN"
           autoComplete="current-password"
-          className="h-10 min-w-0 flex-1 rounded-lg border border-white/10 bg-white/[0.03] px-3 text-sm"
+          className="h-10 min-w-0 flex-1 rounded-full border border-white/10 bg-white/[0.03] px-3 text-sm"
         />
         <select
           value={status}
@@ -90,7 +90,7 @@ export function AdminPayments() {
             setStatus(e.target.value);
             void load(e.target.value);
           }}
-          className="h-10 rounded-lg border border-white/10 bg-[#18181B] px-3 text-sm"
+          className="h-10 rounded-full border border-white/10 bg-panel px-3 text-sm"
         >
           <option value="pending">Kutilmoqda</option>
           <option value="paid">Tölangan</option>
@@ -99,7 +99,7 @@ export function AdminPayments() {
         </select>
         <button
           type="submit"
-          className="h-10 rounded-lg bg-[#309B42] px-4 text-sm font-semibold hover:bg-[#43B856]"
+          className="h-10 rounded-full bg-lime text-ground px-4 text-sm font-semibold hover:bg-lime-hover"
         >
           Yangilaş
         </button>
@@ -108,15 +108,15 @@ export function AdminPayments() {
       <button
         type="button"
         onClick={() => void setupBot()}
-        className="h-9 rounded-lg border border-white/15 px-3 text-sm hover:bg-white/5"
+        className="h-9 rounded-full border border-white/15 px-3 text-sm hover:bg-white/5"
       >
         Telegram botni ulaş
       </button>
 
-      {message && <p className="text-sm text-zinc-300">{message}</p>}
+      {message && <p className="text-sm text-body">{message}</p>}
 
       {orders && orders.length === 0 && (
-        <p className="text-sm text-zinc-500">Buyurtma yöq.</p>
+        <p className="text-sm text-soft">Buyurtma yöq.</p>
       )}
 
       {orders && orders.length > 0 && (
@@ -127,12 +127,12 @@ export function AdminPayments() {
                 <div className="font-semibold">
                   #{o.id} · {formatUzs(o.amountUzs)} · {o.product}
                   {o.claimedAt && o.status === "pending" && (
-                    <span className="ml-2 rounded-full bg-amber-500/20 px-2 py-0.5 text-xs text-amber-300">
+                    <span className="ml-2 rounded-full bg-lime/15 px-2 py-0.5 text-xs text-lime">
                       Töladim deb belgiladi
                     </span>
                   )}
                 </div>
-                <div className="text-xs text-zinc-500">
+                <div className="text-xs text-soft">
                   {o.email || "—"} · {new Date(o.createdAt).toLocaleString("uz-UZ")} · {o.status}
                 </div>
               </div>
@@ -142,7 +142,7 @@ export function AdminPayments() {
                     type="button"
                     disabled={busy === o.id}
                     onClick={() => void act(o.id, "confirm")}
-                    className="h-9 rounded-lg bg-[#309B42] px-3 font-semibold hover:bg-[#43B856] disabled:opacity-50"
+                    className="h-9 rounded-full bg-lime text-ground px-3 font-semibold hover:bg-lime-hover disabled:opacity-50"
                   >
                     Tasdiqlaş
                   </button>
@@ -150,7 +150,7 @@ export function AdminPayments() {
                     type="button"
                     disabled={busy === o.id}
                     onClick={() => void act(o.id, "cancel")}
-                    className="h-9 rounded-lg border border-white/15 px-3 hover:bg-white/5 disabled:opacity-50"
+                    className="h-9 rounded-full border border-white/15 px-3 hover:bg-white/5 disabled:opacity-50"
                   >
                     Bekor
                   </button>

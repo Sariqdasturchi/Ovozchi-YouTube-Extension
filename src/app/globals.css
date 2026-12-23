@@ -7,23 +7,19 @@
 @theme inline {
   --color-background: var(--background);
   --color-foreground: var(--foreground);
-  --font-sans: var(--font-geologica), ui-sans-serif, system-ui, sans-serif;
-  --font-heading: var(--font-geologica), ui-sans-serif, system-ui, sans-serif;
-  --font-display: var(--font-unbounded), ui-sans-serif, system-ui, sans-serif;
+  --font-sans: var(--font-nunito), ui-sans-serif, system-ui, sans-serif;
+  --font-heading: var(--font-nunito), ui-sans-serif, system-ui, sans-serif;
 
-  /* Ovozchi ranglari */
-  --color-ground: #f4f7f1;
-  --color-ink: #0c1f13;
-  --color-body: #3b4f42;
-  --color-soft: #4b5e51;
-  --color-line: #c9d3c5;
-  --color-tint: #e3eddd;
-  --color-pale: #ddefd9;
-  --color-mint: #b9f0c5;
-  --color-leaf: #1e7a33;
-  --color-leaf-dark: #14592a;
-  --color-brand: #309b42;
-  --color-forest: #0c2415;
+  /* Ovozchi ranglari: qora, oq, laym va betaraf kulranglar */
+  --color-ground: #0b0b0c;
+  --color-panel: #17171a;
+  --color-panel-hover: #232327;
+  --color-line: #2a2a2e;
+  --color-ink: #ffffff;
+  --color-body: #d4d4d8;
+  --color-soft: #b4b4ba;
+  --color-lime: #c6f432;
+  --color-lime-hover: #d7fa66;
 
   --color-ring: var(--ring);
   --color-input: var(--input);
@@ -48,24 +44,24 @@
 }
 
 :root {
-  --background: #f4f7f1;
-  --foreground: #0c1f13;
-  --card: #ffffff;
-  --card-foreground: #0c1f13;
-  --popover: #ffffff;
-  --popover-foreground: #0c1f13;
-  --primary: #1e7a33;
-  --primary-foreground: #ffffff;
-  --secondary: #e3eddd;
-  --secondary-foreground: #0c1f13;
-  --muted: #e3eddd;
-  --muted-foreground: #4b5e51;
-  --accent: #ddefd9;
-  --accent-foreground: #0c1f13;
-  --destructive: #b42318;
-  --border: #c9d3c5;
-  --input: #c9d3c5;
-  --ring: #309b42;
+  --background: #0b0b0c;
+  --foreground: #ffffff;
+  --card: #17171a;
+  --card-foreground: #ffffff;
+  --popover: #17171a;
+  --popover-foreground: #ffffff;
+  --primary: #c6f432;
+  --primary-foreground: #0b0b0c;
+  --secondary: #17171a;
+  --secondary-foreground: #ffffff;
+  --muted: #17171a;
+  --muted-foreground: #b4b4ba;
+  --accent: #232327;
+  --accent-foreground: #ffffff;
+  --destructive: #ff8a80;
+  --border: #2a2a2e;
+  --input: #2a2a2e;
+  --ring: #c6f432;
   --radius: 0.75rem;
 }
 
@@ -88,8 +84,12 @@
     cursor: pointer;
   }
   :focus-visible {
-    outline: 3px solid var(--color-brand);
+    outline: 3px solid var(--color-lime);
     outline-offset: 3px;
+  }
+  /* Laym va oq fonda laym halqa ko'rinmaydi. */
+  .on-light :focus-visible {
+    outline-color: var(--color-ground);
   }
   html:has(dialog[open]) {
     overflow: hidden;

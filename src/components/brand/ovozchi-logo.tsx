@@ -20,7 +20,7 @@ export function OvozchiLogo({
       className={className}
       aria-hidden="true"
     >
-      <rect width="64" height="64" rx="17" fill="#309B42" />
+      <rect width="64" height="64" rx="17" fill="#C6F432" />
       {BARS.map((bar) => (
         <rect
           key={bar.x}
@@ -29,7 +29,7 @@ export function OvozchiLogo({
           width={7.5}
           height={bar.h}
           rx={3.75}
-          fill="#FFFFFF"
+          fill="#0B0B0C"
         />
       ))}
     </svg>

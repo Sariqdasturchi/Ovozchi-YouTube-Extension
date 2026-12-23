@@ -5,7 +5,8 @@ import { Faq, type FaqItem } from "@/components/site/faq";
 import { SiteShell } from "@/components/site/shell";
 import { Steps } from "@/components/site/steps";
 import { InstallButton } from "@/components/site/install-button";
-import { BUTTON_SOFT, H2, WRAP } from "@/components/site/styles";
+import { BUTTON_SOFT, H1, H2, SECTION, WRAP } from "@/components/site/styles";
+import { WhiteBlock } from "@/components/site/white-block";
 import { LIMITS, PRODUCTS, formatUzs } from "@/lib/billing/plans";
 import { REFUND_RULE } from "@/lib/billing/refund";
 
@@ -69,9 +70,8 @@ const FAQ: FaqItem[] = [
   },
 ];
 
-const SECTION = `${WRAP} pt-16 md:pt-[clamp(64px,8vw,104px)]`;
-const CELL = "border-t border-line py-[18px] pr-4 text-left align-top";
-const PACK_BUTTON = `${BUTTON_SOFT} min-h-12! max-sm:w-full`;
+const CELL = "border-t border-line py-[18px] pr-4 md:py-6 text-left align-top";
+const PACK_BUTTON = `${BUTTON_SOFT} min-h-[52px]! text-[17px]!`;
 
 export default function PricingPage() {
   const buy = buyLink();
@@ -79,30 +79,25 @@ export default function PricingPage() {
 
   return (
     <SiteShell>
-      <div className={`${WRAP} pt-5 md:pt-[clamp(28px,4vw,56px)]`}>
-        <h1 className="text-[clamp(36px,10.4vw,54px)] leading-[1.02] font-bold tracking-[-0.05em] md:text-[clamp(48px,5.4vw,76px)]">
-          Har kuni bepul.
-          <br />
-          Tabiiy ovoz Premiumda.
+      <div className={`${WRAP} pt-6 md:pt-[clamp(28px,4vw,56px)]`}>
+        <h1 className={`${H1} mb-8 md:mb-[clamp(36px,4.2vw,60px)]`}>
+          Har kuni bepul.{" "}
+          <span className="block text-lime">Tabiiy ovoz Premiumda.</span>
         </h1>
-        <p className="mt-[18px] mb-8 max-w-[56ch] text-[17px] text-body md:mb-10 md:text-[19px]">
-          Avval bepul tinglab köring. Jonliroq ovoz kerak bölsa, Premiumga
-          ötasiz.
-        </p>
         <h2 className="sr-only">Tariflar</h2>
         <Plans />
       </div>
 
       <section className={SECTION}>
         <h2 className={`${H2} mb-6 md:mb-8`}>Tariflar farqi</h2>
-        <table className="w-full border-collapse text-[15px] md:text-lg">
+        <table className="w-full border-collapse text-[15px] md:text-xl">
           <thead>
             <tr>
               {["Imkoniyat", "Bepul", "Premium"].map((name, i) => (
                 <th
                   key={name}
                   scope="col"
-                  className={`pr-4 pb-4 text-left ${["font-medium text-soft", "font-semibold", "font-semibold text-leaf"][i]}`}
+                  className={`pr-4 pb-4 text-left ${["font-semibold text-soft", "font-extrabold", "font-extrabold text-lime"][i]}`}
                 >
                   {name}
                 </th>
@@ -112,11 +107,11 @@ export default function PricingPage() {
           <tbody>
             {COMPARISON.map((row) => (
               <tr key={row.label}>
-                <th scope="row" className={`${CELL} font-medium`}>
+                <th scope="row" className={`${CELL} font-semibold`}>
                   {row.label}
                 </th>
                 <td className={`${CELL} text-body`}>{row.free}</td>
-                <td className={`${CELL} font-semibold`}>{row.premium}</td>
+                <td className={`${CELL} font-extrabold`}>{row.premium}</td>
               </tr>
             ))}
           </tbody>
@@ -128,18 +123,18 @@ export default function PricingPage() {
         <p className="mt-3.5 mb-7 max-w-[60ch] text-body">
           Premium obunaçilar uçun. Daqiqalarning muddati yöq.
         </p>
-        <div className="grid gap-4 md:gap-5 lg:grid-cols-2">
+        <div className="border-b border-line">
           {packs.map((pack) => (
             <div
               key={pack.id}
-              className="flex flex-wrap items-center justify-between gap-4 rounded-3xl bg-white px-6 py-6 md:px-7"
+              className="flex flex-wrap items-center justify-between gap-x-9 gap-y-4 border-t border-line py-7"
             >
-              <div>
-                <h3 className="text-[30px] leading-[1.1] font-bold tracking-[-0.03em] whitespace-nowrap">
-                  {minutes(pack.extraNaturalSeconds)} daqiqa
-                </h3>
-                <p className="mt-1.5 text-body">{formatUzs(pack.priceUzs)}</p>
-              </div>
+              <h3 className="text-[32px] leading-[1.1] font-black tracking-[-0.03em] whitespace-nowrap max-sm:w-full md:text-[44px]">
+                {minutes(pack.extraNaturalSeconds)} daqiqa
+              </h3>
+              <p className="text-xl sm:ml-auto md:text-2xl">
+                {formatUzs(pack.priceUzs)}
+              </p>
               {buy.viaBot ? (
                 <a
                   href={buy.href}
@@ -159,10 +154,10 @@ export default function PricingPage() {
         </div>
       </section>
 
-      <section className={SECTION}>
-        <h2 className={`${H2} mb-7 md:mb-9`}>Tölov qanday ötadi</h2>
+      <WhiteBlock>
+        <h2 className={`${H2} mb-7 md:mb-12`}>Tölov qanday ötadi</h2>
         <Steps items={PAYMENT_STEPS} />
-      </section>
+      </WhiteBlock>
 
       <Faq items={FAQ} />
     </SiteShell>

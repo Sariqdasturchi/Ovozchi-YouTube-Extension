@@ -33,7 +33,7 @@ export function SendToDesktopButton({
 }
 
 const ROW =
-  "flex min-h-16 w-full items-center gap-3.5 rounded-2xl bg-white px-4 py-3 text-left hover:bg-tint";
+  "flex min-h-16 w-full items-center gap-3.5 rounded-3xl bg-panel-hover px-4 py-3 text-left hover:bg-line";
 
 export function SendToDesktopSheet() {
   const dialogRef = useRef<HTMLDialogElement>(null);
@@ -82,13 +82,13 @@ export function SendToDesktopSheet() {
       onClick={(e) => {
         if (e.target === e.currentTarget) close();
       }}
-      className="mx-auto mt-auto mb-0 w-full max-w-lg rounded-t-3xl bg-ground text-ink backdrop:bg-forest/70 sm:mb-6 sm:rounded-3xl motion-safe:open:animate-in motion-safe:open:slide-in-from-bottom-8 motion-safe:open:fade-in"
+      className="mx-auto mt-auto mb-0 w-full max-w-lg rounded-t-[34px] bg-panel text-ink backdrop:bg-black/75 sm:mb-6 sm:rounded-[34px] motion-safe:open:animate-in motion-safe:open:slide-in-from-bottom-8 motion-safe:open:fade-in"
     >
       <div className="px-5 pt-5 pb-[max(1.75rem,env(safe-area-inset-bottom))]">
         <div className="flex items-start justify-between gap-3">
           <h2
             id="send-sheet-title"
-            className="pt-1.5 text-2xl leading-tight font-semibold tracking-[-0.03em]"
+            className="pt-1.5 text-[26px] leading-tight font-black tracking-[-0.03em]"
           >
             Kompyuteringizda oçing
           </h2>
@@ -96,7 +96,7 @@ export function SendToDesktopSheet() {
             type="button"
             onClick={close}
             aria-label="Yopiş"
-            className="grid size-11 shrink-0 place-items-center rounded-[12px] bg-tint"
+            className="grid size-11 shrink-0 place-items-center rounded-full bg-panel-hover"
           >
             <X className="size-5" />
           </button>
@@ -113,11 +113,11 @@ export function SendToDesktopSheet() {
             rel="noopener noreferrer"
             className={ROW}
           >
-            <span className="grid size-10 shrink-0 place-items-center rounded-[12px] bg-leaf text-white">
+            <span className="grid size-10 shrink-0 place-items-center rounded-full bg-lime text-ground">
               <Send className="size-5" />
             </span>
             <span className="min-w-0 flex-1">
-              <span className="block text-base font-semibold">
+              <span className="block text-[17px] font-extrabold">
                 Telegram’ga yuboriş
               </span>
               <span className="block text-sm text-soft">
@@ -127,11 +127,11 @@ export function SendToDesktopSheet() {
           </a>
 
           <button type="button" onClick={copy} className={ROW}>
-            <span className="grid size-10 shrink-0 place-items-center rounded-[12px] bg-mint text-forest">
+            <span className="grid size-10 shrink-0 place-items-center rounded-full bg-white text-ground">
               {copied ? <Check className="size-5" /> : <Copy className="size-5" />}
             </span>
             <span className="min-w-0 flex-1">
-              <span role="status" className="block text-base font-semibold">
+              <span role="status" className="block text-[17px] font-extrabold">
                 {copied ? "Nusxalandi" : "Havolani nusxalaş"}
               </span>
               <span className="block truncate text-sm text-soft">{host}</span>
@@ -140,11 +140,11 @@ export function SendToDesktopSheet() {
 
           {canShare && (
             <button type="button" onClick={share} className={ROW}>
-              <span className="grid size-10 shrink-0 place-items-center rounded-[12px] bg-tint text-forest">
+              <span className="grid size-10 shrink-0 place-items-center rounded-full bg-white text-ground">
                 <Share2 className="size-5" />
               </span>
               <span className="min-w-0 flex-1">
-                <span className="block text-base font-semibold">
+                <span className="block text-[17px] font-extrabold">
                   Boşqa ilova orqali ulaşiş
                 </span>
                 <span className="block text-sm text-soft">

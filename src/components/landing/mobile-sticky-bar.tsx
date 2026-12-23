@@ -15,7 +15,7 @@ export function MobileStickyBar() {
       const atFooter =
         footer !== null &&
         footer.getBoundingClientRect().bottom < window.innerHeight + 120;
-      setShow(window.scrollY > 560 && !atFooter);
+      setShow(window.scrollY > 620 && !atFooter);
     };
     onScroll();
     window.addEventListener("scroll", onScroll, { passive: true });

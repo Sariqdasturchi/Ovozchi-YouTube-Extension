@@ -1,71 +1,38 @@
 "use client";
 
-import { memo, useEffect, useRef, useState } from "react";
-import Image from "next/image";
+import { useEffect, useRef, useState } from "react";
 import { Pause, Play } from "lucide-react";
 import { VOICE_SAMPLES } from "@/components/landing/voice-samples";
+import { Scene } from "@/components/scene/scene";
+import type { VoiceState } from "@/components/scene/shared";
+import { LIGHT } from "@/components/site/styles";
 
-/** Ovozchi yoqilgunga qadar o'tgan ustunlar: bu yerda faqat asl ovoz bor. */
-const LEAD_BARS = 26;
-const TOTAL_BARS = LEAD_BARS + VOICE_SAMPLES[0].peaks.length;
-/** Hali hech narsa ijro etilmaganda ko'rsatkich turadigan ustun. */
-const IDLE_BAR = 50;
+/** Hali hech narsa ijro etilmaganda to'lqin shu joygacha bo'yalgan turadi. */
+const IDLE_PROGRESS = 0.36;
+/** Tabiiy ovoz qora: laym fonda turadi. */
+const NATURAL = 2;
 
-/** Asl ovoz to'lqini bezak: Ovozchi yoqilgach pasayadi. */
-const ORIGINAL_BARS = Array.from({ length: TOTAL_BARS }, (_, i) => {
-  const wave =
-    0.35 + 0.65 * Math.abs(Math.sin(i * 0.71 + 1) * Math.cos(i * 0.23 + 2));
-  return Math.round((i < LEAD_BARS ? wave : 0.15 * wave + 0.04) * 100);
-});
+const STILLS = ["voice-sardor.webp", "voice-madina.webp", "voice-tabiiy.webp"];
 
-const Lane = memo(function Lane({
-  label,
-  bars,
-  played,
-  variant,
-}: {
-  label: string;
-  bars: number[];
-  played: number;
-  variant: "original" | "uzbek";
-}) {
-  const uzbek = variant === "uzbek";
-  const color = (i: number) => {
-    if (uzbek && i < LEAD_BARS) return "bg-[#2F5039]";
-    if (i < played) return uzbek ? "bg-[#6FE38B]" : "bg-[#D6E3D9]";
-    return uzbek ? "bg-[#35774A]" : "bg-[#5F7867]";
-  };
-  return (
-    <div className="flex items-center gap-2.5 md:gap-5">
-      <span
-        className={`w-[68px] shrink-0 text-[13px] md:w-28 md:text-[15px] ${uzbek ? "text-[#8CEBA3]" : "text-[#B5C8BA]"}`}
-      >
-        {label}
-      </span>
-      <div
-        aria-hidden="true"
-        className={`flex min-w-0 flex-1 items-center gap-0.5 md:gap-[3px] ${uzbek ? "h-14 md:h-[76px]" : "h-10 md:h-[52px]"}`}
-      >
-        {bars.map((height, i) => (
-          <span
-            key={i}
-            className={`min-w-0 flex-1 rounded-[3px] max-md:odd:hidden ${color(i)}`}
-            style={{ height: `${height}%` }}
-          />
-        ))}
-      </div>
-    </div>
-  );
-});
+function wordsOf(voice: number, line: number) {
+  return VOICE_SAMPLES[voice].lines[line].split(" ");
+}
 
 export function VoiceStage() {
   const [voice, setVoice] = useState(0);
   const [playing, setPlaying] = useState(false);
   const [failed, setFailed] = useState(false);
-  /** Ijro qilingan ustunlar soni; null: hali boshlanmagan yoki tugagan. */
-  const [bar, setBar] = useState<number | null>(null);
   const [line, setLine] = useState(0);
+  /** Aytib bo'lingan so'zlar soni. */
+  const [spoken, setSpoken] = useState(() =>
+    Math.ceil(wordsOf(0, 0).length * IDLE_PROGRESS)
+  );
   const audioRef = useRef<HTMLAudioElement | null>(null);
+  const sceneState = useRef<VoiceState>({
+    voice: 0,
+    progress: IDLE_PROGRESS,
+    playing: false,
+  });
 
   useEffect(() => () => audioRef.current?.pause(), []);
 
@@ -75,9 +42,20 @@ export function VoiceStage() {
     const tick = () => {
       const audio = audioRef.current;
       if (audio && audio.duration > 0) {
-        const progress = audio.currentTime / audio.duration;
-        setBar(Math.round(LEAD_BARS + progress * (TOTAL_BARS - LEAD_BARS)));
-        setLine(audio.currentTime >= VOICE_SAMPLES[voice].secondLineAt ? 1 : 0);
+        const { currentTime, duration } = audio;
+        const { secondLineAt } = VOICE_SAMPLES[voice];
+        const second = currentTime >= secondLineAt;
+        const from = second ? secondLineAt : 0;
+        const to = second ? duration : secondLineAt;
+        const words = wordsOf(voice, second ? 1 : 0).length;
+        sceneState.current.progress = currentTime / duration;
+        setLine(second ? 1 : 0);
+        setSpoken(
+          Math.min(
+            words,
+            Math.floor(((currentTime - from) / (to - from)) * words) + 1
+          )
+        );
       }
       frame = requestAnimationFrame(tick);
     };
@@ -85,144 +63,127 @@ export function VoiceStage() {
     return () => cancelAnimationFrame(frame);
   }, [playing, voice]);
 
-  const toggle = async (index: number) => {
-    let audio = audioRef.current;
-    if (audio && index === voice && playing) {
-      audio.pause();
-      setPlaying(false);
-      return;
-    }
+  const stop = () => {
+    sceneState.current.playing = false;
+    setPlaying(false);
+  };
 
-    const resume = audio !== null && index === voice && bar !== null;
-    if (!resume) {
+  const start = async (index: number) => {
+    let audio = audioRef.current;
+    const resume = audio !== null && index === voice && !audio.ended;
+    if (!audio || !resume) {
       audio?.pause();
       audio = new Audio(VOICE_SAMPLES[index].src);
       audio.onended = () => {
-        setPlaying(false);
-        setBar(null);
-        setLine(0);
+        sceneState.current.progress = 1;
+        stop();
       };
       audioRef.current = audio;
+      sceneState.current.voice = index;
+      sceneState.current.progress = 0;
       setVoice(index);
-      setBar(LEAD_BARS);
       setLine(0);
+      setSpoken(0);
     }
 
+    sceneState.current.playing = true;
     setFailed(false);
     setPlaying(true);
     try {
-      await audio!.play();
+      await audio.play();
     } catch {
       // Boshqa ovoz bosilganda oldingi play() ham shu yerga tushadi.
       if (audioRef.current !== audio) return;
-      setPlaying(false);
-      setBar(null);
+      audioRef.current = null;
+      stop();
       setFailed(true);
     }
   };
 
-  const sample = VOICE_SAMPLES[voice];
-  const played = bar ?? IDLE_BAR;
-  const uzbekBars = [
-    ...Array.from({ length: LEAD_BARS }, () => 4),
-    ...sample.peaks,
-  ];
+  const toggle = (index: number) => {
+    if (playing && index === voice) {
+      audioRef.current?.pause();
+      stop();
+    } else {
+      void start(index);
+    }
+  };
+
+  const natural = voice === NATURAL;
+  const Icon = playing ? Pause : Play;
 
   return (
-    <section
-      aria-label="Ovoz namunalari"
-      className="rounded-[22px] bg-forest p-3.5 text-white md:rounded-[32px] md:p-7"
-    >
-      <div className="flex flex-col gap-5 lg:flex-row lg:gap-7">
-        <div className="relative aspect-[4/3] min-w-0 max-[380px]:aspect-square overflow-hidden rounded-2xl bg-brand sm:aspect-[16/9] lg:aspect-auto lg:min-h-[400px] lg:flex-[2_1_0] lg:rounded-[20px]">
-          <p
-            aria-hidden="true"
-            className="absolute top-[18px] left-[18px] text-[38px] leading-none font-bold tracking-[-0.04em] text-[#06250F] max-[380px]:text-[32px] sm:text-[56px] lg:top-[34px] lg:left-9 lg:text-[76px]"
-          >
-            {sample.title[0]}
-            <br />
-            {sample.title[1]}
-          </p>
-          <Image
-            src="/demo/presenter.png"
-            alt="Videodagi boşlovçi"
-            width={520}
-            height={520}
-            sizes="(min-width: 1024px) 420px, 60vw"
-            loading="eager"
-            className="absolute right-[-14px] bottom-0 aspect-square h-[88%] w-auto object-contain object-bottom lg:h-[96%]"
-          />
-          <p className="absolute inset-x-3 bottom-3 lg:inset-x-7 lg:bottom-6">
-            <span className="inline-block rounded-[10px] bg-[#06130B] px-3 py-2 text-[15px] leading-[1.35] lg:px-4 lg:py-2.5 lg:text-xl">
-              {sample.lines[line]}
-            </span>
-          </p>
-        </div>
-
-        <div className="flex min-w-0 flex-col gap-2.5 lg:flex-[1_1_0]">
-          <h2 className="mb-1.5 text-[22px] leading-[1.2] font-semibold tracking-[-0.02em] md:text-[26px]">
-            Ovozni özingiz eşitib tanlang
-          </h2>
-          {VOICE_SAMPLES.map((item, i) => {
-            const selected = voice === i;
-            const active = selected && playing;
-            const Icon = active ? Pause : Play;
-            return (
-              <button
-                key={item.id}
-                type="button"
-                onClick={() => void toggle(i)}
-                aria-label={`${item.name}: ${active ? "töxtatiş" : "eşitiş"}`}
-                className={`flex min-h-[72px] w-full flex-auto items-center gap-3.5 rounded-[14px] px-4 py-3 text-left transition-colors ${
-                  selected
-                    ? "bg-[#DDF7E3] text-forest"
-                    : "bg-[#1A3825] text-white hover:bg-[#224730]"
-                }`}
-              >
-                <span
-                  className={`grid size-9 shrink-0 place-items-center rounded-full text-white ${selected ? "bg-leaf" : "bg-[#33583F]"}`}
-                >
-                  <Icon className="size-4 fill-current" aria-hidden="true" />
-                </span>
-                <span>
-                  <span className="block text-lg leading-tight font-semibold">
-                    {item.name}
-                  </span>
-                  <span className="block text-[15px] leading-[1.35]">
-                    {item.note}
-                  </span>
-                </span>
-              </button>
-            );
-          })}
-          <p role="status" className="text-[15px] text-[#FFD9A8] empty:hidden">
-            {failed ? "Ovoz yuklanmadi. Internetni tekşirib, qayta bosing." : ""}
-          </p>
-        </div>
-      </div>
-
-      <div className="relative mt-[22px] flex flex-col gap-1 md:mt-[30px]">
-        <Lane
-          label="Asl ovoz"
-          bars={ORIGINAL_BARS}
-          played={played}
-          variant="original"
+    <div>
+      <div className="relative h-[420px] overflow-hidden rounded-t-[30px] bg-panel md:h-[clamp(460px,43vw,620px)] md:rounded-t-[44px]">
+        <Scene
+          name="ocean"
+          still="ocean.webp"
+          stillMobile="ocean-mobil.webp"
+          alt="Okean ustida quyoş, namuna video"
         />
-        <Lane label="Özbekça" bars={uzbekBars} played={played} variant="uzbek" />
-        <div
-          aria-hidden="true"
-          className="pointer-events-none absolute inset-y-0 right-0 left-[78px] md:left-[132px]"
-        >
-          <span
-            className="absolute inset-y-0 w-0.5 bg-white"
-            style={{ left: `${Math.min(99.8, (played / TOTAL_BARS) * 100)}%` }}
-          />
-        </div>
+        <div className="absolute inset-0 bg-linear-to-t from-ground/95 via-ground/70 via-35% to-transparent to-70%" />
+        <p className="absolute inset-x-5 bottom-6 max-w-[1180px] text-[27px] leading-[1.14] font-black tracking-[-0.03em] md:inset-x-12 md:bottom-11 md:text-[clamp(34px,3.5vw,50px)]">
+          {wordsOf(voice, line).map((word, i) => (
+            <span
+              key={`${voice}-${line}-${i}`}
+              className={`transition-colors duration-200 ${i < spoken ? "text-white" : "text-[#8c8c93]"}`}
+            >
+              {word}{" "}
+            </span>
+          ))}
+        </p>
       </div>
-      <p className="mt-3.5 text-sm text-[#B5C8BA] md:ml-[132px] md:text-base">
-        Ovozchi yoqilgaç asl ovoz pasayadi, özbekça ovoz öşa joydan davom
-        etadi.
+
+      <div
+        className={`flex flex-col items-center gap-4 rounded-b-[30px] px-5 py-[22px] transition-colors duration-300 md:flex-row md:justify-between md:gap-10 md:rounded-b-[44px] md:px-12 md:py-9 ${natural ? `${LIGHT} bg-lime` : "bg-panel text-white"}`}
+      >
+        <button
+          type="button"
+          onClick={() => toggle(voice)}
+          aria-label={`${VOICE_SAMPLES[voice].name}: ${playing ? "töxtatiş" : "eşitiş"}`}
+          className={`grid size-[76px] shrink-0 place-items-center rounded-full transition-transform hover:scale-105 max-md:order-last md:size-[104px] ${natural ? "bg-ground text-lime" : "bg-lime text-ground"}`}
+        >
+          <Icon
+            aria-hidden="true"
+            className="size-8 fill-current md:size-[42px]"
+          />
+        </button>
+        <Scene
+          name="voice"
+          still={STILLS[voice]}
+          alt=""
+          voice={sceneState}
+          className="relative aspect-[2.15] w-full max-w-[760px] min-w-0 md:flex-1"
+          stillClassName="object-contain"
+        />
+        <p className="text-base leading-[1.45] max-lg:hidden lg:w-[200px] lg:text-[17px]">
+          Tölqin haqiqiy yozuvdan yasalgan.
+        </p>
+      </div>
+
+      <div
+        role="group"
+        aria-label="Ovozlar"
+        className="mt-3 flex gap-1.5 rounded-[38px] bg-panel p-1.5 md:mt-4 md:rounded-[48px]"
+      >
+        {VOICE_SAMPLES.map((sample, i) => (
+          <button
+            key={sample.id}
+            type="button"
+            onClick={() => toggle(i)}
+            aria-pressed={voice === i}
+            className={`flex min-h-16 min-w-0 flex-1 items-center justify-center gap-3 rounded-[32px] px-2 text-left transition-colors md:min-h-[84px] md:rounded-[42px] md:px-7 xl:justify-between ${voice === i ? "bg-white text-ground" : "hover:bg-panel-hover"}`}
+          >
+            <span className="text-[17px] leading-tight font-extrabold tracking-[-0.02em] md:text-[22px]">
+              {sample.name}
+            </span>
+            <span className="text-base max-xl:hidden">{sample.note}</span>
+          </button>
+        ))}
+      </div>
+      <p role="status" className="mt-4 text-lime empty:hidden">
+        {failed ? "Ovoz yuklanmadi. Internetni tekşirib, qayta bosing." : ""}
       </p>
-    </section>
+    </div>
   );
 }

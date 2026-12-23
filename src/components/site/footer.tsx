@@ -1,10 +1,10 @@
 import Link from "next/link";
-import { OvozchiLogo } from "@/components/brand/ovozchi-logo";
-import { WRAP } from "@/components/site/styles";
+import { InstallButton } from "@/components/site/install-button";
+import { BUTTON_DARK, LIGHT, WRAP } from "@/components/site/styles";
 import { CONTACT } from "@/lib/constants";
 
 const LINK =
-  "inline-flex min-h-11 items-center break-all text-[#C9DBCD] hover:text-white";
+  "inline-flex min-h-11 items-center font-bold break-all underline-offset-4 hover:underline";
 
 function Column({
   title,
@@ -17,7 +17,7 @@ function Column({
 }) {
   return (
     <div id={id} className="flex scroll-mt-8 flex-col items-start">
-      <h2 className="font-semibold text-white">{title}</h2>
+      <h2 className="sr-only">{title}</h2>
       {children}
     </div>
   );
@@ -25,21 +25,34 @@ function Column({
 
 export function SiteFooter() {
   return (
-    <footer className="bg-forest text-[#C9DBCD]">
-      <div className={`${WRAP} pt-14 pb-9`}>
-        <div className="flex flex-wrap justify-between gap-x-[72px] gap-y-9">
-          <div className="flex flex-[1_1_260px] flex-col gap-3">
-            <span className="inline-flex min-h-11 items-center gap-2.5 text-white">
-              <OvozchiLogo size={36} />
-              <span className="font-display text-lg font-semibold tracking-[-0.02em]">
-                Ovozchi
-              </span>
-            </span>
-            <p className="max-w-[300px]">
-              YouTube videolarini özbek tilida tinglaş uçun brauzer
-              kengaytmasi.
-            </p>
-          </div>
+    <footer
+      className={`${LIGHT} rounded-t-[34px] bg-lime md:rounded-t-[56px]`}
+    >
+      <div className={`${WRAP} pt-14 pb-10 md:pt-[clamp(64px,7vw,100px)]`}>
+        <p className="mb-7 text-[clamp(52px,16.4vw,96px)] leading-[0.94] font-black tracking-[-0.035em] md:mb-11 md:text-[clamp(88px,10.2vw,148px)]">
+          Dunyo özbekça gapiradi
+        </p>
+        <InstallButton className={BUTTON_DARK}>
+          Chrome’ga bepul qöşiş
+        </InstallButton>
+
+        <div className="mt-[60px] flex flex-wrap justify-between gap-x-14 gap-y-7 border-t-2 border-ground pt-7 md:mt-[clamp(64px,7.6vw,110px)]">
+          <Column title="Aloqa" id="aloqa">
+            <a
+              href={CONTACT.telegramUrl}
+              target="_blank"
+              rel="noopener noreferrer"
+              className={LINK}
+            >
+              Telegram: {CONTACT.telegramLabel}
+            </a>
+            <a href={CONTACT.phoneHref} className={LINK}>
+              {CONTACT.phoneLabel}
+            </a>
+            <a href={`mailto:${CONTACT.email}`} className={LINK}>
+              {CONTACT.email}
+            </a>
+          </Column>
           <Column title="Mahsulot">
             <Link href="/#qanday-ishlaydi" className={LINK}>
               Qanday işlaydi
@@ -62,26 +75,10 @@ export function SiteFooter() {
               Pulni qaytariş
             </Link>
           </Column>
-          <Column title="Aloqa" id="aloqa">
-            <a
-              href={CONTACT.telegramUrl}
-              target="_blank"
-              rel="noopener noreferrer"
-              className={LINK}
-            >
-              Telegram: {CONTACT.telegramLabel}
-            </a>
-            <a href={CONTACT.phoneHref} className={LINK}>
-              {CONTACT.phoneLabel}
-            </a>
-            <a href={`mailto:${CONTACT.email}`} className={LINK}>
-              {CONTACT.email}
-            </a>
-          </Column>
+          <p className="pt-2.5 text-base max-md:w-full">
+            © 2026 Ovozchi. Özbekistonda yaratilgan.
+          </p>
         </div>
-        <p className="mt-10 border-t border-[#2A4733] pt-5 text-[15px] text-[#A9BFAF]">
-          © 2026 Ovozchi. Özbekistonda yaratilgan.
-        </p>
       </div>
     </footer>
   );

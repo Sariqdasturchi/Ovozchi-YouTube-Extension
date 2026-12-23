@@ -1,19 +1,13 @@
 import type { Metadata, Viewport } from "next";
 import { Analytics } from "@vercel/analytics/next";
-import { Geologica, Unbounded } from "next/font/google";
+import { Nunito } from "next/font/google";
 import { SITE_NAME, SITE_URL } from "@/lib/constants";
 import "./globals.css";
 
-const geologica = Geologica({
-  variable: "--font-geologica",
+// Harf uchlari yumaloq: logotipdagi ustunchalar bilan bir xil.
+const nunito = Nunito({
+  variable: "--font-nunito",
   subsets: ["latin", "latin-ext"],
-});
-
-// Faqat "Ovozchi" yozuvi uchun.
-const unbounded = Unbounded({
-  variable: "--font-unbounded",
-  subsets: ["latin"],
-  weight: "600",
 });
 
 const TITLE = "Ovozchi — YouTube videolarini real vaqtda özbek tilida tinglang";
@@ -21,8 +15,8 @@ const DESCRIPTION =
   "Xorijiy YouTube videolarini, yangilik, hujjatli film, sayohat va darslarni, siz körayotgan paytda özbek tilida ovozlaştiradigan bepul Chrome kengaytmasi.";
 
 export const viewport: Viewport = {
-  themeColor: "#F4F7F1",
-  colorScheme: "light",
+  themeColor: "#0B0B0C",
+  colorScheme: "dark",
   width: "device-width",
   initialScale: 1,
 };
@@ -103,11 +97,11 @@ export default function RootLayout({
   return (
     <html
       lang="uz"
-      className={`${geologica.variable} ${unbounded.variable} h-full antialiased motion-safe:scroll-smooth`}
+      className={`${nunito.variable} h-full antialiased motion-safe:scroll-smooth`}
     >
       <body
         suppressHydrationWarning
-        className="flex min-h-full flex-col text-[17px] leading-[1.55] selection:bg-leaf selection:text-white"
+        className="flex min-h-full flex-col text-[17px] leading-normal font-medium selection:bg-lime selection:text-ground md:text-lg"
       >
         {children}
         <Analytics />

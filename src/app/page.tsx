@@ -1,13 +1,23 @@
 import Link from "next/link";
-import { FeatureCards } from "@/components/landing/feature-cards";
+import { Details } from "@/components/landing/details";
+import { Languages } from "@/components/landing/languages";
 import { MobileStickyBar } from "@/components/landing/mobile-sticky-bar";
+import { Topics } from "@/components/landing/topics";
 import { VoiceStage } from "@/components/landing/voice-stage";
 import { Plans } from "@/components/pricing/plans";
+import { Scene } from "@/components/scene/scene";
 import { Faq, type FaqItem } from "@/components/site/faq";
 import { InstallButton } from "@/components/site/install-button";
 import { SiteShell } from "@/components/site/shell";
 import { Steps } from "@/components/site/steps";
-import { BUTTON_PRIMARY, H2, WRAP } from "@/components/site/styles";
+import {
+  BUTTON_PRIMARY,
+  H1,
+  H2,
+  SECTION,
+  WRAP,
+} from "@/components/site/styles";
+import { WhiteBlock } from "@/components/site/white-block";
 import {
   CHROME_WEB_STORE_URL,
   CONTACT,
@@ -131,8 +141,7 @@ const JSON_LD = {
   ],
 };
 
-const SECTION = `${WRAP} pt-[72px] md:pt-[clamp(72px,9vw,128px)]`;
-const SECTION_TITLE = `${H2} mb-6 md:mb-[clamp(28px,4vw,48px)]`;
+const SECTION_TITLE = `${H2} mb-7 md:mb-12`;
 
 export default function HomePage() {
   return (
@@ -142,60 +151,74 @@ export default function HomePage() {
         dangerouslySetInnerHTML={{ __html: JSON.stringify(JSON_LD) }}
       />
 
-      <div className="mx-auto w-full max-w-[1240px] pt-5 md:px-8 md:pt-[clamp(28px,4vw,56px)] lg:px-10">
-        <div className="mb-7 flex flex-col gap-5 px-5 md:mb-[clamp(32px,4vw,52px)] md:px-0 lg:flex-row lg:items-end lg:justify-between lg:gap-14">
-          <h1 className="text-[clamp(40px,11.8vw,60px)] leading-none font-bold tracking-[-0.05em] md:text-[clamp(56px,6.3vw,88px)] lg:flex-[1_1_620px]">
-            Xorijiy videolarni özbekça tinglang
+      {/* Globus sarlavha satri ostidan boshlanadi: header uning ustida turadi. */}
+      <section className="relative -mt-[76px] min-h-[760px] overflow-hidden pt-[76px] md:-mt-[92px] md:min-h-[clamp(720px,62.5vw,1000px)] md:pt-[92px]">
+        <Scene
+          name="globe"
+          still="globe.webp"
+          stillMobile="globe-mobil.webp"
+          alt="Tungi Yer koinotdan, şahar çiroqlari yonib turibdi"
+          eager
+          interactive
+          className="absolute inset-0 md:translate-y-[130px] xl:translate-y-6"
+        />
+        <div
+          className={`${WRAP} pointer-events-none relative pt-[26px] md:pt-[clamp(28px,3.6vw,52px)] [&_a]:pointer-events-auto [&_button]:pointer-events-auto`}
+        >
+          <h1 className={`${H1} max-w-[980px]`}>
+            Xorijiy videolarni <span className="text-lime">özbekça</span>{" "}
+            tinglang
           </h1>
-          <div
-            id="yuklab-olish"
-            className="flex scroll-mt-8 flex-col items-start gap-5 lg:flex-[0_1_380px]"
-          >
-            <p className="text-[17px] leading-normal text-body md:text-[19px]">
-              Yangiliklar, sayohat, hujjatli filmlar, darslar. Ovozchi YouTube
-              videosini siz körayotgan paytda özbekça ovozlaştiradi. Har kuni 30
-              daqiqa bepul.
-            </p>
-            <InstallButton className={`${BUTTON_PRIMARY} min-h-[58px]!`}>
+          <p className="mt-5 mb-[26px] max-w-[340px] text-[#e4e4e7] md:mt-8 md:mb-[34px] md:max-w-[460px] md:text-[19px]">
+            Ovozchi YouTube videosini siz körayotgan paytda özbekça
+            ovozlaştiradi. Har kuni 30 daqiqa bepul.
+          </p>
+          <div id="yuklab-olish" className="scroll-mt-8">
+            <InstallButton className={BUTTON_PRIMARY}>
               Chrome’ga bepul qöşiş
             </InstallButton>
-            <p className="-mt-2 text-[15px] text-soft md:hidden">
-              Ovozchi kompyuter brauzerida işlaydi. Havolani özingizga yuborib
-              qöying.
-            </p>
           </div>
         </div>
-        <div className="px-2.5 md:px-0">
-          <VoiceStage />
-        </div>
-      </div>
+      </section>
+
+      <section
+        id="ovozlar"
+        className={`${WRAP} scroll-mt-6 pt-[72px] md:pt-[clamp(80px,8.3vw,120px)]`}
+      >
+        <h2 className={SECTION_TITLE}>Bosing va eşiting</h2>
+        <VoiceStage />
+      </section>
+
+      <Languages />
 
       <section id="imkoniyatlar" className={SECTION}>
-        <h2 className={`${SECTION_TITLE} max-w-[760px]`}>
-          Subtitr öqimasdan tomoşa qiling
-        </h2>
-        <FeatureCards />
+        <h2 className={SECTION_TITLE}>Istagan mavzuda</h2>
+        <Topics />
       </section>
 
-      <section id="qanday-ishlaydi" className={SECTION}>
-        <h2 className={SECTION_TITLE}>Örnatiş uç qadam</h2>
-        <Steps items={DESKTOP_STEPS} className="max-md:hidden" />
-        <Steps items={MOBILE_STEPS} className="md:hidden" />
-      </section>
+      <WhiteBlock>
+        <Details />
+        <section
+          id="qanday-ishlaydi"
+          className="scroll-mt-6 pt-[76px] md:pt-[clamp(88px,9vw,130px)]"
+        >
+          <h2 className={SECTION_TITLE}>Örnatiş uç qadam</h2>
+          <Steps items={DESKTOP_STEPS} className="max-md:hidden" />
+          <Steps items={MOBILE_STEPS} className="md:hidden" />
+        </section>
+      </WhiteBlock>
 
-      <section className="mt-[72px] bg-tint md:mt-[clamp(72px,9vw,128px)]">
-        <div className={`${WRAP} py-14 md:py-[clamp(56px,7vw,96px)]`}>
-          <div className="mb-6 flex flex-wrap items-end justify-between gap-x-6 gap-y-2 md:mb-9">
-            <h2 className={H2}>Bepul boşlang</h2>
-            <Link
-              href="/narxlar"
-              className="inline-flex min-h-11 items-center font-semibold text-leaf underline underline-offset-4"
-            >
-              Tariflarni soliştiriş
-            </Link>
-          </div>
-          <Plans />
+      <section className={SECTION}>
+        <div className="mb-7 flex flex-wrap items-end justify-between gap-x-6 gap-y-2 md:mb-12">
+          <h2 className={H2}>Bepul boşlang</h2>
+          <Link
+            href="/narxlar"
+            className="inline-flex min-h-11 items-center font-bold text-lime underline underline-offset-4"
+          >
+            Tariflarni soliştiriş
+          </Link>
         </div>
+        <Plans />
       </section>
 
       <Faq items={FAQ} />
