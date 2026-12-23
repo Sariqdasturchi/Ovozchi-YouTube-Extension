@@ -4,12 +4,22 @@
     <meta charset="UTF-8" />
     <meta name="viewport" content="width=device-width, initial-scale=1.0" />
     <title>Ovozchi Premium</title>
+    <link rel="stylesheet" href="theme.css" />
     <link rel="stylesheet" href="pay.css" />
   </head>
   <body>
     <main class="wrap">
       <header>
-        <h1>Ovozchi Premium</h1>
+        <div class="brand">
+          <svg viewBox="0 0 64 64" width="40" height="40" aria-hidden="true">
+            <rect width="64" height="64" rx="17" fill="#C6F432" />
+            <rect x="17" y="15" width="7.5" height="34" rx="3.75" fill="#0B0B0C" />
+            <rect x="28" y="21" width="7.5" height="22" rx="3.75" fill="#0B0B0C" />
+            <rect x="39" y="26" width="7.5" height="12" rx="3.75" fill="#0B0B0C" />
+          </svg>
+          Ovozchi
+        </div>
+        <h1>Premium</h1>
         <p class="lead">Tabiiy özbek ovozi va qöşimça daqiqalar. Tölov Telegram bot orqali, istalgan Uzcard yoki Humo kartasidan.</p>
       </header>
 
@@ -28,10 +38,10 @@
           <span id="selected" class="muted"></span>
         </div>
         <div class="providers">
-          <button class="provider" type="button" data-provider="multicard" hidden disabled>Click · Payme · Uzum · Karta</button>
-          <button class="provider" type="button" data-provider="payme" hidden disabled>Payme</button>
-          <button class="provider" type="button" data-provider="click" hidden disabled>Click</button>
-          <button class="provider" type="button" data-provider="manual" hidden disabled>Telegram bot orqali tölaş</button>
+          <button class="provider button" type="button" data-provider="multicard" hidden disabled>Click · Payme · Uzum · Karta</button>
+          <button class="provider button" type="button" data-provider="payme" hidden disabled>Payme</button>
+          <button class="provider button" type="button" data-provider="click" hidden disabled>Click</button>
+          <button class="provider button" type="button" data-provider="manual" hidden disabled>Telegram bot orqali tölaş</button>
         </div>
       </section>
 
@@ -48,14 +58,14 @@
           <dt id="m-holder-label" hidden>Egasi</dt><dd id="m-holder" hidden></dd>
           <dt>Buyurtma</dt><dd id="m-order"></dd>
         </dl>
-        <a id="m-link" class="pay-link" target="_blank" rel="noopener" hidden>Tölov havolasini oçiş</a>
+        <a id="m-link" class="button white" target="_blank" rel="noopener" hidden>Tölov havolasini oçiş</a>
         <p id="m-note" class="muted" hidden></p>
         <div class="claim">
           <label class="file">
             <input id="receipt" type="file" accept="image/png,image/jpeg,image/webp" />
             <span id="receipt-name">Çek skrinşoti (ixtiyoriy)</span>
           </label>
-          <button id="claim" class="claim-btn" type="button">Töladim</button>
+          <button id="claim" class="button" type="button">Töladim</button>
         </div>
         <p class="muted"><span id="m-contact"></span></p>
       </section>

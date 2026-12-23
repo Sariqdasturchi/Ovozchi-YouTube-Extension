@@ -53,6 +53,20 @@ function ordinalToUz(n) {
   return /[aeiou]$/.test(words) ? `${words}nchi` : `${words}inchi`;
 }
 
+const ROMAN = { I: 1, V: 5, X: 10, L: 50, C: 100 };
+
+/** "XIX asr" -> "19-asr", so it is read as a number. @param {string} text */
+function romanCenturies(text) {
+  return text.replace(/\b([IVXLC]{1,6})[\s-]+(?=asr)/g, (_, roman) => {
+    const values = [...roman].map((ch) => ROMAN[ch]);
+    const total = values.reduce(
+      (sum, v, i) => sum + (v < (values[i + 1] ?? 0) ? -v : v),
+      0
+    );
+    return `${total}-`;
+  });
+}
+
 /** @param {string} text */
 function numbersToWords(text) {
   return text
@@ -126,6 +140,7 @@ function toCyrillic(text) {
  */
 export function prepareUzbekSpeechText(text, style = "ascii") {
   let out = String(text || "").replace(APOSTROPHES, "'");
+  out = romanCenturies(out);
   // IT atamalari: avval butun tokenlar (useState, Next.js, JSX), so'ng
   // camelCase bo'lingandan keyin qolgan so'zlar (first name, user).
   out = applyPronunciation(out);

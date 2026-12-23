@@ -29,7 +29,7 @@
     const promise = originalFetch.apply(this, args);
     try {
       const input = args[0];
-      const url = typeof input === "string" ? input : input && input.url;
+      const url = input && input.url ? input.url : String(input || "");
       if (isTimedTextUrl(url)) {
         promise
           .then((res) => res.clone().text())
@@ -41,6 +41,18 @@
     }
     return promise;
   };
+
+  /** Text of a finished request, whatever response type the player asked for. */
+  function responseText(xhr) {
+    if (xhr.responseType === "" || xhr.responseType === "text") {
+      return xhr.responseText;
+    }
+    if (xhr.responseType === "json") return JSON.stringify(xhr.response);
+    if (xhr.responseType === "arraybuffer") {
+      return new TextDecoder().decode(xhr.response);
+    }
+    return "";
+  }
 
   // --- XHR hook ---
   const originalOpen = XMLHttpRequest.prototype.open;
@@ -55,13 +67,7 @@
       if (isTimedTextUrl(url)) {
         this.addEventListener("load", () => {
           try {
-            const text =
-              this.responseType === "" || this.responseType === "text"
-                ? this.responseText
-                : typeof this.response === "string"
-                  ? this.response
-                  : "";
-            forward(url, text);
+            forward(url, responseText(this));
           } catch {
             // ignore
           }
@@ -73,14 +79,21 @@
     return originalSend.apply(this, args);
   };
 
-  let captionsWereOn = true;
+  // The viewer's own subtitle choice while ours is loaded:
+  // undefined = nothing to restore, null = subtitles were off.
+  let viewerTrack;
 
-  /** Turns on-screen subtitles off again if we were the ones who enabled them. */
+  /** Puts on-screen subtitles back the way the viewer had them. */
   function restoreCaptions() {
-    if (captionsWereOn) return;
-    captionsWereOn = true;
+    if (viewerTrack === undefined) return;
+    const track = viewerTrack;
+    viewerTrack = undefined;
     try {
       const player = document.getElementById("movie_player");
+      if (track) {
+        player.setOption("captions", "track", track);
+        return;
+      }
       player.setOption("captions", "track", {});
       player.unloadModule("captions");
     } catch {
@@ -125,12 +138,16 @@
       }
 
       const track = pickTrack(tracks);
-      let wasOn = false;
-      try {
-        const current = player.getOption("captions", "track");
-        wasOn = Boolean(current && current.languageCode);
-      } catch {
-        wasOn = false;
+      // A second request before the first is restored must not mistake our
+      // track for the viewer's.
+      if (viewerTrack === undefined) {
+        viewerTrack = null;
+        try {
+          const current = player.getOption("captions", "track");
+          if (current && current.languageCode) viewerTrack = current;
+        } catch {
+          // captions module is not loaded: subtitles are off
+        }
       }
 
       try {
@@ -143,8 +160,7 @@
         ...(track.kind ? { kind: track.kind } : {}),
       });
 
-      captionsWereOn = wasOn;
-      reply(true, { languageCode: track.languageCode, wasOn });
+      reply(true, { languageCode: track.languageCode });
     } catch (err) {
       reply(false, { reason: String(err && err.message ? err.message : err) });
     }

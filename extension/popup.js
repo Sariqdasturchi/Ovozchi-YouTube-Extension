@@ -1,100 +1,220 @@
-const statusEl = document.getElementById("status");
-const voiceSelect = document.getElementById("voice-select");
-const duckingInput = document.getElementById("ducking");
-const duckingValueEl = document.getElementById("ducking-value");
+const byId = (id) => document.getElementById(id);
+
+const nowEl = byId("now");
+const nowText = byId("now-text");
+const nowButton = byId("now-button");
+const voiceInputs = [...document.querySelectorAll('input[name="voice"]')];
+const duckingInput = byId("ducking");
+const duckingValueEl = byId("ducking-value");
+const planBadge = byId("plan-badge");
+const quotaText = byId("quota-text");
+const quotaBar = byId("quota-bar");
+const quotaFill = byId("quota-fill");
+const messageEl = byId("message");
+const accountEmail = byId("account-email");
+const authButton = byId("auth-button");
+const upgradeLink = byId("upgrade-link");
 
 const DEFAULT_VOICE = "edge-male";
 
-function fallbackVoice(voice) {
-  return String(voice || "").endsWith("female") ? "edge-female" : "edge-male";
+/** Fon skriptiga xabar yuboradi; javob bo'lmasa null qaytadi. */
+function send(message) {
+  return new Promise((resolve) => {
+    chrome.runtime.sendMessage(message, (response) => {
+      resolve(chrome.runtime.lastError ? null : response || null);
+    });
+  });
 }
 
-chrome.storage.sync.get(
-  { duckingVolume: 0.15, selectedVoice: DEFAULT_VOICE },
-  ({ duckingVolume, selectedVoice }) => {
-    const pct = Math.round(Number(duckingVolume) * 100);
-    duckingInput.value = String(pct);
-    duckingValueEl.textContent = `${pct}%`;
-    voiceSelect.value = selectedVoice || DEFAULT_VOICE;
-    if (!voiceSelect.value) voiceSelect.value = DEFAULT_VOICE;
-  }
-);
+function showMessage(text) {
+  messageEl.textContent = text || "";
+  messageEl.hidden = !text;
+}
 
-voiceSelect.addEventListener("change", () => {
-  chrome.storage.sync.set({ selectedVoice: voiceSelect.value });
-});
+// --- Ochiq varaq: foydalanuvchi keyin nima qilishini ko'rsatadi ---
 
-duckingInput.addEventListener("input", () => {
-  const pct = Number(duckingInput.value);
-  duckingValueEl.textContent = `${pct}%`;
-  chrome.storage.sync.set({ duckingVolume: pct / 100 });
-});
+function renderNow(text, { button = "", onClick = null, active = false } = {}) {
+  nowText.textContent = text;
+  nowEl.classList.toggle("active", active);
+  nowButton.hidden = !button;
+  nowButton.textContent = button;
+  nowButton.onclick = onClick;
+}
 
-chrome.runtime.sendMessage({ type: "OVOZCHI_HEALTH" }, (res) => {
-  if (!res || !res.ok) {
-    statusEl.textContent = "Server oflayn";
+async function loadNow() {
+  const [tab] = await chrome.tabs.query({ active: true, currentWindow: true });
+  // Manzil faqat ruxsat berilgan saytlarda (YouTube) ko'rinadi.
+  const url = (tab && tab.url) || "";
+  if (!url.startsWith("https://www.youtube.com/")) {
+    renderNow("YouTube'da istalgan videoni oçing, Ovozchi uni özbekça gapirtiradi.", {
+      button: "YouTube'ni oçiş",
+      onClick: () => {
+        chrome.tabs.create({ url: "https://www.youtube.com/" });
+        window.close();
+      },
+    });
     return;
   }
 
-  statusEl.textContent = "Server faol";
-  statusEl.classList.add("online");
+  const state = await new Promise((resolve) => {
+    chrome.tabs.sendMessage(tab.id, { type: "OVOZCHI_TAB_STATE" }, (response) => {
+      resolve(chrome.runtime.lastError ? null : response || null);
+    });
+  });
+  if (!state) {
+    // Varaq kengaytma o'rnatilishidan yoki yangilanishidan oldin ochilgan.
+    renderNow("Ovozchi bu sahifada işlaşi uçun uni bir marta yangilang.", {
+      button: "Sahifani yangilaş",
+      onClick: () => {
+        chrome.tabs.reload(tab.id);
+        window.close();
+      },
+    });
+  } else if (!state.hasVideo) {
+    renderNow("Endi istalgan videoni oçing.");
+  } else if (state.state === "active") {
+    renderNow("Video özbekça gapiryapti", { active: true });
+  } else if (state.state === "loading") {
+    renderNow("Dublyaj tayyorlanmoqda...");
+  } else {
+    renderNow("Videoning yuqori öng burçagidagi Ovozchi tugmasini bosing.");
+  }
+}
 
-  // Disable voices the server cannot provide, and move the user off them.
-  const voices = (res.data && res.data.voices) || {};
-  for (const option of voiceSelect.options) {
-    if (voices[option.value] === false) {
-      option.disabled = true;
-      option.textContent = `${option.textContent} — tez kunda`;
+// --- Ovoz va asl ovoz balandligi ---
+
+let savedVoice = DEFAULT_VOICE;
+let account = null; // /api/me javobi
+
+function isNatural(voice) {
+  return voice.startsWith("voicelab");
+}
+
+function canUseNatural() {
+  return !account || !account.enforced || account.plan === "premium";
+}
+
+/** Tanlangan ovoz hozir ishlamasa, amalda eshitiladigani ko'rsatiladi. */
+function renderVoice() {
+  const input = voiceInputs.find((el) => el.value === savedVoice);
+  const usable =
+    input && !input.disabled && (!isNatural(savedVoice) || canUseNatural());
+  const shown = usable
+    ? savedVoice
+    : savedVoice.endsWith("female")
+      ? "edge-female"
+      : DEFAULT_VOICE;
+  for (const el of voiceInputs) el.checked = el.value === shown;
+}
+
+for (const input of voiceInputs) {
+  input.addEventListener("change", () => {
+    if (isNatural(input.value) && !canUseNatural()) {
+      renderVoice();
+      showMessage("Tabiiy ovozlar Premium tarifida işlaydi.");
+      return;
     }
-  }
-  const selected = voiceSelect.options[voiceSelect.selectedIndex];
-  if (selected && selected.disabled) {
-    voiceSelect.value = fallbackVoice(selected.value);
-    chrome.storage.sync.set({ selectedVoice: voiceSelect.value });
-  }
+    showMessage("");
+    savedVoice = input.value;
+    chrome.storage.sync.set({ selectedVoice: savedVoice });
+  });
+}
+
+function renderDucking(pct) {
+  duckingValueEl.textContent = `${pct}%`;
+  duckingInput.style.setProperty(
+    "--fill",
+    `${(pct / Number(duckingInput.max)) * 100}%`
+  );
+}
+
+duckingInput.addEventListener("input", () => {
+  renderDucking(Number(duckingInput.value));
 });
+// Faqat qo'yib yuborilganda saqlanadi: chrome.storage.sync yozishni cheklaydi.
+duckingInput.addEventListener("change", () => {
+  chrome.storage.sync.set({ duckingVolume: Number(duckingInput.value) / 100 });
+});
+
+async function loadSettings() {
+  const stored = await chrome.storage.sync.get({
+    duckingVolume: 0.15,
+    selectedVoice: DEFAULT_VOICE,
+  });
+  const pct = Math.round(Number(stored.duckingVolume) * 100);
+  duckingInput.value = String(pct);
+  renderDucking(pct);
+  savedVoice = String(stored.selectedVoice || DEFAULT_VOICE);
+  renderVoice();
+}
+
+async function loadHealth() {
+  const res = await send({ type: "OVOZCHI_HEALTH" });
+  const voices = (res && res.ok && res.data && res.data.voices) || {};
+  for (const input of voiceInputs) {
+    if (voices[input.value] !== false) continue;
+    input.disabled = true;
+    input.closest(".voice").querySelector(".voice-note").textContent =
+      "Vaqtinça işlamayapti";
+  }
+  renderVoice();
+}
 
 // --- Tarif va kirish ---
 
-const planBadge = document.getElementById("plan-badge");
-const quotaText = document.getElementById("quota-text");
-const accountEmail = document.getElementById("account-email");
-const authButton = document.getElementById("auth-button");
-const upgradeLink = document.getElementById("upgrade-link");
 let signedIn = false;
 
 function minutes(seconds) {
   return Math.max(0, Math.floor(Number(seconds || 0) / 60));
 }
 
+function formatDate(value) {
+  const date = new Date(value);
+  const two = (n) => String(n).padStart(2, "0");
+  return `${two(date.getDate())}.${two(date.getMonth() + 1)}.${date.getFullYear()}`;
+}
+
+function renderBar(left, total) {
+  quotaBar.hidden = !(total > 0);
+  if (total > 0) {
+    quotaFill.style.width = `${Math.min(100, Math.max(0, (left / total) * 100))}%`;
+  }
+}
+
 function renderAccount(res) {
   if (!res || !res.ok || !res.data) {
-    quotaText.textContent = "Tarif ma'lumotini olib bölmadi.";
-    authButton.hidden = true;
+    quotaText.textContent =
+      "Serverga ulanib bölmadi. Internetni tekşirib, oynani qayta oçing.";
+    renderBar(0, 0);
     return;
   }
   const me = res.data;
+  account = me;
   signedIn = Boolean(me.signedIn);
   const premium = me.plan === "premium";
 
+  planBadge.hidden = false;
   planBadge.textContent = premium ? "Premium" : "Bepul";
   planBadge.classList.toggle("premium", premium);
 
   if (!me.enforced) {
-    quotaText.textContent = "Beta: hozirça limit yöq.";
+    quotaText.textContent = "Hozirça daqiqalar çeklanmagan.";
+    renderBar(0, 0);
   } else if (premium) {
-    const until = me.premiumUntil
-      ? new Date(me.premiumUntil).toLocaleDateString("uz-UZ")
-      : "";
+    const until = me.premiumUntil ? ` Premium ${formatDate(me.premiumUntil)} gaça.` : "";
     quotaText.textContent =
-      `Tabiiy ovoz: ${minutes(me.naturalRemainingSec)} daqiqa qoldi` +
-      (me.extraSec ? ` (paket: ${minutes(me.extraSec)})` : "") +
-      `. Edge bugun: ${minutes(me.edgeRemainingTodaySec)} daqiqa.` +
-      (until ? ` ${until} gaça.` : "");
+      `Tabiiy ovoz: ${minutes(me.naturalRemainingSec)} daqiqa qoldi. ` +
+      `Sardor va Madina: bugun ${minutes(me.edgeRemainingTodaySec)} daqiqa.${until}`;
+    renderBar(
+      me.naturalRemainingSec,
+      Number(me.naturalMonthlyLimitSec || 0) + Number(me.extraSec || 0)
+    );
   } else {
-    quotaText.textContent =
-      `Bugun ${minutes(me.edgeRemainingTodaySec)} / ` +
-      `${minutes(me.edgeDailyLimitSec)} daqiqa qoldi (Edge ovozi).`;
+    const left = minutes(me.edgeRemainingTodaySec);
+    quotaText.textContent = left
+      ? `Bugun ${left} daqiqa bepul dublyaj qoldi`
+      : "Bugungi bepul daqiqalar tugadi. Ertaga yangilanadi.";
+    renderBar(me.edgeRemainingTodaySec, me.edgeDailyLimitSec);
   }
 
   accountEmail.textContent = signedIn ? me.email || res.localEmail || "" : "";
@@ -102,48 +222,55 @@ function renderAccount(res) {
   authButton.disabled = false;
   authButton.textContent = signedIn ? "Çiqiş" : "Google bilan kiriş";
   upgradeLink.hidden = false;
-  upgradeLink.textContent = premium
-    ? "Daqiqangiz tugadimi? Daqiqa oliş →"
-    : "Premium: tabiiy ovoz →";
+  upgradeLink.textContent = premium ? "Qöşimça daqiqa oliş" : "Premium oliş";
   upgradeLink.dataset.mode = premium ? "minutes" : "";
+  renderVoice();
 }
 
-upgradeLink.addEventListener("click", (event) => {
+async function loadAccount() {
+  renderAccount(await send({ type: "OVOZCHI_ME" }));
+}
+
+upgradeLink.addEventListener("click", async (event) => {
   event.preventDefault();
   if (upgradeLink.dataset.busy) return;
   upgradeLink.dataset.busy = "1";
-  const label = upgradeLink.textContent;
-  upgradeLink.textContent = signedIn ? "Telegram bot oçilmoqda..." : "Google orqali kiriş...";
+  showMessage("");
+  upgradeLink.textContent = signedIn
+    ? "Telegram bot oçilmoqda..."
+    : "Google orqali kiriş...";
   // Kirish oynasi ochilsa popup yopilishi mumkin: ish fonda davom etadi.
-  chrome.runtime.sendMessage({ type: "OVOZCHI_OPEN_BOT", mode: upgradeLink.dataset.mode || "" }, (res) => {
-    delete upgradeLink.dataset.busy;
-    upgradeLink.textContent = label;
-    if (res && res.ok) {
-      window.close();
-      return;
-    }
-    quotaText.textContent = (res && res.error) || "Tölov botini oçib bölmadi.";
-    loadAccount();
+  const res = await send({
+    type: "OVOZCHI_OPEN_BOT",
+    mode: upgradeLink.dataset.mode || "",
   });
+  delete upgradeLink.dataset.busy;
+  if (res && res.ok) {
+    window.close();
+    return;
+  }
+  await loadAccount();
+  showMessage((res && res.error) || "Tölov botini oçib bölmadi.");
 });
 
-function loadAccount() {
-  chrome.runtime.sendMessage({ type: "OVOZCHI_ME" }, renderAccount);
-}
-
-authButton.addEventListener("click", () => {
+authButton.addEventListener("click", async () => {
   authButton.disabled = true;
-  const type = signedIn ? "OVOZCHI_SIGN_OUT" : "OVOZCHI_SIGN_IN";
-  chrome.runtime.sendMessage({ type }, (res) => {
-    if (res && res.ok === false && res.error) {
-      quotaText.textContent = res.error;
-    }
-    loadAccount();
+  showMessage("");
+  const res = await send({
+    type: signedIn ? "OVOZCHI_SIGN_OUT" : "OVOZCHI_SIGN_IN",
   });
+  await loadAccount();
+  authButton.disabled = false;
+  if (!res || res.ok === false) {
+    showMessage((res && res.error) || "Kiriş yakunlanmadi.");
+  }
 });
-
-loadAccount();
 
 // Versiya manifestdan olinadi, qo'lda yangilash shart emas.
-const versionEl = document.getElementById("version");
-if (versionEl) versionEl.textContent = `v${chrome.runtime.getManifest().version}`;
+byId("version").textContent = `v${chrome.runtime.getManifest().version}`;
+
+loadNow().catch(() => {
+  renderNow("YouTube'da istalgan videoni oçib, Ovozchi tugmasini bosing.");
+});
+loadSettings().then(loadHealth);
+loadAccount();

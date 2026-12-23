@@ -41,18 +41,55 @@
   let isPlayingLiveQueue = false;
 
   // Web Audio API split graph (100% clean stream to Gemini, 15% ducked to user)
-  let audioCtx = null;
-  let mediaSource = null;
-  let speakerGain = null;
   let captureDest = null;
   let analyser = null;
-  let boundVideoRef = null;
+  // A <video> can be connected to Web Audio only once, so graphs are kept.
+  const audioGraphs = new WeakMap();
+  // The viewer's own volume, saved while we lower it without a Web Audio graph.
+  let volumeBeforeDucking = null;
 
   // VAD & MediaRecorder state (fallback mode)
   let activeRecorder = null;
   let vadInterval = null;
   let retryTimer = null;
   let adObserver = null;
+
+  // Bumped on every start and stop, so a start that is still waiting for
+  // captions or the server can tell that it was cancelled.
+  let runId = 0;
+  // True while the video is paused by us (not by the viewer) for buffering.
+  let pausedForBuffer = false;
+  let liveFailures = 0;
+
+  /** False after the extension was updated or removed while this tab was open. */
+  function isExtensionAlive() {
+    try {
+      return Boolean(chrome.runtime?.id);
+    } catch {
+      return false;
+    }
+  }
+
+  /** Sends a message to the background script; never throws. */
+  function sendToBackground(message) {
+    return new Promise((resolve) => {
+      if (!isExtensionAlive()) {
+        resolve({ ok: false, code: "RELOAD" });
+        return;
+      }
+      try {
+        chrome.runtime.sendMessage(message, (response) => {
+          if (chrome.runtime.lastError || !response) {
+            resolve({ ok: false, code: "NETWORK_ERROR" });
+            return;
+          }
+          resolve(response);
+        });
+      } catch {
+        resolve({ ok: false, code: "RELOAD" });
+      }
+    });
+  }
 
   function getVideoId() {
     const params = new URLSearchParams(window.location.search);
@@ -81,47 +118,67 @@
 
   function ensureAudioGraph(video) {
     if (!video) return false;
-    if (boundVideoRef === video && audioCtx && speakerGain && captureDest) {
-      if (audioCtx.state === "suspended") {
-        audioCtx.resume().catch(() => {});
-      }
-      return true;
-    }
 
-    try {
-      const AudioContextCtor =
-        window.AudioContext || window.webkitAudioContext;
+    let graph = audioGraphs.get(video);
+    if (!graph) {
+      const AudioContextCtor = window.AudioContext || window.webkitAudioContext;
       if (!AudioContextCtor) return false;
-
-      audioCtx = new AudioContextCtor();
-      mediaSource = audioCtx.createMediaElementSource(video);
-
-      speakerGain = audioCtx.createGain();
-      speakerGain.gain.value = 1.0;
-      mediaSource.connect(speakerGain);
-      speakerGain.connect(audioCtx.destination);
-
-      captureDest = audioCtx.createMediaStreamDestination();
-      analyser = audioCtx.createAnalyser();
-      analyser.fftSize = 1024;
-      mediaSource.connect(analyser);
-      mediaSource.connect(captureDest);
-
-      boundVideoRef = video;
-      return true;
-    } catch {
-      return false;
+      const ctx = new AudioContextCtor();
+      try {
+        const source = ctx.createMediaElementSource(video);
+        const speaker = ctx.createGain();
+        source.connect(speaker);
+        speaker.connect(ctx.destination);
+        const capture = ctx.createMediaStreamDestination();
+        const meter = ctx.createAnalyser();
+        meter.fftSize = 1024;
+        source.connect(meter);
+        source.connect(capture);
+        graph = { ctx, speaker, capture, meter };
+        audioGraphs.set(video, graph);
+      } catch {
+        ctx.close().catch(() => {});
+        return false;
+      }
     }
+
+    if (graph.ctx.state === "suspended") graph.ctx.resume().catch(() => {});
+    captureDest = graph.capture;
+    analyser = graph.meter;
+    return true;
   }
 
   function applyAudioDucking(video, enable) {
     if (!video) return;
-    if (speakerGain && audioCtx && boundVideoRef === video) {
+    const graph = audioGraphs.get(video);
+    if (graph) {
       const target = enable ? duckingVolume : 1.0;
-      speakerGain.gain.setTargetAtTime(target, audioCtx.currentTime, 0.08);
+      graph.speaker.gain.setTargetAtTime(target, graph.ctx.currentTime, 0.08);
       return;
     }
-    video.volume = enable ? Math.max(0.15, duckingVolume) : 1.0;
+    // No Web Audio: change the element volume, but always give back the level
+    // the viewer had chosen and never touch it when we did not lower it.
+    if (enable) {
+      if (volumeBeforeDucking === null) volumeBeforeDucking = video.volume;
+      video.volume = volumeBeforeDucking * duckingVolume;
+    } else if (volumeBeforeDucking !== null) {
+      video.volume = volumeBeforeDucking;
+      volumeBeforeDucking = null;
+    }
+  }
+
+  /** Dubbed speech follows the volume and mute state of the YouTube player. */
+  function dubVolume(video) {
+    if (!video) return 1;
+    if (video.muted) return 0;
+    // The slider value: video.volume also contains YouTube's own loudness
+    // correction, which must not make the dubbed voice quieter.
+    const slider = document
+      .querySelector(".html5-video-player .ytp-volume-panel")
+      ?.getAttribute("aria-valuenow");
+    const level = slider ? Number(slider) / 100 : NaN;
+    if (Number.isFinite(level)) return Math.min(1, Math.max(0, level));
+    return volumeBeforeDucking ?? video.volume;
   }
 
   /** Lowers the original audio while dubbed speech is playing. */
@@ -142,14 +199,30 @@
     }, 450);
   }
 
-  function showError(btn, message) {
+  /**
+   * Shows an error on the button for a few seconds. With an `action`
+   * ("reload" | "pricing") it stays until the viewer clicks it.
+   */
+  function showError(btn, message, action = "") {
     if (!btn) return;
     setButtonState(btn, message, "error");
+    btn.dataset.action = action;
     if (errorResetTimer) clearTimeout(errorResetTimer);
+    errorResetTimer = null;
+    if (action) return;
     errorResetTimer = setTimeout(() => {
       errorResetTimer = null;
       if (!isActive) setButtonState(btn, "Ovozchi", "idle");
-    }, 5000);
+    }, 6000);
+  }
+
+  function showResultError(btn, result) {
+    const code = result && result.code;
+    showError(
+      btn,
+      describeError(result),
+      code === "RELOAD" ? "reload" : code === "LIMIT_REACHED" ? "pricing" : ""
+    );
   }
 
   function getCurrentRms() {
@@ -163,48 +236,99 @@
     return Math.sqrt(sum / buffer.length);
   }
 
-  function buildButtonIcon(mode) {
-    const barColor = mode === "error" ? "#FECACA" : "#FFFFFF";
-    const badgeBg = mode === "active" ? "rgba(255,255,255,0.18)" : mode === "error" ? "rgba(248,113,113,0.2)" : "#309B42";
-    return `<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 64 64" width="18" height="18" style="flex-shrink:0;display:block;"><rect x="1" y="1" width="62" height="62" rx="16" fill="${badgeBg}"/><rect x="17" y="15" width="7.5" height="34" rx="3.75" fill="${barColor}"/><rect x="28" y="21" width="7.5" height="22" rx="3.75" fill="${barColor}"/><rect x="39" y="26" width="7.5" height="12" rx="3.75" fill="${barColor}"/></svg>`;
+  // Rules that depend on the player's own classes live outside the shadow root.
+  const HOST_CSS = `
+    #${CONTAINER_ID} { transition: opacity .2s ease; }
+    .ytp-fullscreen > #${CONTAINER_ID} { top: 72px !important; }
+    /* Hides together with the player controls, except when it has news. */
+    .ytp-autohide > #${CONTAINER_ID}[data-quiet]:not(:focus-within) { opacity: 0; }
+  `;
+
+  const BUTTON_CSS = `
+    button {
+      display: inline-flex; align-items: center; gap: 9px;
+      height: 40px; max-width: 420px; padding: 0 16px 0 6px; margin: 0;
+      border: 0; border-radius: 999px; cursor: pointer;
+      font: 700 14px/1 Nunito, ui-rounded, system-ui, -apple-system, "Segoe UI", sans-serif;
+      white-space: nowrap;
+      background: rgba(11, 11, 12, .92); color: #fff;
+      box-shadow: 0 2px 14px rgba(0, 0, 0, .4);
+      transition: background-color .18s ease, color .18s ease;
+    }
+    button:hover { background: #232327; }
+    button:focus-visible { outline: 3px solid #fff; outline-offset: 2px; }
+    span { overflow: hidden; text-overflow: ellipsis; line-height: 1.4; }
+    svg { flex: none; display: block; width: 28px; height: 28px; }
+    .tile { fill: #c6f432; }
+    .bar { fill: #0b0b0c; transform-box: fill-box; transform-origin: center; }
+    button[data-mode="active"] { background: #c6f432; color: #0b0b0c; }
+    button[data-mode="active"]:hover { background: #d7fa66; }
+    button[data-mode="active"] .tile { fill: #0b0b0c; }
+    button[data-mode="active"] .bar { fill: #c6f432; }
+    button[data-mode="error"] { background: #fff; color: #0b0b0c; }
+    button[data-mode="error"] .tile { fill: #0b0b0c; }
+    button[data-mode="error"] .bar { fill: #fff; }
+    @media (prefers-reduced-motion: no-preference) {
+      button[data-mode="active"] .bar { animation: speak 1.1s ease-in-out infinite; }
+      button[data-mode="loading"] .bar { animation: speak .7s ease-in-out infinite; }
+      .bar:nth-of-type(3) { animation-delay: -.35s !important; }
+      .bar:nth-of-type(4) { animation-delay: -.7s !important; }
+    }
+    @keyframes speak { 50% { transform: scaleY(.55); } }
+  `;
+
+  function buildLogo() {
+    const ns = "http://www.w3.org/2000/svg";
+    const svg = document.createElementNS(ns, "svg");
+    svg.setAttribute("viewBox", "0 0 64 64");
+    svg.setAttribute("aria-hidden", "true");
+    const rect = (className, x, y, width, height, rx) => {
+      const el = document.createElementNS(ns, "rect");
+      el.setAttribute("class", className);
+      Object.entries({ x, y, width, height, rx }).forEach(([k, v]) =>
+        el.setAttribute(k, String(v))
+      );
+      svg.appendChild(el);
+    };
+    rect("tile", 0, 0, 64, 64, 32);
+    rect("bar", 17, 15, 7.5, 34, 3.75);
+    rect("bar", 28, 21, 7.5, 22, 3.75);
+    rect("bar", 39, 26, 7.5, 12, 3.75);
+    return svg;
   }
+
+  // The button hides with the player controls only for people who have
+  // already used it once; newcomers always see it.
+  let hasUsedDubbing = false;
+
+  const BUTTON_HINTS = {
+    idle: "Videoni özbekça tinglaş",
+    loading: "Bekor qiliş uçun bosing",
+    active: "Dublyajni töxtatiş",
+  };
 
   function setButtonState(btn, label, mode = "idle") {
     if (!btn) return;
-    btn.innerHTML = buildButtonIcon(mode);
-    const labelEl = document.createElement("span");
-    labelEl.textContent = label;
-    btn.appendChild(labelEl);
-    btn.title = mode === "error" ? label : "";
-
-    if (mode === "active") {
-      btn.style.background = "#309B42";
-      btn.style.color = "#FFFFFF";
-      btn.style.borderColor = "rgba(90, 210, 110, 0.6)";
-      btn.style.boxShadow = "0 4px 20px rgba(48, 155, 66, 0.45)";
-    } else if (mode === "loading") {
-      btn.style.background = "rgba(15, 23, 18, 0.92)";
-      btn.style.color = "#E4E4E7";
-      btn.style.borderColor = "rgba(48, 155, 66, 0.45)";
-      btn.style.boxShadow = "0 4px 16px rgba(0,0,0,0.45)";
-    } else if (mode === "error") {
-      btn.style.background = "rgba(127, 29, 29, 0.92)";
-      btn.style.color = "#FECACA";
-      btn.style.borderColor = "rgba(248, 113, 113, 0.5)";
-      btn.style.boxShadow = "0 4px 16px rgba(0,0,0,0.45)";
-    } else {
-      btn.style.background = "rgba(9, 9, 11, 0.88)";
-      btn.style.color = "#FAFAFA";
-      btn.style.borderColor = "rgba(48, 155, 66, 0.4)";
-      btn.style.boxShadow = "0 4px 18px rgba(0,0,0,0.45)";
+    btn.dataset.mode = mode;
+    btn.dataset.action = "";
+    btn.querySelector("span").textContent = label;
+    btn.title = BUTTON_HINTS[mode] || label;
+    btn.setAttribute("aria-pressed", String(mode === "active"));
+    const host = document.getElementById(CONTAINER_ID);
+    if (host) {
+      host.toggleAttribute(
+        "data-quiet",
+        mode === "active" || (mode === "idle" && hasUsedDubbing)
+      );
     }
   }
 
   function stopCurrentAudio() {
     if (dubAudio) {
-      dubAudio.pause();
-      dubAudio.src = "";
-      dubAudio = null;
+      const audio = dubAudio;
+      dubAudio = null; // first, so its own events are ignored
+      audio.pause();
+      audio.src = "";
     }
     currentSegmentId = null;
     currentFitRatio = 1.0;
@@ -239,7 +363,8 @@
     }
   }
 
-  function stopAllDubbing(video, btn) {
+  function stopAllDubbing(video, btn, { resume = true } = {}) {
+    runId += 1;
     isActive = false;
     isLoading = false;
     activeMode = null;
@@ -256,6 +381,7 @@
     seekBuffering = null;
     liveAudioQueue = [];
     isPlayingLiveQueue = false;
+    liveFailures = 0;
 
     if (syncInterval) {
       clearInterval(syncInterval);
@@ -283,6 +409,22 @@
     }
     applyAudioDucking(video, false);
     if (btn) setButtonState(btn, "Ovozchi", "idle");
+
+    // Never leave the video paused because of us.
+    if (resume) resumeAfterBuffering(video);
+    pausedForBuffer = false;
+  }
+
+  function pauseForBuffering(video) {
+    if (video.paused) return;
+    pausedForBuffer = true;
+    video.pause();
+  }
+
+  function resumeAfterBuffering(video) {
+    if (!pausedForBuffer) return;
+    pausedForBuffer = false;
+    if (video && video.paused) video.play().catch(() => {});
   }
 
   /**
@@ -323,33 +465,18 @@
       }
     }
 
-    return new Promise((resolve) => {
-      chrome.runtime.sendMessage(
-        {
-          type: "OVOZCHI_REQUEST_DUB",
-          videoId,
-          videoTitle: getVideoTitle(),
-          currentTime: fromTime,
-          playbackRate: video.playbackRate,
-          maxSegments,
-          captions,
-          captionsHasMore,
-          contextBefore,
-          contextAfter,
-          voice: selectedVoice,
-        },
-        (response) => {
-          if (chrome.runtime.lastError || !response) {
-            resolve({
-              ok: false,
-              code: "NETWORK_ERROR",
-              error: "Kengaytma serverga ulana olmadi.",
-            });
-            return;
-          }
-          resolve(response);
-        }
-      );
+    return sendToBackground({
+      type: "OVOZCHI_REQUEST_DUB",
+      videoId,
+      videoTitle: getVideoTitle(),
+      currentTime: fromTime,
+      playbackRate: video.playbackRate,
+      maxSegments,
+      captions,
+      captionsHasMore,
+      contextBefore,
+      contextAfter,
+      voice: selectedVoice,
     });
   }
 
@@ -402,6 +529,7 @@
     const audio = preloadedAudios.get(seg.id) || new Audio(src);
     preloadedAudios.delete(seg.id);
     audio.currentTime = 0;
+    audio.volume = dubVolume(video);
     dubAudio = audio;
 
     // When entering a segment late (after a seek), skip the same share of the
@@ -436,7 +564,7 @@
     };
 
     const clearActive = () => {
-      if (currentSegmentId === seg.id) {
+      if (dubAudio === audio) {
         currentSegmentId = null;
         currentFitRatio = 1.0;
         dubAudio = null;
@@ -457,22 +585,24 @@
     }
 
     if (!video.paused && !isAdPlaying()) {
-      audio.play().catch(clearActive);
+      audio.play().catch((err) => {
+        // Paused right after starting: the "play" listener continues it.
+        if (err?.name !== "AbortError") clearActive();
+      });
     }
   }
 
   // Bumped on every seek, so responses requested before the seek are ignored.
   let timelineEpoch = 0;
   // Set after a seek into an unbuffered part: the video waits for dubbing.
-  let seekBuffering = null; // { pausedByUs: boolean, until: number } | null
+  let seekBuffering = null; // { until: number } | null
   const SEEK_BUFFER_MAX_MS = 15000;
 
   function finishSeekBuffering(video, btn) {
     if (!seekBuffering) return;
-    const { pausedByUs } = seekBuffering;
     seekBuffering = null;
-    setButtonState(btn, "Ovozchi • Sinxron", "active");
-    if (pausedByUs && video.paused) video.play().catch(() => {});
+    setButtonState(btn, "Özbekça", "active");
+    resumeAfterBuffering(video);
   }
 
   /**
@@ -482,14 +612,16 @@
   function startTimeLockEngine(videoId, video, btn) {
     activeMode = "timelock";
     lastSyncTime = video.currentTime;
-    setButtonState(btn, "Ovozchi • Sinxron", "active");
+    setButtonState(btn, "Özbekça", "active");
 
     if (syncInterval) clearInterval(syncInterval);
     syncInterval = setInterval(async () => {
       if (!isActive || activeMode !== "timelock") return;
+      // During an ad the video element reports the ad's own time.
+      if (isAdPlaying()) return;
 
       const now = video.currentTime;
-      const playing = !video.paused && !isAdPlaying();
+      const playing = !video.paused;
 
       if (playing) {
         lastSyncTime = now;
@@ -541,10 +673,13 @@
 
         if (!isActive || activeMode !== "timelock") return;
 
-        if (!result.ok && result.code === "LIMIT_REACHED") {
-          // Daily/monthly minutes are used up: stop and say why.
+        if (
+          !result.ok &&
+          (result.code === "LIMIT_REACHED" || result.code === "RELOAD")
+        ) {
+          // Minutes are used up or the extension was updated: stop, say why.
           stopAllDubbing(video, null);
-          showError(btn, describeError(result));
+          showResultError(btn, result);
           return;
         }
 
@@ -554,13 +689,13 @@
           const delay = Math.min(30000, 2000 * 2 ** (lookaheadFailures - 1));
           nextLookaheadAt = Date.now() + delay;
           if (lookaheadFailures >= 3) {
-            setButtonState(btn, "Ovozchi • Qayta ulanmoqda...", "loading");
+            setButtonState(btn, "Qayta ulanmoqda...", "loading");
           }
           return;
         }
 
         if (lookaheadFailures >= 3 && !seekBuffering) {
-          setButtonState(btn, "Ovozchi • Sinxron", "active");
+          setButtonState(btn, "Özbekça", "active");
         }
         lookaheadFailures = 0;
         nextLookaheadAt = 0;
@@ -590,7 +725,7 @@
    * the new position and, if none, pauses the video until the next batch is ready.
    */
   function handleSeek(video, btn) {
-    if (!isActive || activeMode !== "timelock") return;
+    if (!isActive || activeMode !== "timelock" || isAdPlaying()) return;
 
     const targetTime = video.currentTime;
     if (Math.abs(targetTime - lastSyncTime) < 1.5) return;
@@ -625,14 +760,32 @@
 
     if (bufferedTo !== null) {
       fetchedUpToTime = bufferedTo;
+      finishSeekBuffering(video, btn);
       return;
     }
 
     fetchedUpToTime = targetTime;
-    const pausedByUs = !video.paused;
-    if (pausedByUs) video.pause();
-    seekBuffering = { pausedByUs, until: Date.now() + SEEK_BUFFER_MAX_MS };
-    setButtonState(btn, "Buferlanmoqda...", "loading");
+    pauseForBuffering(video);
+    seekBuffering = { until: Date.now() + SEEK_BUFFER_MAX_MS };
+    setButtonState(btn, "Tayyorlanmoqda...", "loading");
+  }
+
+  /** Applies a voice chosen in the popup to everything not spoken yet. */
+  function changeVoice(voice) {
+    selectedVoice = voice;
+    if (!isActive || activeMode !== "timelock") return;
+    const video = getVideoElement();
+    if (!video) return;
+
+    timelineEpoch += 1;
+    isFetchingAhead = false;
+    lookaheadFailures = 0;
+    nextLookaheadAt = 0;
+    hasMoreSegments = true;
+    clearPreloadedAudios();
+    dubTimeline = dubTimeline.filter((seg) => playedSegmentIds.has(seg.id));
+    const current = dubTimeline.find((seg) => seg.id === currentSegmentId);
+    fetchedUpToTime = current ? current.end : lastSyncTime;
   }
 
   // --- Tier 3 Fallback: Live Web Audio + VAD (only if no captions AND no GROQ_API_KEY) ---
@@ -668,7 +821,9 @@
 
     isPlayingLiveQueue = true;
     const item = liveAudioQueue.shift();
-    dubAudio = new Audio(item.src);
+    const audio = new Audio(item.src);
+    audio.volume = dubVolume(video);
+    dubAudio = audio;
     // Speed up when items are waiting, so the queue catches up.
     const catchUp = Math.min(LIVE_MAX_RATE, 1 + 0.15 * liveAudioQueue.length);
     dubAudio.playbackRate = Math.min(
@@ -684,10 +839,13 @@
       },
       { once: true }
     );
+    // While paused the item stays loaded: the "play" listener starts it.
     if (video && !video.paused && !isAdPlaying()) {
-      dubAudio.play().catch(() => playNextLiveInQueue(video));
-    } else {
-      isPlayingLiveQueue = false;
+      audio.play().catch((err) => {
+        if (err?.name !== "AbortError" && dubAudio === audio) {
+          playNextLiveInQueue(video);
+        }
+      });
     }
   }
 
@@ -705,6 +863,7 @@
 
   function startLiveAudioListening(video, btn) {
     activeMode = "live-audio";
+    const run = runId;
     const graphReady = ensureAudioGraph(video);
     const stream =
       graphReady && captureDest
@@ -715,7 +874,7 @@
 
     if (!stream || !stream.getAudioTracks().length) {
       stopAllDubbing(video, btn);
-      showError(btn, "Xato: Audio oqim yöq");
+      showError(btn, "Bu videoning ovozini olib bölmadi");
       return;
     }
 
@@ -723,7 +882,7 @@
       ? "audio/webm;codecs=opus"
       : "audio/webm";
 
-    setButtonState(btn, "Ovozchi • Jonli tahlil", "active");
+    setButtonState(btn, "Özbekça, jonli", "active");
 
     const recordNextChunk = () => {
       if (!isActive || activeMode !== "live-audio") return;
@@ -739,7 +898,7 @@
         recorder = new MediaRecorder(stream, { mimeType: preferredMime });
       } catch {
         stopAllDubbing(video, btn);
-        showError(btn, "Xato: MediaRecorder");
+        showError(btn, "Bu videoning ovozini olib bölmadi");
         return;
       }
 
@@ -767,31 +926,29 @@
 
         try {
           const audioBase64 = await blobToBase64(blob);
-          chrome.runtime.sendMessage(
-            {
-              type: "OVOZCHI_DUB_AUDIO",
-              audioBase64,
-              mimeType: preferredMime,
-              videoTitle: getVideoTitle(),
-              voice: selectedVoice,
-            },
-            (res) => {
-              if (!isActive || activeMode !== "live-audio") return;
-              if (res && res.code === "LIMIT_REACHED") {
-                showError(btn, describeError(res));
-                stopAllDubbing(video, null);
-                return;
-              }
-              if (res && res.code === "RATE_LIMITED") {
-                showError(btn, "Limit: birozdan keyin urinib köring");
-                stopAllDubbing(video, null);
-                return;
-              }
-              if (res && res.ok && res.data?.audioDataUrl) {
-                enqueueLiveAudio(res.data.audioDataUrl, video, chunkVideoTime);
-              }
+          const res = await sendToBackground({
+            type: "OVOZCHI_DUB_AUDIO",
+            audioBase64,
+            mimeType: preferredMime,
+            videoTitle: getVideoTitle(),
+            voice: selectedVoice,
+          });
+          if (run !== runId) return;
+          if (res.ok) {
+            liveFailures = 0;
+            if (res.data?.audioDataUrl) {
+              enqueueLiveAudio(res.data.audioDataUrl, video, chunkVideoTime);
             }
-          );
+            return;
+          }
+          liveFailures += 1;
+          if (
+            liveFailures >= 3 ||
+            ["LIMIT_REACHED", "RATE_LIMITED", "RELOAD"].includes(res.code)
+          ) {
+            stopAllDubbing(video, null);
+            showResultError(btn, res);
+          }
         } catch {}
       };
 
@@ -843,42 +1000,96 @@
   // are split into words with interpolated times and regrouped on sentence
   // ends. Tracks without punctuation (auto captions) are split on speech
   // pauses. Hard limits keep each segment short enough to dub in time.
-  const SENTENCE_END_RE = /[.!?\u2026][\u201d"')\]]*$/;
+  const SENTENCE_END_RE = /[.!?\u2026\u3002\uff01\uff1f][\u201d"')\]]*$/;
+  // "Mr.", "e.g.", "B.C.": a dot that does not end the sentence.
+  const ABBREVIATION_RE =
+    /^["'(]*(?:(?:[a-z]\.)+|(?:mr|mrs|ms|dr|prof|st|vs|etc|jr|sr|no|inc|ltd|approx)\.)$/i;
   const CLAUSE_END_RE = /[,;:\u2014-]$/;
   const MERGE_MAX_SECONDS = 9;
   const MERGE_MAX_CHARS = 220;
   const MERGE_MIN_SECONDS = 1.2;
   const UNPUNCTUATED_TARGET_SECONDS = 5;
   const PAUSE_GAP_SECONDS = 0.4;
+  // A silence this long always ends a segment.
+  const LONG_PAUSE_SECONDS = 3;
+
+  /** Removes sound labels ("[Music]", "♪") and speaker marks (">>"). */
+  function cleanCaptionText(text) {
+    return text
+      .replace(/\[[^\]]*\]/g, " ")
+      .replace(/\((?:music|applause|laughter|laughs|cheering)[^)]*\)/gi, " ")
+      .replace(/[\u266a\u266b\u200b]|>>+/g, " ")
+      .replace(/\s+/g, " ")
+      .trim();
+  }
+
+  /** Words of an auto-caption event, which carries the time of every word. */
+  function timedWords(ev) {
+    if (!ev.segs.some((s) => s.tOffsetMs)) return null;
+    const words = [];
+    for (const s of ev.segs) {
+      const start = (ev.tStartMs + (s.tOffsetMs || 0)) / 1000;
+      for (const word of cleanCaptionText(s.utf8 || "").split(" ")) {
+        if (word) words.push({ word, start });
+      }
+    }
+    return words;
+  }
 
   function captionWords(raw) {
     const words = [];
     raw.forEach((seg, lineIdx) => {
+      const next = raw[lineIdx + 1];
+      // Lines on screen often overlap (auto captions show two at a time).
+      const lineEnd = next ? Math.min(seg.end, next.start) : seg.end;
+      if (seg.words) {
+        seg.words.forEach(({ word, start }, i) => {
+          const limit = seg.words[i + 1]?.start ?? next?.start ?? seg.end;
+          const spoken = start + 0.25 + word.length * 0.07;
+          const end = Math.max(start + 0.05, Math.min(spoken, limit));
+          words.push({ word, start, end });
+        });
+        return;
+      }
       const parts = seg.text.split(/\s+/).filter(Boolean);
       const total = parts.reduce((n, w) => n + w.length + 1, 0) || 1;
-      const span = Math.max(0.1, seg.end - seg.start);
-      const next = raw[lineIdx + 1];
+      const span = Math.max(0.1, lineEnd - seg.start);
       let offset = 0;
-      parts.forEach((word, i) => {
+      for (const word of parts) {
         const start = seg.start + (offset / total) * span;
         offset += word.length + 1;
-        words.push({
-          word,
-          start,
-          end: seg.start + (offset / total) * span,
-          // Pause after this word (only known at caption line ends).
-          gapAfter:
-            i === parts.length - 1 && next ? next.start - seg.end : 0,
-        });
-      });
+        words.push({ word, start, end: seg.start + (offset / total) * span });
+      }
+    });
+    words.forEach((w, i) => {
+      w.gapAfter = words[i + 1] ? words[i + 1].start - w.end : 0;
     });
     return words;
+  }
+
+  /** Best place to cut a segment that got too long: comma, else a pause. */
+  function cutIndex(words, lastClauseIdx) {
+    if (
+      lastClauseIdx > 0 &&
+      words[lastClauseIdx].end - words[0].start >= MERGE_MIN_SECONDS
+    ) {
+      return lastClauseIdx;
+    }
+    let best = words.length - 1;
+    let bestGap = 0.15;
+    for (let i = Math.floor(words.length / 2); i < words.length; i++) {
+      if (words[i].gapAfter > bestGap) {
+        bestGap = words[i].gapAfter;
+        best = i;
+      }
+    }
+    return best;
   }
 
   function mergeRawCaptions(raw) {
     const punctuated =
       raw.length > 0 &&
-      raw.filter((seg) => /[.!?\u2026]/.test(seg.text)).length / raw.length > 0.15;
+      raw.filter((seg) => /[.!?\u2026\u3002\uff01\uff1f]/.test(seg.text)).length / raw.length > 0.15;
     const words = captionWords(raw);
     const merged = [];
     let cur = null;
@@ -906,18 +1117,36 @@
       const duration = w.end - cur.words[0].start;
       const chars = cur.words.reduce((n, x) => n + x.word.length + 1, 0);
       const boundary = punctuated
-        ? SENTENCE_END_RE.test(w.word) && duration >= MERGE_MIN_SECONDS
+        ? SENTENCE_END_RE.test(w.word) &&
+          !ABBREVIATION_RE.test(w.word) &&
+          duration >= MERGE_MIN_SECONDS
         : duration >= UNPUNCTUATED_TARGET_SECONDS && w.gapAfter >= PAUSE_GAP_SECONDS;
 
-      if (boundary) {
+      if (boundary || w.gapAfter >= LONG_PAUSE_SECONDS) {
         flush(idx);
       } else if (duration > MERGE_MAX_SECONDS || chars > MERGE_MAX_CHARS) {
         // Too long: cut at the last comma if there is one, else here.
-        flush(lastClauseIdx > 0 ? lastClauseIdx : idx);
+        flush(cutIndex(cur.words, lastClauseIdx));
       }
     }
     if (cur && cur.words.length) flush(cur.words.length - 1);
-    return merged;
+
+    // A leftover of a word or two is too short to dub: join it to its neighbour.
+    return merged.reduce((out, seg) => {
+      const prev = out[out.length - 1];
+      if (
+        prev &&
+        seg.end - seg.start < MERGE_MIN_SECONDS &&
+        seg.start - prev.end < 1 &&
+        prev.text.length + seg.text.length < MERGE_MAX_CHARS * 1.5
+      ) {
+        prev.end = seg.end;
+        prev.text += ` ${seg.text}`;
+      } else {
+        out.push(seg);
+      }
+      return out;
+    }, []);
   }
 
   /** Parses a timedtext body in json3 or srv3/XML format. */
@@ -929,27 +1158,28 @@
       const json = JSON.parse(trimmed);
       for (const ev of json.events || []) {
         if (!ev.segs || typeof ev.tStartMs !== "number") continue;
-        const text = ev.segs
-          .map((s) => s.utf8 || "")
-          .join("")
-          .replace(/\s+/g, " ")
-          .trim();
+        const text = cleanCaptionText(ev.segs.map((s) => s.utf8 || "").join(""));
         if (!text) continue;
         const start = ev.tStartMs / 1000;
-        raw.push({ start, end: start + (ev.dDurationMs || 2500) / 1000, text });
+        raw.push({
+          start,
+          end: start + (ev.dDurationMs || 2500) / 1000,
+          text,
+          words: timedWords(ev),
+        });
       }
     } else if (trimmed.startsWith("<")) {
       const doc = new DOMParser().parseFromString(trimmed, "text/xml");
       // srv3: <p t="ms" d="ms">, srv1: <text start="s" dur="s">
       for (const p of doc.querySelectorAll("p")) {
-        const text = (p.textContent || "").replace(/\s+/g, " ").trim();
+        const text = cleanCaptionText(p.textContent || "");
         const t = Number(p.getAttribute("t"));
         if (!text || !Number.isFinite(t)) continue;
         const d = Number(p.getAttribute("d")) || 2500;
         raw.push({ start: t / 1000, end: (t + d) / 1000, text });
       }
       for (const node of doc.querySelectorAll("text")) {
-        const text = (node.textContent || "").replace(/\s+/g, " ").trim();
+        const text = cleanCaptionText(node.textContent || "");
         const start = Number(node.getAttribute("start"));
         if (!text || !Number.isFinite(start)) continue;
         const dur = Number(node.getAttribute("dur")) || 2.5;
@@ -974,7 +1204,8 @@
     try {
       const url = new URL(data.url, window.location.origin);
       const videoId = url.searchParams.get("v");
-      if (!videoId) return;
+      // "tlang" is YouTube's own machine translation: dub from the original.
+      if (!videoId || url.searchParams.get("tlang")) return;
       const segments = parseTimedText(String(data.body || ""));
       if (!segments.length) return;
       playerCaptions.set(videoId, segments);
@@ -1056,22 +1287,7 @@
       const textBody = await capRes.text();
       if (!textBody.trim()) return [];
 
-      const json = JSON.parse(textBody);
-      const raw = [];
-      for (const ev of json.events || []) {
-        if (!ev.segs || typeof ev.tStartMs !== "number") continue;
-        const text = ev.segs
-          .map((s) => s.utf8 || "")
-          .join("")
-          .replace(/\s+/g, " ")
-          .trim();
-        if (!text) continue;
-        const start = ev.tStartMs / 1000;
-        const end = start + (ev.dDurationMs || 2500) / 1000;
-        raw.push({ start, end, text });
-      }
-
-      return mergeRawCaptions(raw);
+      return parseTimedText(textBody);
     } catch {
       return [];
     } finally {
@@ -1079,48 +1295,85 @@
     }
   }
 
+  /** Resolves when no ad is playing, or when the start was cancelled. */
+  async function waitForAdEnd(isCancelled) {
+    while (isAdPlaying() && !isCancelled()) {
+      await new Promise((resolve) => setTimeout(resolve, 300));
+    }
+  }
+
   async function toggleDubbing(btn) {
-    if (isLoading) return;
     const video = getVideoElement();
     const videoId = getVideoId();
     if (!video || !videoId) return;
 
+    // Also cancels a start that is still loading.
     if (isActive) {
       stopAllDubbing(video, btn);
       return;
     }
 
+    const action = btn.dataset.action;
+    if (action === "reload") {
+      window.location.reload();
+      return;
+    }
+    if (action === "pricing") {
+      setButtonState(btn, "Ovozchi", "idle");
+      window.open("https://ovozchi.uz/narxlar", "_blank", "noopener");
+      return;
+    }
+
+    try {
+      await startDubbing(video, videoId, btn);
+    } catch {
+      stopAllDubbing(video, null);
+      showResultError(btn, isExtensionAlive() ? null : { code: "RELOAD" });
+    }
+  }
+
+  async function startDubbing(video, videoId, btn) {
+    if (errorResetTimer) clearTimeout(errorResetTimer);
+    errorResetTimer = null;
     isActive = true;
     isLoading = true;
+    runId += 1;
+    const run = runId;
+    const isCancelled = () => run !== runId;
+
+    ensureAudioGraph(video);
+
+    if (isAdPlaying()) {
+      setButtonState(btn, "Reklama tugaşi kutilmoqda", "loading");
+      await waitForAdEnd(isCancelled);
+      if (isCancelled()) return;
+    }
+
+    // Smart Pause-on-Start: briefly pause while buffering the first synced batch
+    pauseForBuffering(video);
+    setButtonState(btn, "Tayyorlanmoqda...", "loading");
 
     const stored = await chrome.storage.sync.get({
       duckingVolume: 0.15,
       selectedVoice: "edge-male",
     });
+    if (isCancelled()) return;
     duckingVolume = Number(stored.duckingVolume ?? 0.15);
     selectedVoice = stored.selectedVoice || "edge-male";
 
-    ensureAudioGraph(video);
-
-    // Smart Pause-on-Start: briefly pause while buffering the first synced batch
-    const wasPlaying = !video.paused;
-    if (wasPlaying) {
-      video.pause();
-    }
-    setButtonState(btn, "Buferlanmoqda...", "loading");
-
     // Read captions in the browser first; the server finds them itself otherwise
-    cachedBrowserCaptions = await getCaptionsForVideo(videoId);
+    const captions = await getCaptionsForVideo(videoId);
+    if (isCancelled()) return;
+    cachedBrowserCaptions = captions;
     const result = await fetchDubBatch(
       videoId,
       video,
       video.currentTime,
       INITIAL_BATCH_SEGMENTS
     );
+    if (isCancelled()) return;
 
     isLoading = false;
-    if (!isActive) return;
-
     const data = result.ok ? result.data || {} : null;
 
     if (data && Array.isArray(data.segments) && data.segments.length > 0) {
@@ -1132,11 +1385,10 @@
       hasMoreSegments = Boolean(data.hasMore);
       lookaheadFailures = 0;
       nextLookaheadAt = 0;
+      rememberFirstUse();
 
       // Resume video and start the time-lock engine together
-      if (wasPlaying) {
-        video.play().catch(() => {});
-      }
+      resumeAfterBuffering(video);
       startTimeLockEngine(videoId, video, btn);
       return;
     }
@@ -1144,31 +1396,36 @@
     if (data) {
       // Nothing left to dub from this position (e.g. end of video)
       stopAllDubbing(video, null);
-      if (wasPlaying) video.play().catch(() => {});
       showError(btn, "Bu joydan keyin nutq topilmadi");
       return;
     }
 
     // Live audio fallback only when the server could not get any text.
     if (result.code === "NO_CAPTIONS") {
-      if (wasPlaying) {
-        video.play().catch(() => {});
-      }
+      rememberFirstUse();
+      resumeAfterBuffering(video);
       startLiveAudioListening(video, btn);
       return;
     }
 
     stopAllDubbing(video, null);
-    if (wasPlaying) video.play().catch(() => {});
-    showError(btn, describeError(result));
+    showResultError(btn, result);
+  }
+
+  function rememberFirstUse() {
+    if (hasUsedDubbing) return;
+    hasUsedDubbing = true;
+    chrome.storage.local.set({ hasUsedDubbing: true }).catch(() => {});
   }
 
   function describeError(result) {
     switch (result && result.code) {
       case "RATE_LIMITED":
-        return "Limit: birozdan keyin urinib köring";
+        return "Sörovlar köp. Bir daqiqadan keyin urinib köring";
       case "LIMIT_REACHED":
-        return "Bugungi daqiqalar tugadi • ovozchi.uz/narxlar";
+        return "Bugungi daqiqalar tugadi. Tariflar";
+      case "RELOAD":
+        return "Yangilandi. Sahifani qayta oçiş";
       case "NETWORK_ERROR":
       case "TIMEOUT":
         return "Server bilan aloqa yöq";
@@ -1197,12 +1454,20 @@
       }
     });
 
+    video.addEventListener("volumechange", () => {
+      // The slider's value is updated just after this event.
+      setTimeout(() => {
+        if (dubAudio) dubAudio.volume = dubVolume(video);
+      }, 60);
+    });
+
     video.addEventListener("pause", () => {
       if (dubAudio) dubAudio.pause();
       if (isActive) scheduleUnduck(video);
     });
 
     video.addEventListener("play", () => {
+      pausedForBuffer = false;
       if (isActive && dubAudio && !isAdPlaying()) {
         dubAudio.play().catch(() => {});
       }
@@ -1210,7 +1475,14 @@
 
     // Seek handling: only re-sync when user actually scrubs >= 1.5s (ignore YouTube internal buffer seeks)
     video.addEventListener("seeked", () => {
-      handleSeek(video, document.querySelector(`#${CONTAINER_ID} button`));
+      if (isActive && activeMode === "live-audio" && !isAdPlaying()) {
+        // Queued live translations belong to the old position.
+        liveAudioQueue = [];
+        isPlayingLiveQueue = false;
+        stopCurrentAudio();
+        scheduleUnduck(video);
+      }
+      handleSeek(video, currentButton);
     });
 
     const player = getPlayerElement();
@@ -1231,6 +1503,8 @@
     }
   }
 
+  let currentButton = null;
+
   function ensureFloatingButton() {
     const videoId = getVideoId();
     const existing = document.getElementById(CONTAINER_ID);
@@ -1248,49 +1522,45 @@
 
     if (existing) return;
 
-    const wrapper = document.createElement("div");
-    wrapper.id = CONTAINER_ID;
-    Object.assign(wrapper.style, {
+    const host = document.createElement("div");
+    host.id = CONTAINER_ID;
+    Object.assign(host.style, {
       position: "absolute",
       top: "16px",
       right: "16px",
       zIndex: "9999",
       pointerEvents: "auto",
     });
+    const root = host.attachShadow({ mode: "open" });
+    const style = document.createElement("style");
+    style.textContent = BUTTON_CSS;
 
     const btn = document.createElement("button");
     btn.type = "button";
-    Object.assign(btn.style, {
-      display: "inline-flex",
-      alignItems: "center",
-      justifyContent: "center",
-      gap: "7px",
-      height: "36px",
-      padding: "0 14px 0 9px",
-      borderRadius: "9999px",
-      border: "1px solid rgba(48, 155, 66, 0.4)",
-      fontSize: "12px",
-      fontWeight: "600",
-      letterSpacing: "-0.01em",
-      fontFamily: "system-ui, -apple-system, sans-serif",
-      cursor: "pointer",
-      transition: "all 0.2s ease",
-      backdropFilter: "blur(12px)",
-    });
-
-    setButtonState(btn, "Ovozchi", "idle");
+    btn.append(buildLogo(), document.createElement("span"));
     btn.addEventListener("click", (e) => {
       e.stopPropagation();
+      // Otherwise the space key would switch dubbing instead of the video.
+      if (e.detail > 0) btn.blur();
       toggleDubbing(btn);
     });
+    // Keep clicks away from the player (double click means full screen there).
+    for (const type of ["dblclick", "mousedown", "mouseup", "pointerdown"]) {
+      host.addEventListener(type, (e) => e.stopPropagation());
+    }
 
-    wrapper.appendChild(btn);
-    player.appendChild(wrapper);
+    root.append(style, btn);
+    const hostStyle = document.createElement("style");
+    hostStyle.textContent = HOST_CSS;
+    host.appendChild(hostStyle);
+    player.appendChild(host);
+    currentButton = btn;
+    setButtonState(btn, "Ovozchi", "idle");
   }
 
   window.addEventListener("yt-navigate-finish", () => {
     const video = getVideoElement();
-    stopAllDubbing(video, null);
+    stopAllDubbing(video, null, { resume: false });
     cachedBrowserCaptions = [];
     const existing = document.getElementById(CONTAINER_ID);
     if (existing) existing.remove();
@@ -1303,6 +1573,39 @@
     }
   });
   bodyObserver.observe(document.body, { childList: true, subtree: true });
+
+  // Popup settings apply to the video that is playing right now.
+  chrome.storage.onChanged.addListener((changes, area) => {
+    if (area !== "sync") return;
+    if (changes.duckingVolume) {
+      duckingVolume = Number(changes.duckingVolume.newValue ?? 0.15);
+      if (isActive && dubAudio && !dubAudio.paused) {
+        applyAudioDucking(getVideoElement(), true);
+      }
+    }
+    if (changes.selectedVoice) {
+      changeVoice(changes.selectedVoice.newValue || "edge-male");
+    }
+  });
+
+  // The popup asks what this tab is doing.
+  chrome.runtime.onMessage.addListener((message, _sender, sendResponse) => {
+    if (message?.type !== "OVOZCHI_TAB_STATE") return;
+    sendResponse({
+      hasVideo: Boolean(getVideoId()),
+      state: isLoading ? "loading" : isActive ? "active" : "idle",
+    });
+  });
+
+  chrome.storage.local
+    .get({ hasUsedDubbing: false })
+    .then((stored) => {
+      hasUsedDubbing = Boolean(stored.hasUsedDubbing);
+      if (currentButton && currentButton.dataset.mode === "idle") {
+        setButtonState(currentButton, "Ovozchi", "idle");
+      }
+    })
+    .catch(() => {});
 
   ensureFloatingButton();
 })();

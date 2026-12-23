@@ -20,7 +20,11 @@ let selected = null;
 let pollTimer = null;
 
 function send(message) {
-  return new Promise((resolve) => chrome.runtime.sendMessage(message, resolve));
+  return new Promise((resolve) => {
+    chrome.runtime.sendMessage(message, (response) => {
+      resolve(chrome.runtime.lastError ? null : response || null);
+    });
+  });
 }
 
 function say(text, kind = "") {
@@ -41,7 +45,7 @@ function renderAccount() {
     accountText.textContent = "Sotib oliş uçun Google orqali kiring.";
   } else {
     const until = me.premiumUntil
-      ? ` (${new Date(me.premiumUntil).toLocaleDateString("uz-UZ")} gaça)`
+      ? ` (${new Date(me.premiumUntil).toLocaleDateString("ru-RU")} gaça)`
       : "";
     accountText.textContent = `${me.email || "Hisob"} · ${premium ? "Premium" + until : "Bepul"}`;
   }
@@ -204,7 +208,7 @@ document.getElementById("receipt").addEventListener("change", async (e) => {
   }
   try {
     receiptData = await shrinkImage(file);
-    nameEl.textContent = `📎 ${file.name}`;
+    nameEl.textContent = file.name;
   } catch {
     nameEl.textContent = "Rasmni öqib bölmadi";
   }

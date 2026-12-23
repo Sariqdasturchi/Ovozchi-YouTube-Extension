@@ -4,90 +4,77 @@
     <meta charset="UTF-8" />
     <meta name="viewport" content="width=device-width, initial-scale=1.0" />
     <title>Ovozchi</title>
+    <link rel="stylesheet" href="theme.css" />
     <link rel="stylesheet" href="popup.css" />
   </head>
   <body>
     <main class="panel">
       <header class="header">
-        <div class="brand-wrap">
-          <svg
-            class="brand-logo"
-            xmlns="http://www.w3.org/2000/svg"
-            viewBox="0 0 64 64"
-            width="28"
-            height="28"
-            aria-hidden="true"
-          >
-            <rect
-              x="1"
-              y="1"
-              width="62"
-              height="62"
-              rx="16"
-              fill="#309B42"
-              stroke="#43B856"
-              stroke-width="2"
-            />
-            <rect x="17" y="15" width="7.5" height="34" rx="3.75" fill="#FFFFFF" />
-            <rect x="28" y="21" width="7.5" height="22" rx="3.75" fill="#FFFFFF" />
-            <rect x="39" y="26" width="7.5" height="12" rx="3.75" fill="#FFFFFF" />
-          </svg>
-          <div class="brand-text">
-            <div class="brand">Ovozchi</div>
-            <div class="subtitle">AI YouTube Dublyaj</div>
-          </div>
-        </div>
-        <span id="status" class="status">Tekshirilmoqda...</span>
+        <svg viewBox="0 0 64 64" width="36" height="36" aria-hidden="true">
+          <rect width="64" height="64" rx="17" fill="#C6F432" />
+          <rect x="17" y="15" width="7.5" height="34" rx="3.75" fill="#0B0B0C" />
+          <rect x="28" y="21" width="7.5" height="22" rx="3.75" fill="#0B0B0C" />
+          <rect x="39" y="26" width="7.5" height="12" rx="3.75" fill="#0B0B0C" />
+        </svg>
+        <h1>Ovozchi</h1>
+        <span id="plan-badge" class="plan" hidden></span>
       </header>
 
-      <div class="control" id="account">
-        <div class="control-row">
-          <span>Tarif</span>
-          <span id="plan-badge" class="badge">Bepul</span>
-        </div>
-        <div id="quota-text" class="quota-text">Yuklanmoqda...</div>
-        <div class="account-row">
-          <span id="account-email" class="account-email"></span>
-          <button id="auth-button" class="link-button" type="button" hidden>
-            Google bilan kirish
-          </button>
-        </div>
-        <a
-          id="upgrade-link"
-          class="upgrade"
-          href="pay.html"
-          target="_blank"
-          hidden
-          >Premium: tabiiy ovoz →</a
-        >
-      </div>
+      <section id="now" class="now" aria-live="polite">
+        <p id="now-text">YouTube tekşirilmoqda...</p>
+        <button id="now-button" class="button" type="button" hidden></button>
+      </section>
 
-      <div class="control">
-        <div class="control-row">
-          <label for="voice-select">Dublyaj ovozi</label>
-          <span class="badge">Edge / Premium</span>
-        </div>
-        <select id="voice-select" class="select">
-          <option value="edge-male">Sardor — Erkak (Bepul)</option>
-          <option value="edge-female">Madina — Ayol (Bepul)</option>
-          <option value="voicelab-male">VoiceLab — Erkak (Premium)</option>
-          <option value="voicelab-female">VoiceLab — Ayol (Premium)</option>
-        </select>
-      </div>
+      <fieldset class="voices">
+        <legend>Dublyaj ovozi</legend>
+        <label class="voice">
+          <input type="radio" name="voice" value="edge-male" />
+          <span class="voice-name">Sardor</span>
+          <span class="voice-note">Erkak ovozi</span>
+        </label>
+        <label class="voice">
+          <input type="radio" name="voice" value="edge-female" />
+          <span class="voice-name">Madina</span>
+          <span class="voice-note">Ayol ovozi</span>
+        </label>
+        <label class="voice">
+          <input type="radio" name="voice" value="voicelab-male" />
+          <span class="voice-name">Tabiiy erkak</span>
+          <span class="voice-note">Premium</span>
+        </label>
+        <label class="voice">
+          <input type="radio" name="voice" value="voicelab-female" />
+          <span class="voice-name">Tabiiy ayol</span>
+          <span class="voice-note">Premium</span>
+        </label>
+      </fieldset>
 
-      <div class="control">
-        <div class="control-row">
-          <label for="ducking">Original fon ovozi</label>
-          <span id="ducking-value" class="mono">15%</span>
+      <section class="ducking">
+        <div class="row">
+          <label for="ducking">Videoning asl ovozi</label>
+          <output id="ducking-value" for="ducking">15%</output>
         </div>
         <input id="ducking" type="range" min="0" max="40" step="5" value="15" />
-      </div>
+      </section>
+
+      <section class="account">
+        <p id="quota-text" class="quota">Daqiqalar yuklanmoqda...</p>
+        <div id="quota-bar" class="bar" hidden><span id="quota-fill"></span></div>
+        <p id="message" class="message" role="alert" hidden></p>
+        <a id="upgrade-link" class="button white" href="pay.html" target="_blank" hidden
+          >Premium oliş</a
+        >
+        <div class="row small">
+          <span id="account-email" class="email"></span>
+          <button id="auth-button" class="text-button" type="button" hidden>
+            Google bilan kiriş
+          </button>
+        </div>
+      </section>
 
       <footer class="footer">
-        <span id="version">v1.2.1</span>
-        <a href="https://ovozchi.uz" target="_blank" rel="noopener noreferrer">
-          ovozchi.uz ↗
-        </a>
+        <span id="version"></span>
+        <a href="https://ovozchi.uz" target="_blank" rel="noopener noreferrer">ovozchi.uz</a>
       </footer>
     </main>
     <script src="popup.js"></script>

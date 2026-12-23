@@ -1,3 +1,7 @@
+// Chrome stops a service worker when a response takes more than 30 seconds,
+// so every request gives up before that and reports a proper error.
+const MAX_WAIT_MS = 28000;
+
 const DEFAULT_API_BASE = "https://ovozchi.uz";
 
 async function getApiBase() {
@@ -101,7 +105,9 @@ async function getAccessToken() {
   if (!session) return null;
   if (session.expiresAt - Date.now() > 60_000) return session.accessToken;
   if (!refreshPromise) {
+    // One retry: without a token a Premium user would be treated as free.
     refreshPromise = refreshSession(session)
+      .catch(() => refreshSession(session))
       .catch(() => null)
       .finally(() => {
         refreshPromise = null;
@@ -299,7 +305,7 @@ chrome.runtime.onMessage.addListener((message, _sender, sendResponse) => {
         contextAfter: message.contextAfter,
         voice: message.voice,
       },
-      90000
+      MAX_WAIT_MS
     ).then(sendResponse);
     return true;
   }
@@ -313,7 +319,7 @@ chrome.runtime.onMessage.addListener((message, _sender, sendResponse) => {
         videoTitle: message.videoTitle,
         voice: message.voice,
       },
-      45000
+      MAX_WAIT_MS
     ).then(sendResponse);
     return true;
   }
@@ -377,7 +383,7 @@ chrome.runtime.onMessage.addListener((message, _sender, sendResponse) => {
     postJson(
       "/api/billing/manual/claim",
       { orderId: message.orderId, receipt: message.receipt || null },
-      30000
+      MAX_WAIT_MS
     ).then(sendResponse);
     return true;
   }
