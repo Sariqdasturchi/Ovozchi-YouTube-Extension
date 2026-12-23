@@ -5,11 +5,12 @@ import { createLanterns } from "./scenes/lanterns";
 import { createMountain } from "./scenes/mountain";
 import { createOcean } from "./scenes/ocean";
 import { createVoice } from "./scenes/voice";
-import type {
-  SceneFactory,
-  SceneHandle,
-  SceneName,
-  VoiceState,
+import {
+  LITE,
+  type SceneFactory,
+  type SceneHandle,
+  type SceneName,
+  type VoiceState,
 } from "./shared";
 
 /**
@@ -28,8 +29,14 @@ const FACTORIES: Record<SceneName, SceneFactory> = {
 };
 
 const MAX_PIXEL_WIDTH = 1900;
-const MIN_QUALITY = 0.45;
-const SLOW_FRAME_MS = 30;
+const MAX_PIXEL_RATIO = LITE ? 1.5 : 2;
+const MIN_QUALITY = 0.5;
+/** Kadrlar orasi: telefonda 30, kompyuterda ko'pi bilan 60 kadr/s. */
+const FRAME_MS = LITE ? 1000 / 30 : 1000 / 60;
+/** 25 (telefonda 19) kadr/s dan past: sekin. Tejamkor rejimdagi 30 emas. */
+const SLOW_FRAME_MS = LITE ? 53 : 40;
+/** Shuncha sekin kadrdan keyin aniqlik pasayadi yoki 3D o'chadi. */
+const SLOW_LIMIT = LITE ? 20 : 40;
 
 interface Item {
   canvas: HTMLCanvasElement;
@@ -37,6 +44,7 @@ interface Item {
   handle: SceneHandle;
   visible: boolean;
   onFirstFrame?: () => void;
+  onGiveUp?: () => void;
 }
 
 const items = new Set<Item>();
@@ -49,6 +57,7 @@ let quality = 1;
 let slowFrames = 0;
 let bufferWidth = 0;
 let bufferHeight = 0;
+let stopped = false;
 
 function createEnvironment(target: THREE.WebGLRenderer) {
   const scene = new THREE.Scene();
@@ -90,6 +99,13 @@ function setup() {
   });
   renderer.setClearColor(0, 0);
   renderer.setScissorTest(true);
+  // Telefon xotira yetmaganda yoki fonga o'tganda WebGL'ni uzib qo'yadi:
+  // bo'sh joy emas, tayyor rasm ko'rinsin.
+  renderer.domElement.addEventListener("webglcontextlost", giveUp);
+  // Boshqa varaqda o'tgan vaqt sekin kadr deb hisoblanmasin.
+  document.addEventListener("visibilitychange", () => {
+    lastFrame = 0;
+  });
   environment = createEnvironment(renderer);
   return { renderer, environment };
 }
@@ -114,8 +130,11 @@ function draw(item: Item, delta: number) {
   if (!width || !height) return;
 
   const ratio =
-    Math.min(window.devicePixelRatio || 1, 2, MAX_PIXEL_WIDTH / width) *
-    quality;
+    Math.min(
+      window.devicePixelRatio || 1,
+      MAX_PIXEL_RATIO,
+      MAX_PIXEL_WIDTH / width
+    ) * quality;
   const w = Math.round(width * ratio);
   const h = Math.round(height * ratio);
   if (item.canvas.width !== w || item.canvas.height !== h) {
@@ -149,25 +168,36 @@ function draw(item: Item, delta: number) {
   item.onFirstFrame = undefined;
 }
 
-/** Qurilma ulgurmasa aniqlikni pasaytiradi: ravonlik muhimroq. */
+/**
+ * Qurilma ulgurmasa avval aniqlikni pasaytiradi. Eng past aniqlikda ham
+ * ulgurmasa 3D'ni butunlay o'chiradi: silliq sahifa animatsiyadan muhim.
+ */
 function adaptQuality(elapsed: number) {
-  if (elapsed > SLOW_FRAME_MS && elapsed < 400) {
-    slowFrames += 1;
-    if (slowFrames > 40 && quality > MIN_QUALITY) {
-      quality *= 0.8;
-      slowFrames = 0;
-    }
-  } else {
+  if (elapsed <= SLOW_FRAME_MS) {
     slowFrames = Math.max(0, slowFrames - 1);
+    return;
   }
+  // Juda sekin kadr bir nechta sekin kadrga teng.
+  slowFrames += Math.min(8, elapsed / SLOW_FRAME_MS);
+  if (slowFrames < SLOW_LIMIT) return;
+  slowFrames = 0;
+  if (quality > MIN_QUALITY) quality = Math.max(MIN_QUALITY, quality * 0.7);
+  else giveUp();
+}
+
+function giveUp() {
+  stopped = true;
+  for (const item of [...items]) item.onGiveUp?.();
 }
 
 function loop(now: number) {
-  const elapsed = lastFrame ? now - lastFrame : 0;
-  const delta = Math.min(0.05, elapsed / 1000);
+  frameId = requestAnimationFrame(loop);
+  const elapsed = lastFrame ? now - lastFrame : FRAME_MS;
+  // 2 ms zaxira: ekran chastotasi sal farq qilsa kadr tashlab ketilmasin.
+  if (elapsed < FRAME_MS - 2) return;
   lastFrame = now;
+  const delta = Math.min(0.05, elapsed / 1000);
   clock += delta;
-  adaptQuality(elapsed);
 
   let active = false;
   for (const item of items) {
@@ -175,12 +205,18 @@ function loop(now: number) {
     active = true;
     draw(item, delta);
   }
-  frameId = active ? requestAnimationFrame(loop) : 0;
+  if (active) {
+    adaptQuality(elapsed);
+  } else {
+    cancelAnimationFrame(frameId);
+    frameId = 0;
+  }
 }
 
 function wake() {
   if (frameId) return;
   lastFrame = 0;
+  slowFrames = 0;
   frameId = requestAnimationFrame(loop);
 }
 
@@ -191,11 +227,13 @@ export async function mountScene(
   options: {
     voice?: { current: VoiceState };
     onFirstFrame?: () => void;
+    /** Qurilma sekin: sahna o'rniga rasm qaytarilsin. */
+    onGiveUp?: () => void;
     signal: AbortSignal;
   }
 ): Promise<void> {
   const context = canvas.getContext("2d");
-  if (!context) return;
+  if (!context || stopped) return;
   const shared = setup();
   const handle = await FACTORIES[name]({
     canvas,
@@ -207,7 +245,9 @@ export async function mountScene(
     handle.dispose?.();
     disposeScene(handle.scene);
   };
-  if (options.signal.aborted) {
+  // Shaderlar fonda yig'iladi, sahifa qotib qolmaydi.
+  await shared.renderer.compileAsync(handle.scene, handle.camera);
+  if (options.signal.aborted || stopped) {
     dispose();
     return;
   }
@@ -218,6 +258,7 @@ export async function mountScene(
     handle,
     visible: false,
     onFirstFrame: options.onFirstFrame,
+    onGiveUp: options.onGiveUp,
   };
   items.add(item);
   const observer = new IntersectionObserver(
@@ -225,7 +266,7 @@ export async function mountScene(
       item.visible = entry.isIntersecting;
       if (item.visible) wake();
     },
-    { rootMargin: "80px" }
+    { rootMargin: LITE ? "0px" : "80px" }
   );
   observer.observe(canvas);
   options.signal.addEventListener(

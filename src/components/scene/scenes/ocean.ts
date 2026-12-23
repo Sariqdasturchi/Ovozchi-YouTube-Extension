@@ -2,6 +2,7 @@ import * as THREE from "three";
 import {
   INK,
   LIME,
+  LITE,
   NOISE,
   OUTPUT,
   setProjection,
@@ -34,7 +35,11 @@ const SUN = "normalize(vec3(.045, .062, -1.))";
 
 /** Kameraga yaqin joyda zich, ufqqa qarab siyraklashadigan suv yuzasi. */
 function createSurface() {
-  const geometry = new THREE.PlaneGeometry(1, 1, 220, 260);
+  const geometry = new THREE.PlaneGeometry(
+    1,
+    1,
+    ...(LITE ? ([90, 130] as const) : ([220, 260] as const))
+  );
   const position = geometry.attributes.position;
   for (let i = 0; i < position.count; i++) {
     const depth = 1.2 + Math.pow(position.getY(i) + 0.5, 3.2) * 420;

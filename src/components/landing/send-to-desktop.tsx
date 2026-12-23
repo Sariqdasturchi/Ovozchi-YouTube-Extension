@@ -32,12 +32,38 @@ export function SendToDesktopButton({
   );
 }
 
+/** Instagram va Telegram ichki brauzerlarida clipboard API ishlamasligi mumkin. */
+async function copyText(text: string, container: HTMLElement) {
+  try {
+    await navigator.clipboard.writeText(text);
+    return true;
+  } catch {
+    const field = document.createElement("textarea");
+    field.value = text;
+    field.readOnly = true;
+    field.className = "fixed top-0 left-0 opacity-0";
+    // Modal oynadan tashqaridagi maydonni belgilab bo'lmaydi.
+    container.append(field);
+    field.select();
+    field.setSelectionRange(0, text.length);
+    const done = document.execCommand("copy");
+    field.remove();
+    return done;
+  }
+}
+
+const COPY_LABEL = {
+  idle: "Havolani nusxalaş",
+  done: "Nusxalandi",
+  failed: "Nusxalanmadi, manzilni yozib oling",
+};
+
 const ROW =
   "flex min-h-16 w-full items-center gap-3.5 rounded-3xl bg-panel-hover px-4 py-3 text-left hover:bg-line";
 
 export function SendToDesktopSheet() {
   const dialogRef = useRef<HTMLDialogElement>(null);
-  const [copied, setCopied] = useState(false);
+  const [copyState, setCopyState] = useState<keyof typeof COPY_LABEL>("idle");
   const [canShare, setCanShare] = useState(false);
   const [url, setUrl] = useState("https://ovozchi.uz");
 
@@ -45,7 +71,7 @@ export function SendToDesktopSheet() {
     const onOpen = () => {
       setUrl(window.location.origin);
       setCanShare(typeof navigator.share === "function");
-      setCopied(false);
+      setCopyState("idle");
       if (!dialogRef.current?.open) dialogRef.current?.showModal();
     };
     window.addEventListener(OPEN_EVENT, onOpen);
@@ -55,12 +81,9 @@ export function SendToDesktopSheet() {
   const close = () => dialogRef.current?.close();
 
   const copy = async () => {
-    try {
-      await navigator.clipboard.writeText(url);
-      setCopied(true);
-    } catch {
-      setCopied(false);
-    }
+    if (!dialogRef.current) return;
+    const done = await copyText(url, dialogRef.current);
+    setCopyState(done ? "done" : "failed");
   };
 
   const share = async () => {
@@ -128,11 +151,11 @@ export function SendToDesktopSheet() {
 
           <button type="button" onClick={copy} className={ROW}>
             <span className="grid size-10 shrink-0 place-items-center rounded-full bg-white text-ground">
-              {copied ? <Check className="size-5" /> : <Copy className="size-5" />}
+              {copyState === "done" ? <Check className="size-5" /> : <Copy className="size-5" />}
             </span>
             <span className="min-w-0 flex-1">
               <span role="status" className="block text-[17px] font-extrabold">
-                {copied ? "Nusxalandi" : "Havolani nusxalaş"}
+                {COPY_LABEL[copyState]}
               </span>
               <span className="block truncate text-sm text-soft">{host}</span>
             </span>

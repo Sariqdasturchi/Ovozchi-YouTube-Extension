@@ -2,6 +2,7 @@ import * as THREE from "three";
 import {
   INK,
   LIME,
+  LITE,
   NOISE,
   OUTPUT,
   seededRandom,
@@ -22,6 +23,7 @@ interface Lantern {
 const STREET_WIDTH = 6.8;
 const ROWS = 10;
 const SAG = 0.45;
+const RIB_POINTS = LITE ? 60 : 105;
 
 /** Arqonning osilib turgan balandligi; u: chapdan o'ngga 0..1. */
 const ropeHeight = (u: number) => 3.86 - SAG * 4 * u * (1 - u);
@@ -51,15 +53,15 @@ function placeLanterns(random: () => number): Lantern[] {
 /** Qovurg'ali qog'oz fonus shakli. */
 function createPaper(lanterns: Lantern[]) {
   const profile: THREE.Vector2[] = [];
-  for (let i = 0; i <= 150; i++) {
-    const a = -1 + (2 * i) / 150;
+  for (let i = 0; i <= RIB_POINTS; i++) {
+    const a = -1 + (2 * i) / RIB_POINTS;
     const body = Math.sqrt(
       Math.max(0, 1 - Math.pow(Math.abs(a) * 0.93, 3.2))
     );
     const rib = 0.012 * Math.sqrt(Math.abs(Math.cos(a * Math.PI * 7.5)));
     profile.push(new THREE.Vector2(0.25 * body + rib - 0.01, a * 0.27));
   }
-  const geometry = new THREE.LatheGeometry(profile, 64);
+  const geometry = new THREE.LatheGeometry(profile, LITE ? 24 : 40);
   geometry.setAttribute(
     "phase",
     new THREE.InstancedBufferAttribute(

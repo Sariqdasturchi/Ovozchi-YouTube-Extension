@@ -7,6 +7,16 @@ const nextConfig: NextConfig = {
   async headers() {
     return [
       {
+        // Fayl almashsa nomini ham almashtiring: brauzer bir hafta saqlaydi.
+        source: "/:folder(scenes|audio)/:file*",
+        headers: [
+          {
+            key: "Cache-Control",
+            value: "public, max-age=604800, stale-while-revalidate=2592000",
+          },
+        ],
+      },
+      {
         source: "/:path*",
         headers: [
           { key: "X-Content-Type-Options", value: "nosniff" },

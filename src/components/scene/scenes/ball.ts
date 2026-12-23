@@ -2,6 +2,7 @@ import * as THREE from "three";
 import {
   INK,
   LIME,
+  LITE,
   NOISE,
   OUTPUT,
   seededRandom,
@@ -9,7 +10,7 @@ import {
   type SceneHandle,
 } from "../shared";
 
-const BLADES = 46000;
+const BLADES = LITE ? 16000 : 46000;
 const RADIUS = 0.11;
 /** Yuz tekisliklarining markazdan uzaqligi: choklar shu nisbatdan chiqadi. */
 const PENTAGON = "0.9393";
@@ -45,7 +46,7 @@ function createFaces() {
 function createBallMesh() {
   const { pentagons, hexagons } = createFaces();
   return new THREE.Mesh(
-    new THREE.SphereGeometry(RADIUS, 96, 64),
+    new THREE.SphereGeometry(RADIUS, 64, 48),
     new THREE.ShaderMaterial({
       uniforms: {
         pentagons: { value: pentagons },
@@ -115,7 +116,7 @@ function createGrass(
       [
         Math.sin(angle) * far,
         1.02 - Math.cos(angle) * far,
-        0.0013 + 0.0011 * random() + 0.0006 * far,
+        (0.0013 + 0.0011 * random() + 0.0006 * far) * (LITE ? 1.6 : 1),
       ],
       i * 3
     );

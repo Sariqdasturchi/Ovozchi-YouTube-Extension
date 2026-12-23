@@ -2,6 +2,7 @@ import * as THREE from "three";
 import { VOICE_SAMPLES } from "@/components/landing/voice-samples";
 import {
   LIME,
+  LITE,
   setProjection,
   trackPointer,
   type SceneContext,
@@ -47,7 +48,7 @@ function createDisc(radius: number, look: (typeof LOOKS)[number]) {
   }
   profile.push(new THREE.Vector2(0.0001, HALF_THICKNESS));
   return new THREE.Mesh(
-    new THREE.LatheGeometry(profile, 72),
+    new THREE.LatheGeometry(profile, LITE ? 40 : 72),
     new THREE.MeshPhysicalMaterial({
       roughness: look.roughness,
       clearcoat: 1,

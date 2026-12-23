@@ -1,5 +1,13 @@
 import * as THREE from "three";
 
+/**
+ * Telefon va planshet: kamroq uchburchak, soddaroq shovqin va 30 kadr/s.
+ * Bu fayl faqat brauzerda, dinamik import orqali yuklanadi.
+ */
+export const LITE = window.matchMedia(
+  "(max-width: 767px), (pointer: coarse)"
+).matches;
+
 /** Palitra: qora, oq va laym. Sahnalarda boshqa rang ishlatilmaydi. */
 export const LIME = new THREE.Color("#c6f432");
 export const INK = new THREE.Color("#0b0b0c");
@@ -64,7 +72,7 @@ float noise(vec2 p) {
 }
 float fbm(vec2 p) {
   float a = .5, s = 0.;
-  for (int i = 0; i < 5; i++) {
+  for (int i = 0; i < ${LITE ? 3 : 5}; i++) {
     s += a * noise(p);
     p = mat2(1.6, 1.2, -1.2, 1.6) * p;
     a *= .5;

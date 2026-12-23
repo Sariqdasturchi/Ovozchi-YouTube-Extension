@@ -1,6 +1,7 @@
 import * as THREE from "three";
 import {
   INK,
+  LITE,
   NOISE,
   OUTPUT,
   createStars,
@@ -10,6 +11,8 @@ import {
 
 /** Matterhorn relyefi: 360x360 nuqta, 16 bitli balandlik (1500-4500 m). */
 const GRID = 360;
+/** Telefonda har ikkinchi nuqta olinadi. */
+const STEP = LITE ? 2 : 1;
 const CELL_KM = 26.56 / 1000;
 const PEAK = { column: 165, row: 215, km: 4.354 };
 const CAMERA_DISTANCE = 8.4;
@@ -18,18 +21,18 @@ async function loadTerrain() {
   const response = await fetch("/scenes/mountain.bin");
   if (!response.ok) throw new Error(`mountain.bin: ${response.status}`);
   const heights = new Uint16Array(await response.arrayBuffer());
-  const geometry = new THREE.PlaneGeometry(1, 1, GRID - 1, GRID - 1);
+  const size = GRID / STEP;
+  const geometry = new THREE.PlaneGeometry(1, 1, size - 1, size - 1);
   const position = geometry.attributes.position;
-  for (let row = 0; row < GRID; row++) {
-    for (let column = 0; column < GRID; column++) {
-      const i = row * GRID + column;
-      position.setXYZ(
-        i,
-        (column - PEAK.column) * CELL_KM,
-        (heights[i] / 65535) * 3 + 1.5 - PEAK.km,
-        (row - PEAK.row) * CELL_KM
-      );
-    }
+  for (let i = 0; i < position.count; i++) {
+    const row = Math.floor(i / size) * STEP;
+    const column = (i % size) * STEP;
+    position.setXYZ(
+      i,
+      (column - PEAK.column) * CELL_KM,
+      (heights[row * GRID + column] / 65535) * 3 + 1.5 - PEAK.km,
+      (row - PEAK.row) * CELL_KM
+    );
   }
   geometry.computeVertexNormals();
   return geometry;

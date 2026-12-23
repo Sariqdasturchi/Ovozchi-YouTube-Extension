@@ -2,6 +2,7 @@ import * as THREE from "three";
 import {
   INK,
   LIME,
+  LITE,
   OUTPUT,
   createStars,
   type SceneContext,
@@ -36,11 +37,10 @@ void main() {
 export async function createGlobe({
   canvas,
 }: SceneContext): Promise<SceneHandle> {
-  const small = window.innerWidth < 768;
   const maps = await Promise.all([
-    loadMap(small ? "earth-day-2048.webp" : "earth-day-4096.webp"),
+    loadMap(LITE ? "earth-day-2048.webp" : "earth-day-4096.webp"),
     loadMap("earth-lights.webp"),
-    loadMap("earth-clouds.webp"),
+    loadMap("earth-clouds-1024.webp"),
   ]);
   const [land, cityLights, clouds] = maps;
   const scene = new THREE.Scene();
@@ -58,7 +58,7 @@ export async function createGlobe({
     cloudShift: { value: 0 },
   };
   const globe = new THREE.Mesh(
-    new THREE.SphereGeometry(1, 160, 100),
+    new THREE.SphereGeometry(1, LITE ? 96 : 160, LITE ? 64 : 100),
     new THREE.ShaderMaterial({
       uniforms,
       vertexShader: VERTEX,
@@ -93,7 +93,7 @@ export async function createGlobe({
   scene.add(globe);
 
   const atmosphere = new THREE.Mesh(
-    new THREE.SphereGeometry(1.055, 128, 80),
+    new THREE.SphereGeometry(1.055, 96, 64),
     new THREE.ShaderMaterial({
       side: THREE.BackSide,
       transparent: true,
