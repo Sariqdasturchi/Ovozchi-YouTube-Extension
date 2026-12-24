@@ -29,9 +29,12 @@ const VALID_VOICES = new Set<VoiceOption>([
 const EDGE_TIMEOUT_MS = 12_000;
 const VOICELAB_TIMEOUT_MS = 25_000;
 const VOICELAB_BASE_URL = "https://api.voicelab.uz";
-// Javohir: eng ravon va tez gapiradigan erkak ovozi (2026-12-24 da tanlangan).
-// Almashtirilsa, dub-cache.ts dagi NATURAL_MALE_CACHE_VERSION ham oshirilsin.
-const VOICELAB_MALE_VOICE_ID = "voice_fa56cecf-9b0b-45ba-9ec3-494efb5b301f";
+// Eng ravon va tez gapiradigan ovozlar (2026-12-24 da tanlangan).
+// Almashtirilsa, dub-cache.ts dagi NATURAL_CACHE_VERSION ham oshirilsin.
+const VOICELAB_VOICE_IDS = {
+  male: "voice_fa56cecf-9b0b-45ba-9ec3-494efb5b301f", // Javohir
+  female: "voice_01J9NEUTRAL0000000000000001", // Gulnoza
+};
 
 export function normalizeVoiceOption(input?: string): VoiceOption {
   if (input && VALID_VOICES.has(input as VoiceOption)) {
@@ -171,72 +174,14 @@ async function synthesizeEdgeFitted(
 
 // --- VoiceLab (https://docs.voicelab.uz) ---
 
-interface VoiceLabVoice {
-  id: string;
-  name: string;
-  gender: string;
-}
-
-let voiceLabVoicesPromise: Promise<VoiceLabVoice[]> | null = null;
-
-/** Lists Uzbek voices once per server instance. */
-function listVoiceLabVoices(apiKey: string): Promise<VoiceLabVoice[]> {
-  if (!voiceLabVoicesPromise) {
-    voiceLabVoicesPromise = (async () => {
-      const res = await fetch(`${VOICELAB_BASE_URL}/v1/voices?language=uz`, {
-        headers: { Authorization: `Bearer ${apiKey}` },
-        signal: AbortSignal.timeout(10_000),
-      });
-      if (!res.ok) {
-        throw new Error(`VoiceLab ovozlar röyxati xatosi (${res.status})`);
-      }
-      const data = (await res.json()) as unknown;
-      const list = Array.isArray(data)
-        ? data
-        : ((data as Record<string, unknown>).voices ??
-            (data as Record<string, unknown>).data ??
-            (data as Record<string, unknown>).items ??
-            []);
-      return (list as Array<Record<string, unknown>>).map((v) => {
-        const labels = (v.labels ?? {}) as Record<string, unknown>;
-        return {
-          id: String(v.voice_id ?? v.id ?? ""),
-          name: String(v.name ?? ""),
-          gender: String(v.gender ?? labels.gender ?? "").toLowerCase(),
-        };
-      }).filter((v) => v.id);
-    })().catch((err) => {
-      voiceLabVoicesPromise = null; // retry next time
-      throw err;
-    });
-  }
-  return voiceLabVoicesPromise;
-}
-
-async function resolveVoiceLabVoiceId(
-  apiKey: string,
-  gender: "male" | "female"
-): Promise<string> {
-  if (gender === "male") return VOICELAB_MALE_VOICE_ID;
-  const fromEnv = process.env.VOICELAB_VOICE_FEMALE?.trim();
-  if (fromEnv) return fromEnv;
-
-  const voices = await listVoiceLabVoices(apiKey);
-  const match =
-    voices.find((v) => v.gender.startsWith(gender)) ?? voices[0];
-  if (!match) throw new Error("VoiceLab'da özbekça ovoz topilmadi.");
-  return match.id;
-}
-
 async function synthesizeWithVoiceLab(
   textUz: string,
   gender: "male" | "female",
   apiKey: string
 ): Promise<string> {
-  const voiceId = await resolveVoiceLabVoiceId(apiKey, gender);
   const body: Record<string, unknown> = {
     text: textUz.slice(0, 1000),
-    voice_id: voiceId,
+    voice_id: VOICELAB_VOICE_IDS[gender],
     language: "uz",
     speed: 1,
   };
