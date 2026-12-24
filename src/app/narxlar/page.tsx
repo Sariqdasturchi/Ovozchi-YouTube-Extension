@@ -10,14 +10,14 @@ import { WhiteBlock } from "@/components/site/white-block";
 import { LIMITS, PRODUCTS, formatUzs } from "@/lib/billing/plans";
 import { REFUND_RULE } from "@/lib/billing/refund";
 
+const minutes = (seconds: number) => Math.round(seconds / 60);
+
 export const metadata: Metadata = {
   title: "Narxlar",
   description:
-    "Ovozchi tariflari: har kuni 30 daqiqa bepul, Premium obunada oyiga 60 daqiqa tabiiy özbek ovozi va qöşimça daqiqa paketlari.",
+    `Ovozchi tariflari: har kuni ${minutes(LIMITS.freeDailySeconds)} daqiqa bepul, Premium obunada oyiga ${minutes(LIMITS.premiumMonthlyNaturalSeconds)} daqiqa tabiiy özbek ovozi va qöşimça daqiqa paketlari.`,
   alternates: { canonical: "/narxlar" },
 };
-
-const minutes = (seconds: number) => Math.round(seconds / 60);
 
 const COMPARISON = [
   {
