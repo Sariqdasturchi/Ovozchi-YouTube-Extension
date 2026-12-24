@@ -4,6 +4,7 @@ import {
   parseSpeechTextStyle,
   prepareUzbekSpeechText,
 } from "@/lib/dubbing/speech-text.mjs";
+import { tightenPauses } from "@/lib/dubbing/tighten-pauses.mjs";
 
 export type VoiceOption =
   | "edge-male"
@@ -263,7 +264,7 @@ async function synthesizeWithVoiceLab(
 
   const bytes = Buffer.from(await response.arrayBuffer());
   if (!bytes.byteLength) throw new Error("VoiceLab böş audio qaytardi.");
-  return `data:audio/wav;base64,${bytes.toString("base64")}`;
+  return `data:audio/wav;base64,${tightenPauses(bytes).toString("base64")}`;
 }
 
 /**
