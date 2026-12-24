@@ -33,10 +33,17 @@ const CACHE_VERSION = "v2";
 // Edge audio made before 2026-12-24 may mispronounce "buni", "chunki" and
 // similar words. Remaking it is free, unlike the natural (VoiceLab) voices.
 const EDGE_CACHE_VERSION = "v3";
+// The natural male voice changed on 2026-12-24. Old entries would mix two
+// different speakers in one video.
+const NATURAL_MALE_CACHE_VERSION = "v3";
 
 export function dubCacheKey(voice: string, originalText: string): string {
   const normalized = originalText.replace(/\s+/g, " ").trim().toLowerCase();
-  const version = voice.startsWith("edge") ? EDGE_CACHE_VERSION : CACHE_VERSION;
+  const version = voice.startsWith("edge")
+    ? EDGE_CACHE_VERSION
+    : voice === "voicelab-male"
+      ? NATURAL_MALE_CACHE_VERSION
+      : CACHE_VERSION;
   return createHash("sha256")
     .update(`${version}|${voice}|${normalized}`)
     .digest("hex")

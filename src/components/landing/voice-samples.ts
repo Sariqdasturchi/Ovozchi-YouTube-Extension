@@ -42,12 +42,12 @@ export const VOICE_SAMPLES: VoiceSample[] = [
     id: "tabiiy",
     name: "Tabiiy",
     note: "Jonli nutqqa yaqin, Premium",
-    src: "/audio/tabiiy.mp3?v=2",
+    src: "/audio/tabiiy.mp3?v=3",
     lines: [
-      "Assalomu alaykum! Bugun biz React kutubxonasi bilan tanişamiz.",
-      "useState hook yordamida komponent içida holatni saqlaşimiz mumkin.",
+      "Olimlar okeandan baliqning yangi turini topişdi.",
+      "U quyoş nuri tuşmaydigan joyda yaşaydi, şuning uçun közlari deyarli körmaydi.",
     ],
-    secondLineAt: 5.5,
-    peaks: [69, 49, 70, 68, 54, 62, 38, 58, 34, 8, 6, 7, 6, 6, 6, 6, 6, 6, 43, 65, 82, 56, 37, 58, 74, 16, 11, 51, 30, 61, 47, 40, 45, 28, 25, 21, 18, 27, 16, 6, 6, 25, 100, 72, 43, 52, 64, 13, 7, 6, 8, 75, 17, 7, 32, 30, 24, 18, 30, 7, 7, 6, 7, 55, 61, 62, 55, 14, 31, 52, 32, 54, 54, 23, 39, 41, 30, 31, 42, 44, 28, 15, 13, 6],
+    secondLineAt: 2.6,
+    peaks: [42, 86, 67, 52, 59, 28, 57, 43, 32, 55, 38, 51, 45, 46, 66, 29, 33, 52, 42, 52, 45, 40, 11, 44, 44, 31, 47, 15, 36, 22, 7, 6, 52, 100, 49, 50, 69, 75, 32, 57, 82, 63, 36, 44, 41, 59, 35, 44, 43, 33, 57, 37, 47, 32, 39, 23, 19, 6, 6, 26, 71, 71, 37, 38, 40, 65, 38, 26, 86, 38, 65, 48, 23, 56, 54, 31, 45, 15, 61, 32, 30, 19, 14, 6],
   },
 ];

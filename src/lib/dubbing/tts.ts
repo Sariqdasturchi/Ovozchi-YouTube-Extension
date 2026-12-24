@@ -29,6 +29,9 @@ const VALID_VOICES = new Set<VoiceOption>([
 const EDGE_TIMEOUT_MS = 12_000;
 const VOICELAB_TIMEOUT_MS = 25_000;
 const VOICELAB_BASE_URL = "https://api.voicelab.uz";
+// Javohir: eng ravon va tez gapiradigan erkak ovozi (2026-12-24 da tanlangan).
+// Almashtirilsa, dub-cache.ts dagi NATURAL_MALE_CACHE_VERSION ham oshirilsin.
+const VOICELAB_MALE_VOICE_ID = "voice_fa56cecf-9b0b-45ba-9ec3-494efb5b301f";
 
 export function normalizeVoiceOption(input?: string): VoiceOption {
   if (input && VALID_VOICES.has(input as VoiceOption)) {
@@ -214,10 +217,8 @@ async function resolveVoiceLabVoiceId(
   apiKey: string,
   gender: "male" | "female"
 ): Promise<string> {
-  const fromEnv =
-    gender === "female"
-      ? process.env.VOICELAB_VOICE_FEMALE?.trim()
-      : process.env.VOICELAB_VOICE_MALE?.trim();
+  if (gender === "male") return VOICELAB_MALE_VOICE_ID;
+  const fromEnv = process.env.VOICELAB_VOICE_FEMALE?.trim();
   if (fromEnv) return fromEnv;
 
   const voices = await listVoiceLabVoices(apiKey);

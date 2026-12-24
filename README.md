@@ -208,7 +208,6 @@ NEXT_PUBLIC_CHROME_STORE_URL=
 # Ixtiyoriy — VoiceLab (o'zbekcha tabiiy ovozlar), https://docs.voicelab.uz
 VOICELAB_API_KEY=
 # Bo'sh qolsa, /v1/voices?language=uz ro'yxatidan avtomatik tanlanadi
-VOICELAB_VOICE_MALE=
 VOICELAB_VOICE_FEMALE=
 VOICELAB_MODEL_ID=
 # Matn yozuvi: ascii (o'), modifier (oʻ) yoki cyrillic — namunalarni eshitib tanlang
