@@ -42,7 +42,7 @@ export const VOICE_SAMPLES: VoiceSample[] = [
     id: "tabiiy",
     name: "Tabiiy",
     note: "Jonli nutqqa yaqin, Premium",
-    src: "/audio/tabiiy.mp3",
+    src: "/audio/tabiiy.mp3?v=2",
     lines: [
       "Assalomu alaykum! Bugun biz React kutubxonasi bilan tanişamiz.",
       "useState hook yordamida komponent içida holatni saqlaşimiz mumkin.",
