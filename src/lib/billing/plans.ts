@@ -9,7 +9,7 @@
 
 export const LIMITS = {
   /** Bepul tarif: Edge ovozi, kuniga. */
-  freeDailySeconds: 30 * 60,
+  freeDailySeconds: 15 * 60,
   /** Bitta IP uchun kuniga (bepul foydalanuvchilar, umumiy NAT hisobga olingan). */
   ipDailySeconds: 120 * 60,
   /** Premium: oyiga tabiiy (VoiceLab) ovoz. */

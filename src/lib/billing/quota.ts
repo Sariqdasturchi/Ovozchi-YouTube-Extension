@@ -246,7 +246,8 @@ export function pickAllowedVoice(
 /** Shown with LIMIT_REACHED (402). */
 export function limitMessage(status: QuotaStatus): string {
   if (status.plan !== "premium") {
-    return "Bugungi bepul 30 daqiqa tugadi. Premium bilan köproq tinglang.";
+    const free = Math.round(LIMITS.freeDailySeconds / 60);
+    return `Bugungi bepul ${free} daqiqa tugadi. Premium bilan köproq tinglang.`;
   }
   return status.edgePeriod === "month"
     ? "Bu oygi daqiqalar tugadi. Keyingi oyda yangilanadi."
