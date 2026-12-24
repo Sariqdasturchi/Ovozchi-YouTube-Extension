@@ -12,6 +12,7 @@ import {
   getPaymentProvider,
   paymentReturnUrl,
 } from "@/lib/billing/payments";
+import { isPromoOpen, priceFor, productPrice } from "@/lib/billing/price";
 import { getQuotaStatus, resolveIdentity } from "@/lib/billing/quota";
 import { botStartLink } from "@/lib/telegram/admin-bot";
 
@@ -28,12 +29,17 @@ export async function OPTIONS(request: NextRequest) {
 }
 
 export async function GET(request: NextRequest) {
+  const { userId } = await resolveIdentity(request);
+  const promoOpen = await isPromoOpen({ userId });
   return NextResponse.json(
     {
       providers: enabledProviderIds(),
       // Qo'lda to'lov Telegram botda bo'ladimi yoki kengaytmaning o'zida.
       manualVia: botStartLink(0) ? "telegram" : "card",
-      products: Object.values(PRODUCTS),
+      products: Object.values(PRODUCTS).map((p) => ({
+        ...p,
+        priceUzs: productPrice(p.id, promoOpen),
+      })),
     },
     {
       headers: {
@@ -84,11 +90,12 @@ export async function POST(request: NextRequest) {
       }
     }
 
-    const orderId = await createOrder(identity.userId, product.id, provider.id);
+    const amountUzs = await priceFor(product.id, { userId: identity.userId });
+    const orderId = await createOrder(identity.userId, product.id, provider.id, amountUzs);
     const result = await provider.createCheckout({
       productId: product.id,
       title: product.title,
-      amountUzs: product.priceUzs,
+      amountUzs,
       orderId,
       returnUrl: paymentReturnUrl(orderId),
     });

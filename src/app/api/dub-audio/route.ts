@@ -15,6 +15,7 @@ import {
 import {
   consumeQuota,
   getQuotaStatus,
+  limitMessage,
   pickAllowedVoice,
   quotaSummary,
   resolveIdentity,
@@ -83,9 +84,7 @@ export async function POST(request: NextRequest) {
     if (!allowedVoice) {
       throw new ApiError(
         "LIMIT_REACHED",
-        quota.plan === "premium"
-          ? "Bugungi limit tugadi. Ertaga yana davom eting."
-          : "Bugungi bepul 30 daqiqa tugadi. Premium bilan köproq tinglang.",
+        limitMessage(quota),
         402
       );
     }

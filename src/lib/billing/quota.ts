@@ -44,9 +44,13 @@ export interface QuotaStatus {
   naturalMonthlyLimitSec: number;
   naturalMonthlyUsedSec: number;
   extraSec: number;
-  /** Edge seconds left today (Asia/Tashkent day). */
+  /** Edge seconds that can be used now: today's for "day", this month's for "month". */
   edgeRemainingTodaySec: number;
   edgeDailyLimitSec: number;
+  /** What the Edge limit above counts. Old Premium buyers keep a daily limit. */
+  edgePeriod: "day" | "month";
+  /** Monthly natural seconds left within the monthly total, without packs. */
+  naturalMonthlyLeftSec: number;
 }
 
 const INSTALL_ID_RE =
@@ -90,6 +94,9 @@ export async function resolveIdentity(request: NextRequest): Promise<Identity> {
 
 interface StatusRow {
   premium_until: string | null;
+  /** Undefined until supabase/premium-79.sql has been run. */
+  legacy_until?: string | null;
+  month_used_seconds?: number;
   natural_period_start: string | null;
   natural_used_seconds: number;
   extra_seconds: number;
@@ -111,6 +118,8 @@ function unlimitedStatus(identity: Identity): QuotaStatus {
     extraSec: 0,
     edgeRemainingTodaySec: Number.MAX_SAFE_INTEGER,
     edgeDailyLimitSec: 0,
+    edgePeriod: "day",
+    naturalMonthlyLeftSec: 0,
   };
 }
 
@@ -137,10 +146,38 @@ export async function getQuotaStatus(identity: Identity): Promise<QuotaStatus> {
     new Date(row.premium_until as string).getTime() > Date.now();
 
   if (premium) {
-    const monthlyLeft = Math.max(
-      0,
-      LIMITS.premiumMonthlyNaturalSeconds - row.natural_used_seconds
+    // Premium bought before the monthly total keeps its daily limit until the
+    // paid period ends (also when the database has no monthly counter yet).
+    const legacy =
+      row.month_used_seconds === undefined ||
+      (Boolean(row.legacy_until) &&
+        new Date(row.legacy_until as string).getTime() > Date.now());
+    const totalLeft = legacy
+      ? Number.MAX_SAFE_INTEGER
+      : Math.max(0, LIMITS.premiumMonthlyTotalSeconds - (row.month_used_seconds ?? 0));
+    const monthlyLeft = Math.min(
+      totalLeft,
+      Math.max(0, LIMITS.premiumMonthlyNaturalSeconds - row.natural_used_seconds)
     );
+    const today = row.edge_today + row.natural_today;
+    // After the monthly total Premium goes on with a small daily allowance.
+    const edge = legacy
+      ? {
+          left: LIMITS.legacyPremiumDailyEdgeSeconds - row.edge_today,
+          limit: LIMITS.legacyPremiumDailyEdgeSeconds,
+          period: "day" as const,
+        }
+      : totalLeft > 0 || LIMITS.premiumAfterCapDailySeconds === 0
+        ? {
+            left: totalLeft,
+            limit: LIMITS.premiumMonthlyTotalSeconds,
+            period: "month" as const,
+          }
+        : {
+            left: LIMITS.premiumAfterCapDailySeconds - today,
+            limit: LIMITS.premiumAfterCapDailySeconds,
+            period: "day" as const,
+          };
     return {
       enforced: true,
       plan: "premium",
@@ -151,11 +188,10 @@ export async function getQuotaStatus(identity: Identity): Promise<QuotaStatus> {
       naturalMonthlyLimitSec: LIMITS.premiumMonthlyNaturalSeconds,
       naturalMonthlyUsedSec: row.natural_used_seconds,
       extraSec: Math.max(0, row.extra_seconds),
-      edgeRemainingTodaySec: Math.max(
-        0,
-        LIMITS.premiumDailyEdgeSeconds - row.edge_today
-      ),
-      edgeDailyLimitSec: LIMITS.premiumDailyEdgeSeconds,
+      edgeRemainingTodaySec: Math.max(0, edge.left),
+      edgeDailyLimitSec: edge.limit,
+      edgePeriod: edge.period,
+      naturalMonthlyLeftSec: monthlyLeft,
     };
   }
 
@@ -178,6 +214,8 @@ export async function getQuotaStatus(identity: Identity): Promise<QuotaStatus> {
     extraSec: Math.max(0, row.extra_seconds),
     edgeRemainingTodaySec: Math.max(0, Math.min(ownLeft, ipLeft)),
     edgeDailyLimitSec: LIMITS.freeDailySeconds,
+    edgePeriod: "day",
+    naturalMonthlyLeftSec: 0,
   };
 }
 
@@ -205,6 +243,16 @@ export function pickAllowedVoice(
   return female ? "edge-female" : "edge-male";
 }
 
+/** Shown with LIMIT_REACHED (402). */
+export function limitMessage(status: QuotaStatus): string {
+  if (status.plan !== "premium") {
+    return "Bugungi bepul 30 daqiqa tugadi. Premium bilan köproq tinglang.";
+  }
+  return status.edgePeriod === "month"
+    ? "Bu oygi daqiqalar tugadi. Keyingi oyda yangilanadi."
+    : "Bugungi limit tugadi. Ertaga yana davom eting.";
+}
+
 /** Records spent seconds after the response is sent. Never throws. */
 export async function consumeQuota(
   identity: Identity,
@@ -227,7 +275,9 @@ export async function consumeQuota(
           : identity.ipSubject,
       p_edge_seconds: edge,
       p_natural_seconds: natural,
-      p_monthly_natural: LIMITS.premiumMonthlyNaturalSeconds,
+      // When the monthly total is nearly used up, less than the full natural
+      // allowance is left: the rest must come from the packs.
+      p_monthly_natural: status.naturalMonthlyUsedSec + status.naturalMonthlyLeftSec,
     });
   } catch (err) {
     console.warn("[ovozchi-quota] consume failed:", err);
@@ -237,11 +287,16 @@ export async function consumeQuota(
 /** Short summary sent back with each dub response, for the extension UI. */
 export function quotaSummary(status: QuotaStatus, spentEdge = 0, spentNatural = 0) {
   if (!status.enforced) return { enforced: false as const };
+  // The monthly total counts natural voice too, except pack minutes.
+  const spentTotal =
+    status.edgePeriod === "month"
+      ? spentEdge + Math.min(spentNatural, status.naturalMonthlyLeftSec)
+      : spentEdge;
   return {
     enforced: true as const,
     plan: status.plan,
     naturalRemainingSec: Math.max(0, status.naturalRemainingSec - spentNatural),
-    edgeRemainingTodaySec: Math.max(0, status.edgeRemainingTodaySec - spentEdge),
+    edgeRemainingTodaySec: Math.max(0, status.edgeRemainingTodaySec - spentTotal),
   };
 }
 

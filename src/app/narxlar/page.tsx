@@ -21,9 +21,11 @@ const minutes = (seconds: number) => Math.round(seconds / 60);
 
 const COMPARISON = [
   {
-    label: "Kunlik vaqt",
-    free: `${minutes(LIMITS.freeDailySeconds)} daqiqa`,
-    premium: `${minutes(LIMITS.premiumDailyEdgeSeconds)} daqiqagaça`,
+    label: "Dublyaj vaqti",
+    free: `Kuniga ${minutes(LIMITS.freeDailySeconds)} daqiqa`,
+    premium: LIMITS.premiumAfterCapDailySeconds
+      ? `Oyiga ${minutes(LIMITS.premiumMonthlyTotalSeconds)} daqiqa, keyin kuniga ${minutes(LIMITS.premiumAfterCapDailySeconds)} daqiqa`
+      : `Oyiga ${minutes(LIMITS.premiumMonthlyTotalSeconds)} daqiqa`,
   },
   { label: "Sardor va Madina ovozi", free: "Bor", premium: "Bor" },
   {
@@ -58,6 +60,12 @@ const FAQ: FaqItem[] = [
   {
     q: "Tabiiy daqiqalar tugasa nima böladi?",
     a: "Dublyaj töxtamaydi, Sardor yoki Madina ovoziga ötadi. Keyingi oyda daqiqalar yangilanadi.",
+  },
+  {
+    q: `Oylik ${minutes(LIMITS.premiumMonthlyTotalSeconds)} daqiqa tugasa-çi?`,
+    a: LIMITS.premiumAfterCapDailySeconds
+      ? `Sardor yoki Madina ovozi kuniga ${minutes(LIMITS.premiumAfterCapDailySeconds)} daqiqadan davom etadi. Yangi oyda hammasi yangilanadi. Paket daqiqalari bu hisobga kirmaydi.`
+      : "Dublyaj keyingi oygaça töxtaydi. Paket daqiqalari bu hisobga kirmaydi, ulardan foydalaniş mumkin.",
   },
   {
     q: "Paket daqiqalari kuyib ketadimi?",

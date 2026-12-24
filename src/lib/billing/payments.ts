@@ -1,4 +1,4 @@
-import { PRODUCTS, type ProductId } from "@/lib/billing/plans";
+import { CURRENT_TERMS, PRODUCTS, type ProductId } from "@/lib/billing/plans";
 import { supabaseRpc } from "@/lib/supabase/rest";
 import { createClickProvider } from "@/lib/billing/providers/click";
 import { createPaymeProvider } from "@/lib/billing/providers/payme";
@@ -99,16 +99,18 @@ export function paymentsEnabled(): boolean {
 export async function createOrder(
   userId: string,
   productId: ProductId,
-  provider: PaymentProviderId
+  provider: PaymentProviderId,
+  amountUzs: number
 ): Promise<number> {
   const product = PRODUCTS[productId];
   const id = await supabaseRpc<number>("ovozchi_payment_create", {
     p_user: userId,
     p_product: product.id,
-    p_amount_uzs: product.priceUzs,
+    p_amount_uzs: amountUzs,
     p_provider: provider,
     p_grant_months: product.premiumMonths,
     p_grant_seconds: product.extraNaturalSeconds,
+    p_terms: CURRENT_TERMS,
   });
   return Number(id);
 }

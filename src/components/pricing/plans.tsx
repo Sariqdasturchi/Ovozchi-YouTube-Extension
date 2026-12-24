@@ -4,7 +4,8 @@ import { PremiumPrice } from "@/components/pricing/premium-price";
 import { Scene } from "@/components/scene/scene";
 import { InstallButton } from "@/components/site/install-button";
 import { BUTTON_DARK, BUTTON_WHITE, LIGHT } from "@/components/site/styles";
-import { LIMITS, PRODUCTS, formatUzs } from "@/lib/billing/plans";
+import { LIMITS, PRODUCTS, PROMO, formatUzs } from "@/lib/billing/plans";
+import { isPromoOpenCached } from "@/lib/billing/price";
 
 const minutes = (seconds: number) => Math.round(seconds / 60);
 
@@ -16,7 +17,10 @@ const FREE = [
 
 const PREMIUM = [
   `Oyiga ${minutes(LIMITS.premiumMonthlyNaturalSeconds)} daqiqa tabiiy ovoz`,
-  `Undan keyin Sardor yoki Madina ovozi, kuniga ${minutes(LIMITS.premiumDailyEdgeSeconds)} daqiqagaça`,
+  `Sardor va Madina bilan birga jami ${minutes(LIMITS.premiumMonthlyTotalSeconds)} daqiqa`,
+  ...(LIMITS.premiumAfterCapDailySeconds
+    ? [`Tugasa ham kuniga ${minutes(LIMITS.premiumAfterCapDailySeconds)} daqiqa davom etadi`]
+    : []),
   "Istalgan kompyuterda, Google orqali kiriş bilan",
 ];
 
@@ -48,8 +52,9 @@ function Features({
   );
 }
 
-export function Plans() {
+export async function Plans() {
   const buy = buyLink();
+  const promo = await isPromoOpenCached();
   const year = PRODUCTS.premium_year.priceUzs;
 
   return (
@@ -76,6 +81,11 @@ export function Plans() {
           monthly={formatUzs(PRODUCTS.premium_month.priceUzs)}
           yearly={formatUzs(year)}
           yearlyPerMonth={formatUzs(Math.round(year / 12 / 100) * 100)}
+          promo={
+            promo
+              ? { price: formatUzs(PROMO.priceUzs), buyers: PROMO.buyers }
+              : null
+          }
         />
         <Features items={PREMIUM} className="relative md:max-w-[400px]" />
         {buy.viaBot ? (

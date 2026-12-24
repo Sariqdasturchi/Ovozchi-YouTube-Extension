@@ -1,7 +1,15 @@
 import { timingSafeEqual } from "node:crypto";
 import { NextRequest, NextResponse } from "next/server";
 import { supabaseRpc } from "@/lib/supabase/rest";
-import { PRODUCTS, isProductId, type ProductId } from "@/lib/billing/plans";
+import {
+  CURRENT_TERMS,
+  LIMITS,
+  PRODUCTS,
+  PROMO,
+  isProductId,
+  type ProductId,
+} from "@/lib/billing/plans";
+import { isPromoOpen, priceFor, productPrice } from "@/lib/billing/price";
 import { INSTALL_HREF } from "@/lib/constants";
 import {
   formatSum,
@@ -78,14 +86,36 @@ function installHint(): string {
   return /^https:\/\//.test(INSTALL_HREF) ? INSTALL_HREF : `${site()}/${INSTALL_HREF}`;
 }
 
+const minutes = (seconds: number) => Math.round(seconds / 60);
+
+/** Tarif tugmalari ustidagi shartlar: xaridor nimaga to'layotganini ko'rsin. */
+function tariffTerms(promoOpen: boolean): string {
+  const after = LIMITS.premiumAfterCapDailySeconds
+    ? ` Tugasa, kuniga ${minutes(LIMITS.premiumAfterCapDailySeconds)} daqiqadan davom etadi.`
+    : "";
+  const lines = [
+    `Premium: oyiga ${minutes(LIMITS.premiumMonthlyNaturalSeconds)} daqiqa tabiiy ovoz, ` +
+      `Sardor va Madina bilan birga jami ${minutes(LIMITS.premiumMonthlyTotalSeconds)} daqiqa.${after}`,
+  ];
+  if (promoOpen) {
+    lines.push(
+      `🎁 Birinçi ${PROMO.buyers} xaridorga birinçi oy ${formatSum(PROMO.priceUzs)}, ` +
+        `keyingi oylar ${formatSum(PRODUCTS[PROMO.productId].priceUzs)}.`
+    );
+  }
+  return lines.join("\n");
+}
+
 async function showTariffs(chatId: number, linkedEmail?: string | null, minutes = false) {
   // Premium foydalanuvchi "Daqiqa olish"dan kelsa: avval paketlar, keyin uzaytirish.
   const order: ProductId[] = minutes
     ? ["pack_30", "pack_100", "premium_month", "premium_year"]
     : SELLABLE;
+  const promoOpen = await isPromoOpen({ chatId });
+  const terms = tariffTerms(promoOpen);
   const rows = order.map((id) => [
     {
-      text: `${PRODUCTS[id].title} — ${formatSum(PRODUCTS[id].priceUzs)}`,
+      text: `${PRODUCTS[id].title} — ${formatSum(productPrice(id, promoOpen))}`,
       callback_data: `buy:${id}`,
     },
   ]);
@@ -94,13 +124,16 @@ async function showTariffs(chatId: number, linkedEmail?: string | null, minutes 
     text: minutes
       ? `✅ Ovozchi hisobingiz: ${linkedEmail || "ulandi"}\n\n` +
         "Qöşimça daqiqa paketini tanlang. Paket daqiqalarining muddati yöq, oy oxirida kuyib ketmaydi.\n" +
-        "Obunani uzaytiriş uçun pastdagi Premium tugmalarini tanlang."
+        "Obunani uzaytiriş uçun pastdagi Premium tugmalarini tanlang.\n\n" +
+        terms
       : linkedEmail
       ? `✅ Ovozchi hisobingiz ulandi: ${linkedEmail}\n\n` +
-        "Tarifni tanlang. Obuna şu hisobga qöşiladi.\n" +
+        "Tarifni tanlang. Obuna şu hisobga qöşiladi.\n\n" +
+        `${terms}\n\n` +
         "Qöşimça daqiqalar faqat faol Premium obunaçilar uçun."
       : "Assalomu alaykum! Bu Ovozchi tölov boti.\n\n" +
-        "Tarifni tanlang. Obuna Ovozchi kengaytmasida Google orqali kirgan hisobingizga qöşiladi.\n" +
+        "Tarifni tanlang. Obuna Ovozchi kengaytmasida Google orqali kirgan hisobingizga qöşiladi.\n\n" +
+        `${terms}\n\n` +
         "Qöşimça daqiqalar faqat faol Premium obunaçilar uçun.",
     reply_markup: { inline_keyboard: rows },
   });
@@ -123,15 +156,17 @@ async function handleBuyChoice(q: CallbackQuery, productId: string) {
   await tg("answerCallbackQuery", { callback_query_id: q.id });
   if (chatId == null || !isProductId(productId)) return;
   const product = PRODUCTS[productId];
+  const priceUzs = await priceFor(productId, { chatId });
 
   // Kengaytmadan kelgan (hisobi bog'langan) chat: darhol buyurtma.
   const out = await supabaseRpc<OrderOrError>("ovozchi_tg_order_for_chat", {
     p_chat: chatId,
     p_product: product.id,
-    p_amount_uzs: product.priceUzs,
+    p_amount_uzs: priceUzs,
     p_grant_months: product.premiumMonths,
     p_grant_seconds: product.extraNaturalSeconds,
     p_requires_premium: product.requiresPremium,
+    p_terms: CURRENT_TERMS,
   });
   if (out.error !== "not_linked" && (await replyOrder(chatId, out))) return;
 
@@ -139,7 +174,7 @@ async function handleBuyChoice(q: CallbackQuery, productId: string) {
   await tg("sendMessage", {
     chat_id: chatId,
     text:
-      `Tanlandi: ${product.title} — ${formatSum(product.priceUzs)}\n\n` +
+      `Tanlandi: ${product.title} — ${formatSum(priceUzs)}\n\n` +
       "📧 Ovozchi kengaytmasida Google orqali kirgan Gmail manzilingizni javob qilib yozing:",
     reply_markup: { force_reply: true, input_field_placeholder: "misol@gmail.com" },
   });
@@ -162,23 +197,25 @@ async function handleEmail(chatId: number, email: string, replyText: string) {
   // Yangi alifbodan oldin yuborilgan xabarlarga javob ham tanilsin (o' -> ö va h.k.).
   const reply = toNewAlphabet(replyText);
   const productId = SELLABLE.find((id) =>
-    reply.startsWith(`Tanlandi: ${PRODUCTS[id].title} — ${formatSum(PRODUCTS[id].priceUzs)}`)
+    reply.startsWith(`Tanlandi: ${PRODUCTS[id].title} — `)
   );
   if (!productId) {
     await showTariffs(chatId);
     return;
   }
   const product = PRODUCTS[productId];
+  const priceUzs = await priceFor(productId, { email });
   const out = await supabaseRpc<OrderOrError>(
     "ovozchi_tg_order_by_email",
     {
       p_email: email,
       p_product: product.id,
-      p_amount_uzs: product.priceUzs,
+      p_amount_uzs: priceUzs,
       p_grant_months: product.premiumMonths,
       p_grant_seconds: product.extraNaturalSeconds,
       p_requires_premium: product.requiresPremium,
       p_chat: chatId,
+      p_terms: CURRENT_TERMS,
     }
   );
   if (out.error === "no_user") {
@@ -190,6 +227,13 @@ async function handleEmail(chatId: number, email: string, replyText: string) {
         "3. Keyin şu yerga /start yozib, qayta urinib köring."
     );
     return;
+  }
+  // Aksiya hisobga qarab beriladi, hisob esa Gmail yozilgach ma'lum bo'ladi.
+  if (!out.error && !reply.includes(` — ${formatSum((out as OrderInfo).amountUzs)}`)) {
+    await say(
+      chatId,
+      "Narx özgardi: aksiya har kimga bir marta va faqat joy qolganda beriladi. Tölovdan oldin pastdagi summani köring."
+    );
   }
   if (!(await replyOrder(chatId, out))) {
     await say(chatId, "Buyurtma yaratib bölmadi. Birozdan keyin qayta urinib köring.");

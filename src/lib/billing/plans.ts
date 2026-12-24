@@ -14,9 +14,16 @@ export const LIMITS = {
   ipDailySeconds: 120 * 60,
   /** Premium: oyiga tabiiy (VoiceLab) ovoz. */
   premiumMonthlyNaturalSeconds: 60 * 60,
-  /** Premium: Edge ovozi kuniga (amalda cheksiz, suiiste'moldan himoya). */
-  premiumDailyEdgeSeconds: 300 * 60,
+  /** Premium: oyiga jami (tabiiy + Edge). Paket daqiqalari bunga kirmaydi. */
+  premiumMonthlyTotalSeconds: 500 * 60,
+  /** Oylik jami tugagach kuniga Edge ovozi (0 = keyingi oygacha to'xtaydi). */
+  premiumAfterCapDailySeconds: 30 * 60,
+  /** 2026-12-24 gacha sotilgan Premium: Edge kuniga, to'langan muddat tugaguncha. */
+  legacyPremiumDailyEdgeSeconds: 300 * 60,
 } as const;
+
+/** Yangi buyurtmalar sharti (supabase/premium-79.sql: payments.terms). */
+export const CURRENT_TERMS = 2;
 
 export type ProductId = "premium_month" | "premium_year" | "pack_30" | "pack_100";
 
@@ -36,7 +43,7 @@ export const PRODUCTS: Record<ProductId, Product> = {
   premium_month: {
     id: "premium_month",
     title: "Premium — 1 oy",
-    priceUzs: 59_000,
+    priceUzs: 79_000,
     premiumMonths: 1,
     extraNaturalSeconds: 0,
     requiresPremium: false,
@@ -44,7 +51,7 @@ export const PRODUCTS: Record<ProductId, Product> = {
   premium_year: {
     id: "premium_year",
     title: "Premium — 1 yil",
-    priceUzs: 590_000,
+    priceUzs: 790_000,
     premiumMonths: 12,
     extraNaturalSeconds: 0,
     requiresPremium: false,
@@ -66,6 +73,13 @@ export const PRODUCTS: Record<ProductId, Product> = {
     requiresPremium: true,
   },
 };
+
+/** Birinchi xaridorlar aksiyasi: oylik Premium, har kimga bir marta. */
+export const PROMO = {
+  productId: "premium_month",
+  priceUzs: 59_000,
+  buyers: 100,
+} as const satisfies { productId: ProductId; priceUzs: number; buyers: number };
 
 export function isProductId(value: unknown): value is ProductId {
   return typeof value === "string" && Object.hasOwn(PRODUCTS, value);

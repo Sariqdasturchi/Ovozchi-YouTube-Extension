@@ -1,7 +1,7 @@
 import type { Metadata } from "next";
 import Link from "next/link";
 import { ContactList, LegalPage } from "@/components/site/legal";
-import { LIMITS, PRODUCTS, formatUzs, type ProductId } from "@/lib/billing/plans";
+import { LIMITS, PRODUCTS, PROMO, formatUzs, type ProductId } from "@/lib/billing/plans";
 import { REFUND_RULE } from "@/lib/billing/refund";
 
 export const metadata: Metadata = {
@@ -23,7 +23,7 @@ function Price({ id }: { id: ProductId }) {
 
 export default function OfferPage() {
   return (
-    <LegalPage title="Ommaviy oferta" updated="2026-yil 22-dekabr">
+    <LegalPage title="Ommaviy oferta" updated="2026-yil 24-dekabr">
       <p>
         Bu hujjat Ovozchi xizmatidan foydalaniş va pullik tariflarni sotib oliş
         şartlarini belgilaydi. Tölov qilsangiz, şu şartlarga rozi bölgan
@@ -48,8 +48,16 @@ export default function OfferPage() {
           <Price id="premium_month" /> oyiga yoki{" "}
           <Price id="premium_year" /> yiliga. Oyiga{" "}
           {minutes(LIMITS.premiumMonthlyNaturalSeconds)} daqiqa tabiiy ovoz,
-          undan keyin Sardor yoki Madina ovozi kuniga{" "}
-          {minutes(LIMITS.premiumDailyEdgeSeconds)} daqiqagaça.
+          Sardor va Madina ovozi bilan birga jami{" "}
+          {minutes(LIMITS.premiumMonthlyTotalSeconds)} daqiqa.
+          {LIMITS.premiumAfterCapDailySeconds > 0 &&
+            ` Bu tugasa, Sardor yoki Madina ovozi kuniga ${minutes(LIMITS.premiumAfterCapDailySeconds)} daqiqadan davom etadi.`}
+        </li>
+        <li>
+          <strong>Aksiya:</strong> oylik Premiumni birinçi {PROMO.buyers}{" "}
+          xaridor birinçi oy uçun{" "}
+          <span className="whitespace-nowrap">{formatUzs(PROMO.priceUzs)}</span>
+          ga oladi. Har kimga bir marta, keyingi oylar odatdagi narxda.
         </li>
         <li>
           <strong>Qöşimça paketlar:</strong> 30 daqiqa{" "}
@@ -60,7 +68,9 @@ export default function OfferPage() {
       </ul>
       <p>
         Narx özgarsa, u faqat keyingi tölovlarga tegişli böladi. Tölangan muddat
-        eski narxda davom etadi.
+        eski narxda davom etadi. 2026-yil 24-dekabrgaça sotib olingan Premiumda
+        muddat tugaguniça eski şart qoladi: Sardor va Madina ovozi kuniga{" "}
+        {minutes(LIMITS.legacyPremiumDailyEdgeSeconds)} daqiqagaça.
       </p>
 
       <h2>3. Tölov va xizmatni yoqiş</h2>

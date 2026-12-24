@@ -142,7 +142,7 @@ Narx va limitlar bitta joyda: `src/lib/billing/plans.ts`.
 | Tarif | Narx | Nima beradi |
 | --- | --- | --- |
 | Bepul | 0 so‘m | Edge ovozi, kuniga 30 daqiqa. Kirish shart emas: kengaytmaning anonim ID si va IP (kuniga 120 daqiqa) bo‘yicha hisoblanadi |
-| Premium | 59 000 so‘m/oy, 590 000 so‘m/yil | Oyiga 60 daqiqa VoiceLab ovozi, keyin Edge (kuniga 300 daqiqagacha). Google orqali kirish |
+| Premium | 79 000 so‘m/oy, 790 000 so‘m/yil. Birinchi 100 xaridorga birinchi oy 59 000 so‘m | Oyiga 60 daqiqa VoiceLab ovozi, Edge bilan birga jami 500 daqiqa, keyin kuniga 30 daqiqa Edge. 2026-12-24 gacha to‘laganlar muddati tugaguncha eski shartda (kuniga 300 daqiqa). Google orqali kirish |
 | Paketlar | 30 daq — 35 000, 100 daq — 99 000 so‘m | Faqat Premium uchun, muddatsiz (oy oxirida kuymaydi) |
 
 Sozlash:
@@ -156,7 +156,7 @@ Sozlash:
 
 Foydalanuvchi kengaytma oynasidagi “Premium” tugmasini bosadi, `pay.html` sahifasida tarif va to‘lov usulini tanlaydi. Env’i to‘ldirilgan provayderlarning tugmasigina ko‘rinadi.
 
-1. Supabase SQL Editor’da ketma-ket: `supabase/billing.sql`, `supabase/payments.sql`, `supabase/payments-v2.sql`.
+1. Supabase SQL Editor’da ketma-ket: `supabase/billing.sql`, `supabase/payments.sql`, `supabase/payments-v2.sql`, `supabase/premium-79.sql`.
 2. **Multicard** (avtomatik; Click, Payme, Uzum, Humo, Uzcard, Visa):
    - Multicard’dan o‘zini o‘zi band qilgan shaxs sifatida `application_id`, `secret` va `store_id` oling.
    - Callback URL avtomatik yuboriladi: `https://ovozchi.uz/api/billing/webhook/multicard`. Kabinetda status webhook’lari yoqilsa, ular ham shu manzilga keladi.
@@ -175,7 +175,7 @@ Foydalanuvchi kengaytma oynasidagi “Premium” tugmasini bosadi, `pay.html` sa
 
 Foydalanuvchi kengaytma oynasidagi “Premium” tugmasini bosadi, `pay.html` sahifasida tarifni va Payme/Click ni tanlaydi. Server `payments` jadvaliga buyurtma yozadi va to‘lov sahifasiga yo‘naltiradi. To‘lov tasdiqlangach Premium/daqiqalar avtomatik qo‘shiladi (bir xil xabar ikki marta kelsa ham bir marta).
 
-1. Supabase SQL Editor’da `supabase/payments.sql` ni ishga tushiring (`billing.sql` dan keyin).
+1. Supabase SQL Editor’da `supabase/payments.sql` ni ishga tushiring (`billing.sql` dan keyin), so‘ng `supabase/premium-79.sql` ni.
 2. **Payme** (business.paycom.uz → kassa):
    - Endpoint URL: `https://ovozchi.uz/api/billing/webhook/payme`
    - Hisob maydoni (account): `order_id`
@@ -225,7 +225,7 @@ QUOTA_ENFORCE=
 # IP xeshi uchun tuz (bo'sh bo'lsa service key ishlatiladi)
 IP_HASH_SALT=
 
-# To'lovlar (supabase/payments.sql + payments-v2.sql). Bo'sh provayder o'chiq turadi.
+# To'lovlar (supabase/payments.sql + payments-v2.sql + premium-79.sql). Bo'sh provayder o'chiq turadi.
 # Multicard (o'zini o'zi band qilgan shaxs uchun ham)
 MULTICARD_APPLICATION_ID=
 MULTICARD_SECRET=
