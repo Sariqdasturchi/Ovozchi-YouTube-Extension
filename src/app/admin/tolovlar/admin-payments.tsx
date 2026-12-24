@@ -55,12 +55,12 @@ export function AdminPayments() {
     await load();
   }
 
-  async function setupBot() {
+  async function setupBot(action: "setup-telegram" | "setup-profile") {
     if (!token) return setMessage("Avval ADMIN_TOKEN kiriting.");
     const res = await fetch("/api/billing/admin", {
       method: "POST",
       headers: { Authorization: `Bearer ${token}`, "Content-Type": "application/json" },
-      body: JSON.stringify({ action: "setup-telegram" }),
+      body: JSON.stringify({ action }),
     });
     const json = await res.json().catch(() => ({}));
     setMessage(json.message || json.error || `Xato: ${res.status}`);
@@ -105,13 +105,22 @@ export function AdminPayments() {
         </button>
       </form>
 
-      <button
-        type="button"
-        onClick={() => void setupBot()}
-        className="h-9 rounded-full border border-white/15 px-3 text-sm hover:bg-white/5"
-      >
-        Telegram botni ulaş
-      </button>
+      <div className="flex flex-wrap gap-2">
+        <button
+          type="button"
+          onClick={() => void setupBot("setup-telegram")}
+          className="h-9 rounded-full border border-white/15 px-3 text-sm hover:bg-white/5"
+        >
+          Telegram botni ulaş
+        </button>
+        <button
+          type="button"
+          onClick={() => void setupBot("setup-profile")}
+          className="h-9 rounded-full border border-white/15 px-3 text-sm hover:bg-white/5"
+        >
+          Bot nomi va rasmini yangilaş
+        </button>
+      </div>
 
       {message && <p className="text-sm text-body">{message}</p>}
 

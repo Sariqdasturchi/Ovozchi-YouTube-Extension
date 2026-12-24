@@ -2,12 +2,13 @@ import Link from "next/link";
 import { Details } from "@/components/landing/details";
 import { Languages } from "@/components/landing/languages";
 import { MobileStickyBar } from "@/components/landing/mobile-sticky-bar";
+import { CopyLinkButton } from "@/components/landing/send-to-desktop";
 import { Topics } from "@/components/landing/topics";
 import { VoiceStage } from "@/components/landing/voice-stage";
 import { Plans } from "@/components/pricing/plans";
 import { Scene } from "@/components/scene/scene";
 import { Faq, type FaqItem } from "@/components/site/faq";
-import { InstallButton } from "@/components/site/install-button";
+import { InstallButton, PhoneButton } from "@/components/site/install-button";
 import { SiteShell } from "@/components/site/shell";
 import { Steps } from "@/components/site/steps";
 import {
@@ -77,8 +78,8 @@ const DESKTOP_STEPS = [
 
 const MOBILE_STEPS = [
   {
-    title: "Havolani özingizga yuboring",
-    text: "Telegram’dagi «Saqlangan xabarlar» eng qulayi.",
+    title: "Havolani Telegram’da oling",
+    text: "Botda «Start»ni bosing, havola şu yerga keladi.",
   },
   { title: "Kompyuterda oçing", text: "Ovozchini Chrome’ga qöşing." },
   {
@@ -153,7 +154,7 @@ export default function HomePage() {
       />
 
       {/* Globus sarlavha satri ostidan boshlanadi: header uning ustida turadi. */}
-      <section className="relative -mt-[76px] min-h-[760px] overflow-hidden pt-[76px] md:-mt-[92px] md:min-h-[clamp(720px,62.5vw,1000px)] md:pt-[92px]">
+      <section className="relative -mt-[76px] min-h-[844px] overflow-hidden pt-[76px] md:-mt-[92px] md:min-h-[clamp(720px,62.5vw,1000px)] md:pt-[92px]">
         <Scene
           name="globe"
           still="globe.webp"
@@ -161,7 +162,7 @@ export default function HomePage() {
           alt="Tungi Yer koinotdan, şahar çiroqlari yonib turibdi"
           eager
           interactive
-          className="absolute inset-0 md:translate-y-[130px] xl:translate-y-6"
+          className="absolute inset-0 max-md:translate-y-[48px] md:translate-y-[130px] xl:translate-y-6"
         />
         <div
           className={`${WRAP} pointer-events-none relative pt-[26px] md:pt-[clamp(28px,3.6vw,52px)] [&_a]:pointer-events-auto [&_button]:pointer-events-auto`}
@@ -179,6 +180,13 @@ export default function HomePage() {
             <InstallButton className={BUTTON_PRIMARY}>
               Chrome’ga bepul qöşiş
             </InstallButton>
+            <div className="flex flex-col items-center md:hidden">
+              <p className="mt-3.5 max-w-[320px] text-center text-[15px] leading-[21px] text-balance text-[#e4e4e7]">
+                Ovozchi kompyuterda işlaydi. Havolani Telegram’da olib,
+                kompyuterda oçasiz.
+              </p>
+              <CopyLinkButton />
+            </div>
           </div>
         </div>
       </section>
@@ -224,7 +232,9 @@ export default function HomePage() {
       </section>
 
       <Faq items={FAQ} />
-      <MobileStickyBar />
+      <MobileStickyBar>
+        <PhoneButton className={`${BUTTON_PRIMARY} w-full`} />
+      </MobileStickyBar>
     </SiteShell>
   );
 }

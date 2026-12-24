@@ -5,6 +5,7 @@ import { MobileMenu } from "@/components/site/mobile-menu";
 import { NAV_LINKS } from "@/components/site/nav-links";
 import { BUTTON_WHITE, WRAP } from "@/components/site/styles";
 import { INSTALL_HREF, IS_STORE_LIVE } from "@/lib/constants";
+import { START_COMPUTER, botLink } from "@/lib/telegram/bot-link";
 
 export function SiteHeader() {
   return (
@@ -45,7 +46,7 @@ export function SiteHeader() {
 
         <MobileMenu />
       </header>
-      <SendToDesktopSheet />
+      <SendToDesktopSheet botHref={botLink(START_COMPUTER)} />
     </>
   );
 }

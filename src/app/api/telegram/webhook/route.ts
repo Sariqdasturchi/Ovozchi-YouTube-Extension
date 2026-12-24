@@ -23,10 +23,13 @@ import {
   tg,
   webhookSecret,
 } from "@/lib/telegram/admin-bot";
+import { START_COMPUTER } from "@/lib/telegram/bot-link";
 
 /**
- * Ovozchi to'lov boti (Telegram webhook).
+ * Ovozchi boti (Telegram webhook): kompyuter uchun havola va to'lov.
  *
+ * Telefondan kirgan:
+ *   /start kompyuter, /kompyuter -> Chrome do'koni havolasi (tugma)
  * Xaridor:
  *   /start u<uuid>_<imzo> -> (kengaytmadagi "Premium") chat Ovozchi hisobiga bog'lanadi,
  *                            tarif tugmalari -> karta + tarif narxi
@@ -86,6 +89,23 @@ function installHint(): string {
   return /^https:\/\//.test(INSTALL_HREF) ? INSTALL_HREF : `${site()}/${INSTALL_HREF}`;
 }
 
+/** Telefonda yuborilgan xabar kompyuterdagi Telegram'da ham turadi. */
+async function sendComputerLink(chatId: number) {
+  const sent = await tg("sendMessage", {
+    chat_id: chatId,
+    text:
+      "<b>Havolangiz tayyor</b>\n\n" +
+      "1. Kompyuterda Telegram’ni oçing.\n" +
+      "2. Şu xabardagi tugmani bosing.\n" +
+      "3. Ovozchini Chrome’ga qöşing.",
+    parse_mode: "HTML",
+    reply_markup: {
+      inline_keyboard: [[{ text: "Chrome’ga qöşiş", url: installHint() }]],
+    },
+  });
+  if (!sent.ok) console.error("[telegram] computer link:", sent.description);
+}
+
 const minutes = (seconds: number) => Math.round(seconds / 60);
 
 /** Tarif tugmalari ustidagi shartlar: xaridor nimaga to'layotganini ko'rsin. */
@@ -131,7 +151,7 @@ async function showTariffs(chatId: number, linkedEmail?: string | null, minutes 
         "Tarifni tanlang. Obuna şu hisobga qöşiladi.\n\n" +
         `${terms}\n\n` +
         "Qöşimça daqiqalar faqat faol Premium obunaçilar uçun."
-      : "Assalomu alaykum! Bu Ovozchi tölov boti.\n\n" +
+      : "Assalomu alaykum! Bu Ovozchi boti.\n\n" +
         "Tarifni tanlang. Obuna Ovozchi kengaytmasida Google orqali kirgan hisobingizga qöşiladi.\n\n" +
         `${terms}\n\n` +
         "Qöşimça daqiqalar faqat faol Premium obunaçilar uçun.",
@@ -241,6 +261,10 @@ async function handleEmail(chatId: number, email: string, replyText: string) {
 }
 
 async function handleStart(chatId: number, param: string, isAdmin: boolean) {
+  if (param === START_COMPUTER) {
+    await sendComputerLink(chatId);
+    return;
+  }
   if (!param && isAdmin) {
     await say(
       chatId,
@@ -419,6 +443,8 @@ export async function POST(request: NextRequest) {
 
     if (msg.text?.startsWith("/start")) {
       await handleStart(chatId, msg.text.slice(6).trim(), isAdmin);
+    } else if (msg.text?.trim() === `/${START_COMPUTER}`) {
+      await sendComputerLink(chatId);
     } else if (msg.photo?.length || msg.document) {
       await handleReceipt(msg, chatId);
     } else if (msg.text && EMAIL_RE.test(msg.text.trim())) {
@@ -426,7 +452,9 @@ export async function POST(request: NextRequest) {
     } else if (!isAdmin) {
       await say(
         chatId,
-        "Çekni rasm (skrinşot) yoki fayl qilib yuboring. Yangi buyurtma uçun /start yozing."
+        "Kompyuter uçun havola: /kompyuter\n" +
+          "Tarif va tölov: /start\n" +
+          "Tölov çekini rasm (skrinşot) yoki fayl qilib yuboring."
       );
     }
   } catch (err) {

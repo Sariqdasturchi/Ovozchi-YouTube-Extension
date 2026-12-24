@@ -52,16 +52,41 @@ async function copyText(text: string, container: HTMLElement) {
   }
 }
 
-const COPY_LABEL = {
+const COPY_LABEL: Record<"idle" | "done" | "failed", string> = {
   idle: "Havolani nusxalaş",
   done: "Nusxalandi",
   failed: "Nusxalanmadi, manzilni yozib oling",
 };
 
+/** Bosh sahifadagi kichik tugma: Telegram'siz ham havolani olish mumkin. */
+export function CopyLinkButton() {
+  const [state, setState] = useState<keyof typeof COPY_LABEL>("idle");
+  return (
+    <button
+      type="button"
+      onClick={async (e) => {
+        const box = e.currentTarget.parentElement ?? document.body;
+        const done = await copyText(window.location.origin, box);
+        setState(done ? "done" : "failed");
+      }}
+      className="mt-1.5 inline-flex min-h-11 items-center gap-2 px-4 text-[15px] font-bold"
+    >
+      {state === "done" ? (
+        <Check className="size-5" aria-hidden="true" />
+      ) : (
+        <Copy className="size-5" aria-hidden="true" />
+      )}
+      <span aria-live="polite">
+        {state === "failed" ? "Manzil: ovozchi.uz" : COPY_LABEL[state]}
+      </span>
+    </button>
+  );
+}
+
 const ROW =
   "flex min-h-16 w-full items-center gap-3.5 rounded-3xl bg-panel-hover px-4 py-3 text-left hover:bg-line";
 
-export function SendToDesktopSheet() {
+export function SendToDesktopSheet({ botHref }: { botHref: string | null }) {
   const dialogRef = useRef<HTMLDialogElement>(null);
   const [copyState, setCopyState] = useState<keyof typeof COPY_LABEL>("idle");
   const [canShare, setCanShare] = useState(false);
@@ -94,7 +119,9 @@ export function SendToDesktopSheet() {
     }
   };
 
-  const telegramHref = `https://t.me/share/url?url=${encodeURIComponent(url)}&text=${encodeURIComponent(SHARE_TEXT)}`;
+  const telegramHref =
+    botHref ??
+    `https://t.me/share/url?url=${encodeURIComponent(url)}&text=${encodeURIComponent(SHARE_TEXT)}`;
   const host = url.replace(/^https?:\/\//, "");
 
   return (
@@ -132,8 +159,6 @@ export function SendToDesktopSheet() {
         <div className="mt-5 flex flex-col gap-2.5">
           <a
             href={telegramHref}
-            target="_blank"
-            rel="noopener noreferrer"
             className={ROW}
           >
             <span className="grid size-10 shrink-0 place-items-center rounded-full bg-lime text-ground">
@@ -144,7 +169,9 @@ export function SendToDesktopSheet() {
                 Telegram’ga yuboriş
               </span>
               <span className="block text-sm text-soft">
-                «Saqlangan xabarlar» eng qulayi
+                {botHref
+                  ? "Havolani bot yuboradi"
+                  : "«Saqlangan xabarlar» eng qulayi"}
               </span>
             </span>
           </a>
@@ -154,7 +181,7 @@ export function SendToDesktopSheet() {
               {copyState === "done" ? <Check className="size-5" /> : <Copy className="size-5" />}
             </span>
             <span className="min-w-0 flex-1">
-              <span role="status" className="block text-[17px] font-extrabold">
+              <span aria-live="polite" className="block text-[17px] font-extrabold">
                 {COPY_LABEL[copyState]}
               </span>
               <span className="block truncate text-sm text-soft">{host}</span>

@@ -168,7 +168,7 @@ Foydalanuvchi kengaytma oynasidagi “Premium” tugmasini bosadi, `pay.html` sa
    - Bot karta raqami va summani ko‘rsatadi. Xaridor to‘lab, chek rasmini (yoki PDF) botga yuboradi.
    - Adminga chek ✅/❌ tugmalari bilan keladi. ✅ → Premium darhol beriladi va botdan xaridorga “To‘lov tasdiqlandi” xabari boradi; ❌ → rad etildi xabari. Kengaytma o‘zi yangilanadi.
    - Env: `MANUAL_PAY_CARD`, `MANUAL_PAY_HOLDER`, ixtiyoriy `MANUAL_PAY_URL`, `MANUAL_PAY_CONTACT`, `MANUAL_PAY_NOTE`, `ADMIN_TOKEN` (24+ belgi).
-   - Bot: @BotFather token → `TELEGRAM_BOT_TOKEN`, bot nomi → `TELEGRAM_BOT_USERNAME`, @userinfobot’dagi ID’ingiz → `TELEGRAM_ADMIN_CHAT_ID`, `TELEGRAM_WEBHOOK_SECRET` (24+ belgi, harf/raqam). Deploy’dan keyin botga /start yozing va `https://ovozchi.uz/admin/tolovlar` → “Telegram botni ulash”.
+   - Bot: @BotFather token → `TELEGRAM_BOT_TOKEN`, bot nomi → `TELEGRAM_BOT_USERNAME`, @userinfobot’dagi ID’ingiz → `TELEGRAM_ADMIN_CHAT_ID`, `TELEGRAM_WEBHOOK_SECRET` (24+ belgi, harf/raqam). Deploy’dan keyin botga /start yozing va `https://ovozchi.uz/admin/tolovlar` → “Telegram botni ulash”. Yonidagi “Bot nomi va rasmini yangilaş” botning nomi, tavsifi, rasmi va buyruqlarini qöyadi.
    - `TELEGRAM_BOT_USERNAME` bo‘lmasa, to‘lov kengaytmaning o‘zida (karta + “To‘ladim”) bo‘ladi. Admin panel (`/admin/tolovlar`) har doim zaxira sifatida ishlaydi.
 
 ### To‘lovlar: Payme va Click to‘g‘ridan-to‘g‘ri (YATT/MCHJ kerak)
