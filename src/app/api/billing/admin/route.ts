@@ -1,6 +1,5 @@
-import { timingSafeEqual } from "node:crypto";
 import { NextRequest, NextResponse } from "next/server";
-import { checkRateLimit, getClientIp } from "@/lib/api/guard";
+import { denyUnlessAdmin } from "@/lib/api/admin";
 import { supabaseRpc } from "@/lib/supabase/rest";
 import { siteUrl } from "@/lib/billing/payments";
 import { START_COMPUTER } from "@/lib/telegram/bot-link";
@@ -15,28 +14,10 @@ import { notifyBuyer, telegramConfig, tg, webhookSecret } from "@/lib/telegram/a
  * Sarlavha: Authorization: Bearer <ADMIN_TOKEN> (kamida 24 belgi).
  */
 
-function authorized(request: NextRequest): NextResponse | null {
-  const expected = process.env.ADMIN_TOKEN?.trim() || "";
-  if (expected.length < 24) {
-    return NextResponse.json({ error: "ADMIN_TOKEN sozlanmagan." }, { status: 501 });
-  }
-  const ip = getClientIp(request);
-  if (!checkRateLimit(`admin:${ip}`, 30, 60_000).ok) {
-    return NextResponse.json({ error: "Juda köp uriniş." }, { status: 429 });
-  }
-  const given = (request.headers.get("authorization") || "").replace(/^Bearer\s+/i, "").trim();
-  const a = Buffer.from(given);
-  const b = Buffer.from(expected);
-  if (a.length !== b.length || !timingSafeEqual(a, b)) {
-    return NextResponse.json({ error: "Kalit notöğri." }, { status: 401 });
-  }
-  return null;
-}
-
 const NO_STORE = { "Cache-Control": "no-store" };
 
 export async function GET(request: NextRequest) {
-  const denied = authorized(request);
+  const denied = denyUnlessAdmin(request);
   if (denied) return denied;
   const status = request.nextUrl.searchParams.get("status") || "pending";
   if (!["pending", "paid", "cancelled", "all"].includes(status)) {
@@ -54,7 +35,7 @@ export async function GET(request: NextRequest) {
 }
 
 export async function POST(request: NextRequest) {
-  const denied = authorized(request);
+  const denied = denyUnlessAdmin(request);
   if (denied) return denied;
   let body: { orderId?: unknown; action?: unknown; note?: unknown } = {};
   try {

@@ -48,6 +48,12 @@ export default function PrivacyPage() {
           Anonim statistika yuritamiz: video ID, ovoz turi va jumlalar soni.
         </li>
         <li>
+          Haftaning köp tinglangan videolarini aniqlaş uçun har bir videoni neça
+          kişi tinglaganini sanaymiz. Kim tinglagani yozilmaydi: örniga har bir
+          videoda boşqaça böladigan xeş saqlanadi va u bir haftadan keyin
+          öçiriladi.
+        </li>
+        <li>
           Saytga taşriflar cookie işlatmaydigan Vercel Analytics orqali
           hisoblanadi.
         </li>
@@ -154,7 +160,10 @@ export default function PrivacyPage() {
           twice. These records are not linked to a user, device or IP address. A
           random install ID and a hashed IP address are stored with daily usage
           to apply limits. We also keep anonymous usage counts (video ID, voice,
-          number of sentences).
+          number of sentences). To find the most listened videos of the week we
+          count listeners per video using a hash that is different for every
+          video, so it does not show who listened or what else they watched.
+          These hashes are deleted once they are older than a week.
         </p>
         <p>
           If the user signs in with Google, we store their email address, Google
