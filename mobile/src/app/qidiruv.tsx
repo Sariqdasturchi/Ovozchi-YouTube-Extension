@@ -10,7 +10,7 @@ import {
   View,
 } from "react-native";
 import { useSafeAreaInsets } from "react-native-safe-area-context";
-import { fetchVideo, parseVideoId, searchVideos, type Video } from "../lib/youtube";
+import { fetchVideo, parseVideoId, searchVideos, YouTubeBusyError, type Video } from "../lib/youtube";
 import { Bars, Logo } from "../ui/bars";
 import { Button, CloseIcon, IconButton, T, Title } from "../ui/kit";
 import { C, EDGE, F } from "../ui/theme";
@@ -18,7 +18,7 @@ import { C, EDGE, F } from "../ui/theme";
 type Result =
   | { kind: "empty" }
   | { kind: "loading" }
-  | { kind: "error" }
+  | { kind: "error"; busy: boolean }
   | { kind: "found"; videos: Video[] };
 
 const EMPTY: Result = { kind: "empty" };
@@ -40,7 +40,7 @@ export default function Search() {
   const [answer, setAnswer] = useState<{ key: string; result: Result } | null>(null);
   const text = query.trim();
   const id = parseVideoId(text);
-  const enabled = Boolean(id) || text.length > 1;
+  const enabled = Boolean(id) || text.length > 2;
   const key = `${retry}:${text}`;
   // Javob faqat şu soröv uçun bölsa körsatiladi.
   const result = !enabled ? EMPTY : answer?.key === key ? answer.result : LOADING;
@@ -62,13 +62,13 @@ export default function Search() {
             videos = await searchVideos(text, controller.signal);
           }
           if (!stale) setAnswer({ key, result: { kind: "found", videos } });
-        } catch {
-          if (!stale) setAnswer({ key, result: { kind: "error" } });
+        } catch (err) {
+          if (!stale) setAnswer({ key, result: { kind: "error", busy: err instanceof YouTubeBusyError } });
         } finally {
           clearTimeout(limit);
         }
       },
-      id ? 0 : 450
+      id ? 0 : 800
     );
     return () => {
       stale = true;
@@ -114,7 +114,9 @@ export default function Search() {
       {result.kind === "error" && (
         <View style={styles.note}>
           <T size={22} color={C.body}>
-            Internetga ulanib bölmadi.
+            {result.busy
+              ? "YouTube qidiruvni vaqtinça çekladi. Bir daqiqadan keyin urinib köring."
+              : "Internetga ulanib bölmadi."}
           </T>
           <Button label="Qayta urinib köriş" onPress={() => setRetry((n) => n + 1)} style={{ marginTop: 24 }} />
         </View>

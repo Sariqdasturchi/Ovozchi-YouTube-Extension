@@ -230,7 +230,7 @@ function Player({ id, title: givenTitle, note }: { id: string; title: string; no
   const reload = useCallback(() => {
     const now = Date.now();
     reloads.current = [...reloads.current.filter((at) => now - at < 300000), now];
-    if (reloads.current.length > 3) {
+    if (reloads.current.length > 2) {
       fail("video");
       return;
     }

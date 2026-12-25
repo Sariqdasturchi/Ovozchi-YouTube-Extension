@@ -77,18 +77,49 @@ export function parseResults(html: string): Video[] {
   return out;
 }
 
+const CACHE_MS = 10 * 60 * 1000;
+const PAUSE_MS = 60 * 1000;
+const searches = new Map<string, { at: number; videos: Video[] }>();
+const known = new Map<string, Video>();
+let pausedUntil = 0;
+
+/** YouTube soröv köpligidan vaqtinça çeklagan. */
+export class YouTubeBusyError extends Error {}
+
+/** Çeklov kelsa, bir daqiqa YouTube'ga umuman soröv yubormaymiz. */
+async function ask(url: string, init: RequestInit): Promise<Response> {
+  if (Date.now() < pausedUntil) throw new YouTubeBusyError();
+  const res = await fetch(url, init);
+  if (res.status === 429 || res.url.includes("google.com/sorry")) {
+    pausedUntil = Date.now() + PAUSE_MS;
+    throw new YouTubeBusyError();
+  }
+  return res;
+}
+
 export async function searchVideos(query: string, signal: AbortSignal): Promise<Video[]> {
-  const res = await fetch(
+  const key = query.toLowerCase().replace(/\s+/g, " ");
+  const saved = searches.get(key);
+  if (saved && Date.now() - saved.at < CACHE_MS) return saved.videos;
+  const res = await ask(
     `https://www.youtube.com/results?search_query=${encodeURIComponent(query)}&sp=EgIQAQ%253D%253D&hl=en`,
     { headers: { "User-Agent": DESKTOP_UA, "Accept-Language": "en" }, signal }
   );
   if (!res.ok) throw new Error(`search ${res.status}`);
-  return parseResults(await res.text());
+  const videos = parseResults(await res.text());
+  if (videos.length) {
+    if (searches.size >= 30) searches.delete(searches.keys().next().value as string);
+    searches.delete(key);
+    searches.set(key, { at: Date.now(), videos });
+  }
+  return videos;
 }
 
 /** Havola orqali oçilgan videoning nomi; topilmasa null. */
 export async function fetchVideo(id: string, signal?: AbortSignal): Promise<Video | null> {
-  const res = await fetch(
+  const saved = known.get(id);
+  if (saved) return saved;
+  const res = await ask(
     `https://www.youtube.com/oembed?format=json&url=${encodeURIComponent(`https://www.youtube.com/watch?v=${id}`)}`,
     { signal }
   );
@@ -96,7 +127,9 @@ export async function fetchVideo(id: string, signal?: AbortSignal): Promise<Vide
   if (res.status === 401 || res.status === 403) return { id, title: "YouTube videosi", note: "" };
   if (!res.ok) return null;
   const data = await res.json();
-  return { id, title: String(data.title || "YouTube videosi"), note: String(data.author_name || "") };
+  const video = { id, title: String(data.title || "YouTube videosi"), note: String(data.author_name || "") };
+  known.set(id, video);
+  return video;
 }
 
 /** Asosiy ekrandagi tavsiyalar: subtitri bor, qisqaroq videolar. */
