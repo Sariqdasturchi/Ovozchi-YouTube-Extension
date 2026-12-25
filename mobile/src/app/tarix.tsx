@@ -31,7 +31,7 @@ export default function History() {
         ListHeaderComponent={<Title style={{ marginBottom: 40 }}>Körganlarim</Title>}
         ListEmptyComponent={
           <View style={{ flex: 1, justifyContent: "space-between" }}>
-            <T size={22} color={C.body}>
+            <T size={17} color={C.body}>
               Hali video körmadingiz. Körganlaringiz şu yerda turadi.
             </T>
             <Button label="Video tanlaş" onPress={() => router.dismissTo("/")} />
@@ -45,12 +45,12 @@ export default function History() {
             onLongPress={() => askToForget(item)}
             accessibilityRole="button"
             accessibilityHint="Uzoq bossangiz, röyxatdan olib taşlaysiz"
-            style={({ pressed }) => [{ paddingBottom: 36 }, pressed && { opacity: 0.6 }]}
+            style={({ pressed }) => [{ paddingBottom: 28 }, pressed && { opacity: 0.6 }]}
           >
-            <Title size={item.title.length > 40 ? 24 : 30} accessibilityRole="text" numberOfLines={2}>
+            <Title size={18} accessibilityRole="text" numberOfLines={2}>
               {item.title}
             </Title>
-            <T size={17} weight="medium" color={C.soft} style={{ marginTop: 6 }}>
+            <T size={14} weight="medium" color={C.soft} style={{ marginTop: 6 }}>
               {restLabel(item)}
             </T>
             <View style={{ height: 8, borderRadius: 4, marginTop: 14, backgroundColor: C.track }}>

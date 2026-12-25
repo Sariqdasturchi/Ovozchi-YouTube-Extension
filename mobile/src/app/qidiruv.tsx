@@ -1,3 +1,4 @@
+import { Image } from "expo-image";
 import { router } from "expo-router";
 import { useEffect, useState } from "react";
 import {
@@ -10,9 +11,9 @@ import {
   View,
 } from "react-native";
 import { useSafeAreaInsets } from "react-native-safe-area-context";
-import { fetchVideo, parseVideoId, searchVideos, YouTubeBusyError, type Video } from "../lib/youtube";
+import { clock, fetchVideo, parseVideoId, searchVideos, thumbnail, YouTubeBusyError, type Video } from "../lib/youtube";
 import { Bars, Logo } from "../ui/bars";
-import { Button, CloseIcon, IconButton, T, Title } from "../ui/kit";
+import { Button, CloseIcon, IconButton, T } from "../ui/kit";
 import { C, EDGE, F } from "../ui/theme";
 
 type Result =
@@ -23,15 +24,6 @@ type Result =
 
 const EMPTY: Result = { kind: "empty" };
 const LOADING: Result = { kind: "loading" };
-
-function length(sec?: number): string {
-  if (!sec) return "";
-  const minutes = Math.round(sec / 60);
-  if (minutes < 1) return `${sec} soniya`;
-  if (minutes < 60) return `${minutes} daqiqa`;
-  const rest = minutes % 60;
-  return `${Math.floor(minutes / 60)} soat${rest ? ` ${rest} daqiqa` : ""}`;
-}
 
 export default function Search() {
   const insets = useSafeAreaInsets();
@@ -86,7 +78,7 @@ export default function Search() {
       style={{ flex: 1, backgroundColor: C.bg, paddingTop: insets.top + 8 }}
     >
       <View style={styles.field}>
-        <Logo height={30} />
+        <Logo height={26} />
         <TextInput
           autoFocus
           value={query}
@@ -113,7 +105,7 @@ export default function Search() {
       )}
       {result.kind === "error" && (
         <View style={styles.note}>
-          <T size={22} color={C.body}>
+          <T size={17} color={C.body}>
             {result.busy
               ? "YouTube qidiruvni vaqtinça çekladi. Bir daqiqadan keyin urinib köring."
               : "Internetga ulanib bölmadi."}
@@ -127,9 +119,9 @@ export default function Search() {
           keyExtractor={(v) => v.id}
           keyboardShouldPersistTaps="handled"
           keyboardDismissMode="on-drag"
-          contentContainerStyle={{ paddingHorizontal: EDGE, paddingTop: 28, paddingBottom: insets.bottom + 32, gap: 28 }}
+          contentContainerStyle={{ paddingHorizontal: EDGE, paddingTop: 20, paddingBottom: insets.bottom + 32, gap: 24 }}
           ListEmptyComponent={
-            <T size={22} color={C.body} accessibilityLiveRegion="polite">
+            <T size={17} color={C.body} accessibilityLiveRegion="polite">
               Topilmadi. YouTube havolasini qöyib köring.
             </T>
           }
@@ -141,11 +133,26 @@ export default function Search() {
               accessibilityRole="button"
               style={({ pressed }) => pressed && { opacity: 0.6 }}
             >
-              <Title size={item.title.length > 60 ? 24 : 28} accessibilityRole="text" numberOfLines={3}>
+              <View style={styles.cover}>
+                <Image
+                  alt=""
+                  source={thumbnail(item.id, "hqdefault")}
+                  contentFit="cover"
+                  transition={150}
+                  recyclingKey={item.id}
+                  style={StyleSheet.absoluteFill}
+                />
+                {item.durationSec ? (
+                  <View style={styles.time}>
+                    <T size={13}>{clock(item.durationSec)}</T>
+                  </View>
+                ) : null}
+              </View>
+              <T size={16} line={1.3} numberOfLines={2} style={{ marginTop: 10 }}>
                 {item.title}
-              </Title>
-              <T size={17} weight="medium" color={C.soft} numberOfLines={1} style={{ marginTop: 6 }}>
-                {[item.note, length(item.durationSec)].filter(Boolean).join(" · ")}
+              </T>
+              <T size={13} weight="medium" color={C.soft} numberOfLines={1} style={{ marginTop: 3 }}>
+                {item.note}
               </T>
             </Pressable>
           )}
@@ -157,15 +164,25 @@ export default function Search() {
 
 const styles = StyleSheet.create({
   field: {
-    height: 64,
+    height: 56,
     marginHorizontal: EDGE,
-    borderRadius: 32,
+    borderRadius: 28,
     paddingLeft: 24,
     paddingRight: 8,
     flexDirection: "row",
     alignItems: "center",
     backgroundColor: C.panel,
   },
-  input: { flex: 1, height: 64, paddingHorizontal: 14, fontFamily: F.bold, fontSize: 18, color: C.text },
+  input: { flex: 1, height: 56, paddingHorizontal: 14, fontFamily: F.bold, fontSize: 16, color: C.text },
+  cover: { width: "100%", aspectRatio: 16 / 9, borderRadius: 16, overflow: "hidden", backgroundColor: C.panel },
+  time: {
+    position: "absolute",
+    right: 8,
+    bottom: 8,
+    borderRadius: 6,
+    paddingHorizontal: 6,
+    paddingVertical: 2,
+    backgroundColor: "rgba(11,11,12,0.85)",
+  },
   note: { paddingHorizontal: EDGE, paddingTop: 36 },
 });

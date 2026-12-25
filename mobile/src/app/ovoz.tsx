@@ -82,11 +82,11 @@ function Column({
       style={{ flex: 1, height: full, justifyContent: "center" }}
     >
       <Animated.View style={[styles.column, style]}>
-        <T size={23} weight="black" track={-0.02} color={ink} numberOfLines={1} adjustsFontSizeToFit>
+        <T size={18} weight="black" track={-0.02} color={ink} numberOfLines={1} adjustsFontSizeToFit>
           {name}
         </T>
         {note ? (
-          <T size={14} color={ink} numberOfLines={1} adjustsFontSizeToFit>
+          <T size={12} color={ink} numberOfLines={1} adjustsFontSizeToFit>
             {note}
           </T>
         ) : null}
@@ -199,7 +199,7 @@ export default function VoiceScreen() {
                 accessibilityState={{ checked: female === f }}
                 style={[styles.gender, female === f && { backgroundColor: C.column }]}
               >
-                <T size={17} color={female === f ? C.text : C.soft}>
+                <T size={15} color={female === f ? C.text : C.soft}>
                   {f ? "Ayol ovozi" : "Erkak ovozi"}
                 </T>
               </Pressable>

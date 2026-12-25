@@ -49,7 +49,7 @@ export default function Premium() {
   return (
     <View style={{ flex: 1, backgroundColor: C.bg, paddingTop: insets.top }}>
       <TopBar onBack={() => router.back()} />
-      <Title size={52} line={1.02} track={-0.045} style={{ paddingHorizontal: EDGE, marginTop: 4, marginBottom: 28 }}>
+      <Title size={38} line={1.02} track={-0.045} style={{ paddingHorizontal: EDGE, marginTop: 4, marginBottom: 28 }}>
         Köproq tinglang
       </Title>
       <View
@@ -64,7 +64,7 @@ export default function Premium() {
         <ScrollView contentContainerStyle={{ paddingHorizontal: 32, paddingTop: 28, paddingBottom: 20 }} bounces={false}>
           <View accessible accessibilityLabel={`${total} daqiqa har oy, ${natural} tasi Tabiiy ovozda`}>
             <T
-              size={140}
+              size={104}
               weight="black"
               line={1}
               track={-0.06}
@@ -76,15 +76,15 @@ export default function Premium() {
             >
               {minutes}
             </T>
-            <T size={24} weight="black" line={1.2} track={-0.02} color={C.bg} style={{ marginTop: 6 }}>
+            <T size={18} weight="black" line={1.2} track={-0.02} color={C.bg} style={{ marginTop: 6 }}>
               daqiqa har oy, {natural} tasi Tabiiy ovozda
             </T>
           </View>
-          <T size={32} weight="black" line={1.1} track={-0.03} color={C.bg} style={{ marginTop: 36 }}>
+          <T size={24} weight="black" line={1.1} track={-0.03} color={C.bg} style={{ marginTop: 36 }}>
             {formatUzs(promo ? DEFAULTS.monthPriceUzs : (price ?? DEFAULTS.monthPriceUzs))} oyiga
           </T>
           {promo && price !== null && (
-            <T size={17} line={1.35} color={C.bg} style={{ marginTop: 8 }}>
+            <T size={14} line={1.35} color={C.bg} style={{ marginTop: 8 }}>
               Birinçi 100 kişiga ilk oy {formatUzs(price)}
             </T>
           )}

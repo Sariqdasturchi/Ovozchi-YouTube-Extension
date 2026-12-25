@@ -97,7 +97,7 @@ export function Message(props: MessageProps) {
       <View style={styles.middle}>
         <Drawing name={props.picture} />
         <Title style={styles.center}>{props.title}</Title>
-        <T size={19} weight="medium" color={C.body} line={1.35} style={[styles.center, { marginTop: 14 }]}>
+        <T size={16} weight="medium" color={C.body} line={1.35} style={[styles.center, { marginTop: 14 }]}>
           {props.text}
         </T>
       </View>

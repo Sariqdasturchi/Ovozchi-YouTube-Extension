@@ -26,6 +26,8 @@ function Cover({ video, width, onPress }: { video: Video; width: number; onPress
         alt=""
         source={thumbnail(video.id, small ? "hqdefault" : "hq720")}
         onError={() => setSmall(true)}
+        // Katta rasmi yöq videoga YouTube 120 nuqtali kulrang rasm qaytaradi.
+        onLoad={(e) => e.source.width <= 120 && setSmall(true)}
         contentFit="cover"
         transition={200}
         // hqdefault rasmining tepasi va pastida qora yöl bor: kattalaştirib kesiladi.
@@ -83,7 +85,7 @@ function Home() {
           accessibilityLabel={left === null ? "Profil" : `${left} daqiqa qoldi. Profil`}
           style={({ pressed }) => [styles.minutes, pressed && { opacity: 0.6 }]}
         >
-          <T size={18}>{left === null ? "Profil" : `${left} daqiqa qoldi`}</T>
+          <T size={15}>{left === null ? "Profil" : `${left} daqiqa qoldi`}</T>
         </Pressable>
       </View>
 
@@ -116,10 +118,10 @@ function Home() {
       />
 
       <Animated.View key={current.id} entering={FadeIn.duration(250)} style={styles.caption} accessible={false}>
-        <Title size={32} numberOfLines={2} adjustsFontSizeToFit minimumFontScale={0.75}>
+        <Title size={24} numberOfLines={2} adjustsFontSizeToFit minimumFontScale={0.75}>
           {current.title}
         </Title>
-        <T size={17} weight="medium" color={C.soft} numberOfLines={1} style={{ marginTop: 6 }}>
+        <T size={14} weight="medium" color={C.soft} numberOfLines={1} style={{ marginTop: 6 }}>
           {current.note}
         </T>
       </Animated.View>
@@ -130,7 +132,7 @@ function Home() {
         accessibilityLabel="Video nomi yoki havola"
         style={({ pressed }) => [styles.search, pressed && { transform: [{ scale: 0.98 }] }]}
       >
-        <T size={18} color="#A3A3AA">
+        <T size={16} color="#A3A3AA">
           Video nomi yoki havola
         </T>
       </Pressable>
@@ -148,12 +150,12 @@ const styles = StyleSheet.create({
   },
   minutes: { height: 48, justifyContent: "center" },
   cover: { height: "100%", borderRadius: 40, overflow: "hidden", backgroundColor: "#1B1B1E" },
-  caption: { height: 116, marginTop: 20, paddingHorizontal: EDGE },
+  caption: { height: 88, marginTop: 16, paddingHorizontal: EDGE },
   search: {
-    height: 64,
+    height: 56,
     marginHorizontal: EDGE,
     marginTop: 8,
-    borderRadius: 32,
+    borderRadius: 28,
     paddingHorizontal: 28,
     justifyContent: "center",
     backgroundColor: C.panel,

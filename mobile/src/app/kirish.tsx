@@ -41,17 +41,17 @@ export default function Welcome() {
       <View style={{ flex: 1, justifyContent: "center" }}>
         <Bars mode="breathe" width={45} gap={21} min={45} heights={[211, 152, 104]} />
         <Animated.View entering={FadeInDown.duration(500).delay(150)} style={{ marginTop: 48 }}>
-          <Title size={52} track={-0.04} style={{ textAlign: "center" }}>
+          <Title size={40} track={-0.04} style={{ textAlign: "center" }}>
             Ovozchi
           </Title>
-          <T size={20} weight="medium" color={C.body} line={1.35} style={{ textAlign: "center", marginTop: 12 }}>
+          <T size={16} weight="medium" color={C.body} line={1.35} style={{ textAlign: "center", marginTop: 12 }}>
             Xorijiy videoni özbekça tinglang
           </T>
         </Animated.View>
       </View>
       <View style={{ gap: 8 }}>
         {error ? (
-          <T size={16} color={C.body} accessibilityLiveRegion="assertive" style={{ textAlign: "center", marginBottom: 6 }}>
+          <T size={14} color={C.body} accessibilityLiveRegion="assertive" style={{ textAlign: "center", marginBottom: 6 }}>
             {error}
           </T>
         ) : null}

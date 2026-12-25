@@ -28,7 +28,7 @@ interface TProps extends TextProps {
 
 /** Ilovadagi hamma matn. Telefonda yirik şrift yoqilsa ham ekran buzilmaydi. */
 export function T({
-  size = 17,
+  size = 15,
   weight = "bold",
   color = C.text,
   line = 1.3,
@@ -54,7 +54,7 @@ export function T({
   );
 }
 
-export function Title({ size = 40, ...rest }: TProps) {
+export function Title({ size = 32, ...rest }: TProps) {
   return (
     <T
       accessibilityRole="header"
@@ -106,7 +106,7 @@ export function Button({
         <ActivityIndicator color={ink} />
       ) : (
         <T
-          size={kind === "text" ? 18 : 19}
+          size={kind === "text" ? 15 : 16}
           weight={kind === "text" ? "bold" : "black"}
           color={ink}
           numberOfLines={1}
@@ -196,13 +196,13 @@ export function TopBar({ onBack, children }: { onBack: () => void; children?: Re
 
 const styles = StyleSheet.create({
   button: {
-    height: 64,
-    borderRadius: 32,
+    height: 56,
+    borderRadius: 28,
     paddingHorizontal: 24,
     alignItems: "center",
     justifyContent: "center",
   },
-  textButton: { height: 52, borderRadius: 26 },
+  textButton: { height: 48, borderRadius: 24 },
   pressed: { transform: [{ scale: 0.96 }] },
   icon: { width: 48, height: 48, alignItems: "center", justifyContent: "center" },
   topBar: {

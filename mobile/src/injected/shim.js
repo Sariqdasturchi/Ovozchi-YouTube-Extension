@@ -11,6 +11,10 @@
     { selectedVoice: "edge-male", duckingVolume: 0.15 },
     window.__OVOZCHI_SETTINGS__ || {}
   );
+  // Asl ovoz: "off" | "low" | "high". Android'da balandlik foizda tushadi.
+  const LEVELS = { off: 0, low: 0.15, high: 0.4 };
+  let original = settings.original in LEVELS ? settings.original : "low";
+  settings.duckingVolume = LEVELS[original];
   const pending = new Map();
   const changeListeners = [];
   let seq = 0;
@@ -141,11 +145,26 @@
     return peaks.map((p) => p / top);
   }
 
+  // iPhone sahifaga ovoz balandligini o'zgartirtirmaydi (qiymat bir zumda
+  // ortiga qaytadi), faqat o'chirish mumkin. Shuni bir marta aniqlab olamiz.
+  let volumeLocked = false;
+  {
+    const probe = document.createElement("video");
+    probe.volume = 0.5;
+    setTimeout(() => (volumeLocked = probe.volume !== 0.5), 300);
+  }
+
   const NativeAudio = window.Audio;
   function TrackedAudio(src) {
     const audio = src === undefined ? new NativeAudio() : new NativeAudio(src);
+    if (volumeLocked) {
+      // content.js asl video o'chirilganda dublyajni ham 0 qiladi: bu yerda kerak emas.
+      Object.defineProperty(audio, "volume", { get: () => 1, set() {} });
+    }
     if (src) {
       audio.addEventListener("playing", () => {
+        lastSpoke = Date.now();
+        applyMute();
         const seg = segments.find((s) => s.src === src);
         if (!seg || (speaking && speaking.audio === audio)) return;
         const current = { audio, seg, peaks: null };
@@ -193,6 +212,28 @@
     return undefined;
   }
 
+  let lastSpoke = 0;
+  let mutedByUs = false;
+
+  /** iPhone uchun: dublyaj paytida asl ovozni o'chirish yoki qaytarish. */
+  function applyMute() {
+    if (!volumeLocked) return;
+    const video = getVideo();
+    if (!video) return;
+    const button = dubButton();
+    const dubbing = Boolean(button && button.dataset.mode === "active") && !isAd();
+    const quiet =
+      dubbing && (original === "off" || (original === "low" && Date.now() - lastSpoke < 500));
+    if (quiet) {
+      mutedByUs = true;
+      if (!video.muted) video.muted = true;
+    } else if (mutedByUs) {
+      mutedByUs = false;
+      call("unMute");
+      video.muted = false;
+    }
+  }
+
   let wantDub = Boolean(window.__OVOZCHI_DUB__);
   let wantPlay = true;
   let ended = false;
@@ -205,9 +246,9 @@
       ended = false;
       call("seekTo", 0, true);
     }
-    call("unMute");
-    call("playVideo");
-    if (video && video.paused) video.play().catch(() => {});
+    if (!mutedByUs) call("unMute");
+    if (video && video.readyState >= 2) video.play().catch(() => {});
+    else call("playVideo");
   }
 
   function pause() {
@@ -234,6 +275,18 @@
           fn({ selectedVoice: { oldValue, newValue: voice } }, "sync");
         } catch {}
       }
+    },
+    setOriginal(level) {
+      if (!(level in LEVELS)) return;
+      original = level;
+      const oldValue = settings.duckingVolume;
+      settings.duckingVolume = LEVELS[level];
+      for (const fn of changeListeners) {
+        try {
+          fn({ duckingVolume: { oldValue, newValue: LEVELS[level] } }, "sync");
+        } catch {}
+      }
+      applyMute();
     },
     play,
     pause,
@@ -262,6 +315,7 @@
   let last = "";
   let lastTime = -1;
   let brokenSince = 0;
+  let lastTry = 0;
 
   function checkProblem() {
     const response = call("getPlayerResponse");
@@ -285,7 +339,13 @@
     if (wantPlay && !startedAt) {
       call("unMute");
       if (video.muted) video.muted = false;
-      if (video.paused) play();
+      // Sahifaning o'zi boshlay olmasligi mumkin (masalan, quvvat tejash
+      // rejimida), ilovadan kelgan buyruq esa o'tadi. Tez-tez chaqirilsa, har
+      // buyruq oldingisini bekor qiladi, shuning uchun oraliq bor.
+      if (video.paused && Date.now() - lastTry > 1500) {
+        lastTry = Date.now();
+        post({ kind: "needplay" });
+      }
       if (!video.paused && video.readyState >= 2) startedAt = Date.now();
     }
 
@@ -319,6 +379,7 @@
       const { audio, seg, peaks } = speaking;
       const active = !audio.paused && !audio.ended && mode !== "idle";
       if (active) {
+        lastSpoke = Date.now();
         line = seg;
         const at = audio.currentTime;
         level = peaks
@@ -338,6 +399,8 @@
     } else if (time !== null && line && (time < line.start - 2 || time > line.end + 6)) {
       line = null;
     }
+
+    applyMute();
 
     const state = {
       kind: "state",

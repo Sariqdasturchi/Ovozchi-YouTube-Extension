@@ -147,11 +147,11 @@ export default function Payment() {
                   pressed && { transform: [{ scale: 0.98 }] },
                 ]}
               >
-                <T size={20} color={ink}>
+                <T size={15} color={ink}>
                   {card.name}
                 </T>
                 <T
-                  size={44}
+                  size={32}
                   weight="black"
                   line={1.15}
                   track={-0.045}
@@ -162,7 +162,7 @@ export default function Payment() {
                 >
                   {formatUzs(card.price)}
                 </T>
-                <T size={17} color={ink} style={{ marginTop: 6 }}>
+                <T size={14} color={ink} style={{ marginTop: 6 }}>
                   {card.note}
                 </T>
               </Pressable>
@@ -172,7 +172,7 @@ export default function Payment() {
       </ScrollView>
       <View style={{ paddingHorizontal: EDGE, gap: 14 }}>
         {note ? (
-          <T size={16} color={C.body} accessibilityLiveRegion="polite" style={{ textAlign: "center" }}>
+          <T size={14} color={C.body} accessibilityLiveRegion="polite" style={{ textAlign: "center" }}>
             {note}
           </T>
         ) : null}
@@ -189,5 +189,5 @@ export default function Payment() {
 }
 
 const styles = StyleSheet.create({
-  card: { minHeight: 180, borderRadius: 44, paddingHorizontal: 28, paddingVertical: 24, justifyContent: "center" },
+  card: { minHeight: 136, borderRadius: 44, paddingHorizontal: 28, paddingVertical: 24, justifyContent: "center" },
 });

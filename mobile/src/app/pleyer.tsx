@@ -26,8 +26,8 @@ import { WebView, type WebViewMessageEvent } from "react-native-webview";
 import { AFTER_LOAD, BEFORE_LOAD } from "../injected/generated";
 import { handleExtensionMessage } from "../lib/api";
 import { findWatched, isFinished, remember } from "../lib/history";
-import { allowedVoice, useStore, voiceName } from "../lib/store";
-import { fetchVideo } from "../lib/youtube";
+import { allowedVoice, ORIGINALS, useStore, voiceName } from "../lib/store";
+import { clock, fetchVideo } from "../lib/youtube";
 import { Bars } from "../ui/bars";
 import { BackButton, PlayIcon, T } from "../ui/kit";
 import { Message } from "../ui/message";
@@ -71,15 +71,9 @@ const INITIAL: PageState = {
   problem: "",
 };
 
-type Trouble = "limit" | "internet" | "subtitr" | "video" | "server";
+const ORIGINAL_NAMES = { off: "öçiq", low: "past", high: "baland" } as const;
 
-function clock(sec: number): string {
-  const s = Math.max(0, Math.floor(sec));
-  const h = Math.floor(s / 3600);
-  const m = Math.floor((s % 3600) / 60);
-  const two = (n: number) => String(n).padStart(2, "0");
-  return h ? `${h}:${two(m)}:${two(s % 60)}` : `${m}:${two(s % 60)}`;
-}
+type Trouble = "limit" | "internet" | "subtitr" | "video" | "server";
 
 function single(value: string | string[] | undefined): string {
   return (Array.isArray(value) ? value[0] : value) ?? "";
@@ -97,7 +91,7 @@ function Player({ id, title: givenTitle, note }: { id: string; title: string; no
   const insets = useSafeAreaInsets();
   const { width, height } = useWindowDimensions();
   const wide = width > height;
-  const { voice, me, refreshMe } = useStore();
+  const { voice, original, setOriginal, me, refreshMe } = useStore();
   const spokenVoice = allowedVoice(voice, me);
 
   const web = useRef<WebView>(null);
@@ -136,10 +130,10 @@ function Player({ id, title: givenTitle, note }: { id: string; title: string; no
     [run, refreshMe]
   );
 
-  const [first] = useState({ voice: spokenVoice });
+  const [first] = useState({ voice: spokenVoice, original });
   const beforeLoad = useMemo(
     () =>
-      `window.__OVOZCHI_SETTINGS__=${JSON.stringify({ selectedVoice: first.voice })};` +
+      `window.__OVOZCHI_SETTINGS__=${JSON.stringify({ selectedVoice: first.voice, original: first.original })};` +
       `window.__OVOZCHI_DUB__=true;\n${BEFORE_LOAD}`,
     [first]
   );
@@ -147,6 +141,10 @@ function Player({ id, title: givenTitle, note }: { id: string; title: string; no
   useEffect(() => {
     run(`setVoice(${JSON.stringify(spokenVoice)})`);
   }, [spokenVoice, run]);
+
+  useEffect(() => {
+    run(`setOriginal(${JSON.stringify(original)})`);
+  }, [original, run]);
 
   // --- Nomi (havola orqali oçilganda) va tarix ---
 
@@ -185,11 +183,14 @@ function Player({ id, title: givenTitle, note }: { id: string; title: string; no
 
   // --- Ekran buriliş va boşqa sahifaga ötiş ---
 
+  const focused = useRef(true);
   useFocusEffect(
     useCallback(() => {
+      focused.current = true;
       ScreenOrientation.unlockAsync().catch(() => {});
       if (!troubleRef.current) run("play()");
       return () => {
+        focused.current = false;
         run("pause()");
         ScreenOrientation.lockAsync(ScreenOrientation.OrientationLock.PORTRAIT_UP).catch(() => {});
       };
@@ -280,6 +281,8 @@ function Player({ id, title: givenTitle, note }: { id: string; title: string; no
       } else if (data?.kind === "time") {
         clockRef.current = { time: data.time, duration: data.duration };
         setClock(clockRef.current);
+      } else if (data?.kind === "needplay") {
+        if (!troubleRef.current && focused.current) run("play()");
       } else if (data?.kind === "gate") {
         setGate(true);
       } else if (data?.kind === "left" || data?.kind === "broken") {
@@ -377,11 +380,11 @@ function Player({ id, title: givenTitle, note }: { id: string; title: string; no
 
   const videoTop = wide && !gate ? 0 : insets.top + 56;
   const videoHeight = wide && !gate ? height : gate ? height - videoTop : Math.round((width * 9) / 16);
-  const textSize = words.length > 26 ? 24 : words.length > 17 ? 28 : 32;
+  const textSize = words.length > 26 ? 20 : words.length > 17 ? 22 : 24;
 
   const sentence = status ? (
     <T
-      size={wide ? 28 : 32}
+      size={wide ? 22 : 24}
       weight="black"
       line={1.16}
       track={-0.025}
@@ -394,9 +397,9 @@ function Player({ id, title: givenTitle, note }: { id: string; title: string; no
       maxFontSizeMultiplier={1.05}
       style={{
         fontFamily: F.black,
-        fontSize: wide ? Math.min(28, textSize) : textSize,
-        lineHeight: Math.round((wide ? Math.min(28, textSize) : textSize) * 1.18),
-        letterSpacing: -0.7,
+        fontSize: wide ? Math.min(22, textSize) : textSize,
+        lineHeight: Math.round((wide ? Math.min(22, textSize) : textSize) * 1.25),
+        letterSpacing: -0.4,
         color: C.dim,
       }}
     >
@@ -485,7 +488,7 @@ function Player({ id, title: givenTitle, note }: { id: string; title: string; no
       {gate ? (
         <View style={[styles.header, { top: insets.top, left: insets.left + 12 }]}>
           <BackButton onPress={leave} />
-          <T size={17} numberOfLines={1} adjustsFontSizeToFit style={{ flex: 1 }}>
+          <T size={15} numberOfLines={1} adjustsFontSizeToFit style={{ flex: 1 }}>
             YouTube tekşiruvi: özingiz tasdiqlang
           </T>
         </View>
@@ -532,7 +535,7 @@ function Player({ id, title: givenTitle, note }: { id: string; title: string; no
         <>
           <View style={[styles.header, { top: insets.top }]}>
             <BackButton onPress={leave} />
-            <T size={17} numberOfLines={1} style={{ flex: 1 }}>
+            <T size={15} numberOfLines={1} style={{ flex: 1 }}>
               {title}
             </T>
           </View>
@@ -567,7 +570,7 @@ function Player({ id, title: givenTitle, note }: { id: string; title: string; no
               bottom: Math.max(insets.bottom, 16),
             }}
           >
-            <T size={15} color={C.soft} style={{ opacity: clockState.duration ? 1 : 0 }}>
+            <T size={13} color={C.soft} style={{ opacity: clockState.duration ? 1 : 0 }}>
               {clock(shownTime)} / {clock(clockState.duration)}
             </T>
             <View style={styles.sentence}>{sentence}</View>
@@ -581,16 +584,32 @@ function Player({ id, title: givenTitle, note }: { id: string; title: string; no
             >
               {bars}
             </Pressable>
-            <Pressable
-              onPress={() => router.push("/ovoz")}
-              accessibilityRole="button"
-              accessibilityLabel={`Ovoz: ${voiceName(spokenVoice)}. Almaştiriş`}
-              style={({ pressed }) => [styles.voice, pressed && { opacity: 0.6 }]}
-            >
-              <T size={20} weight="black">
-                {dub ? voiceName(spokenVoice) : "Asl ovoz"}
-              </T>
-            </Pressable>
+            <View style={styles.choices}>
+              <Pressable
+                onPress={() => router.push("/ovoz")}
+                accessibilityRole="button"
+                accessibilityLabel={`Ovoz: ${voiceName(spokenVoice)}. Almaştiriş`}
+                style={({ pressed }) => [styles.voice, pressed && { opacity: 0.6 }]}
+              >
+                <T size={16} weight="black">
+                  {dub ? voiceName(spokenVoice) : "Asl ovoz"}
+                </T>
+              </Pressable>
+              {dub && (
+                <Pressable
+                  onPress={() =>
+                    setOriginal(ORIGINALS[(ORIGINALS.indexOf(original) + 1) % ORIGINALS.length])
+                  }
+                  accessibilityRole="button"
+                  accessibilityLabel={`Asl ovoz: ${ORIGINAL_NAMES[original]}. Özgartiriş`}
+                  style={({ pressed }) => [styles.voice, pressed && { opacity: 0.6 }]}
+                >
+                  <T size={16} color={C.body}>
+                    Asl ovoz: {ORIGINAL_NAMES[original]}
+                  </T>
+                </Pressable>
+              )}
+            </View>
           </View>
         </>
       )}
@@ -679,7 +698,15 @@ const styles = StyleSheet.create({
   lineActive: { height: 8 },
   sentence: { flex: 1, paddingTop: 10, overflow: "hidden" },
   toggle: { alignSelf: "center", height: 142, paddingHorizontal: 30, justifyContent: "center" },
-  voice: { alignSelf: "center", height: 56, minWidth: 200, alignItems: "center", justifyContent: "center" },
+  choices: { flexDirection: "row", justifyContent: "center", gap: 8 },
+  voice: {
+    height: 48,
+    paddingHorizontal: 20,
+    borderRadius: 24,
+    alignItems: "center",
+    justifyContent: "center",
+    backgroundColor: C.panel,
+  },
   shade: { position: "absolute", left: 0, right: 0, bottom: 0, height: "70%" },
   wideBack: { position: "absolute", borderRadius: 24, backgroundColor: "rgba(11,11,12,0.7)" },
 });

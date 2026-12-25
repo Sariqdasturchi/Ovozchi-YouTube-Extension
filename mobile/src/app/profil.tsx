@@ -20,9 +20,9 @@ function Item({ label, onPress }: { label: string; onPress: () => void }) {
     <Pressable
       onPress={onPress}
       accessibilityRole="button"
-      style={({ pressed }) => [{ minHeight: 60, justifyContent: "center" }, pressed && { opacity: 0.6 }]}
+      style={({ pressed }) => [{ minHeight: 52, justifyContent: "center" }, pressed && { opacity: 0.6 }]}
     >
-      <Title size={32} accessibilityRole="text" numberOfLines={1} adjustsFontSizeToFit>
+      <Title size={24} accessibilityRole="text" numberOfLines={1} adjustsFontSizeToFit>
         {label}
       </Title>
     </Pressable>
@@ -92,11 +92,11 @@ export default function Profile() {
       >
         <View accessible accessibilityLabel={left === null ? note : `${left} ${note}`}>
           {left !== null && (
-            <T size={140} weight="black" line={1} track={-0.06} numberOfLines={1} adjustsFontSizeToFit maxFontSizeMultiplier={1}>
+            <T size={104} weight="black" line={1} track={-0.06} numberOfLines={1} adjustsFontSizeToFit maxFontSizeMultiplier={1}>
               {left}
             </T>
           )}
-          <T size={22} line={1.25} style={{ marginTop: 6 }}>
+          <T size={17} line={1.25} style={{ marginTop: 6 }}>
             {note}
           </T>
         </View>
@@ -124,13 +124,13 @@ export default function Profile() {
 
         <View style={{ flex: 1, justifyContent: "flex-end" }}>
           {error ? (
-            <T size={16} color={C.body} accessibilityLiveRegion="assertive" style={{ marginBottom: 12 }}>
+            <T size={14} color={C.body} accessibilityLiveRegion="assertive" style={{ marginBottom: 12 }}>
               {error}
             </T>
           ) : null}
           {signedIn ? (
             <>
-              <T size={16} weight="medium" color={C.soft} numberOfLines={1}>
+              <T size={14} weight="medium" color={C.soft} numberOfLines={1}>
                 {[me?.email, premium && me?.premiumUntil ? `Premium ${formatDate(me.premiumUntil)} gaça` : ""]
                   .filter(Boolean)
                   .join(" · ")}
@@ -140,7 +140,7 @@ export default function Profile() {
                 accessibilityRole="button"
                 style={({ pressed }) => [{ height: 52, justifyContent: "center" }, pressed && { opacity: 0.6 }]}
               >
-                <T size={18} color={C.soft}>
+                <T size={15} color={C.soft}>
                   Hisobdan çiqiş
                 </T>
               </Pressable>
@@ -159,7 +159,7 @@ export default function Profile() {
                 accessibilityRole="link"
                 style={{ height: 44, justifyContent: "center" }}
               >
-                <T size={15} weight="medium" color={C.soft}>
+                <T size={13} weight="medium" color={C.soft}>
                   {label}
                 </T>
               </Pressable>

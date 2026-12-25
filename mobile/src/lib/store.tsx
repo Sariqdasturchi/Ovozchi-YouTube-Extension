@@ -34,6 +34,10 @@ export function canUseNatural(me: Me | null): boolean {
   return Boolean(me && (!me.enforced || me.plan === "premium"));
 }
 
+/** Dublyaj paytida videoning öz ovozi. */
+export type Original = "off" | "low" | "high";
+export const ORIGINALS: Original[] = ["off", "low", "high"];
+const ORIGINAL_KEY = "ovozchi.original";
 const SETTINGS_KEY = "ovozchi.settings";
 const WELCOMED_KEY = "ovozchi.welcomed";
 const VOICES: Voice[] = ["edge-male", "edge-female", "voicelab-male", "voicelab-female"];
@@ -44,6 +48,8 @@ interface Store {
   setWelcomed: (value: boolean) => void;
   voice: Voice;
   setVoice: (voice: Voice) => void;
+  original: Original;
+  setOriginal: (value: Original) => void;
   me: Me | null;
   signedIn: boolean;
   refreshMe: () => Promise<Me | null>;
@@ -67,6 +73,7 @@ export function StoreProvider({ children }: { children: ReactNode }) {
   const [ready, setReady] = useState(false);
   const [welcomed, setWelcomedState] = useState(false);
   const [voice, setVoiceState] = useState<Voice>("edge-male");
+  const [original, setOriginalState] = useState<Original>("low");
   const [me, setMe] = useState<Me | null>(null);
   const [signedIn, setSignedIn] = useState(false);
   const request = useRef(0);
@@ -83,9 +90,10 @@ export function StoreProvider({ children }: { children: ReactNode }) {
 
   useEffect(() => {
     (async () => {
-      const [rawSettings, rawWelcomed, session] = await Promise.all([
+      const [rawSettings, rawWelcomed, rawOriginal, session] = await Promise.all([
         AsyncStorage.getItem(SETTINGS_KEY).catch(() => null),
         AsyncStorage.getItem(WELCOMED_KEY).catch(() => null),
+        AsyncStorage.getItem(ORIGINAL_KEY).catch(() => null),
         auth.hasSession(),
         loadHistory(),
       ]);
@@ -95,6 +103,8 @@ export function StoreProvider({ children }: { children: ReactNode }) {
       } catch {
         // buzilgan yozuv: odatdagi ovoz qoladi
       }
+      const savedOriginal = ORIGINALS.find((o) => o === rawOriginal);
+      if (savedOriginal) setOriginalState(savedOriginal);
       setWelcomedState(rawWelcomed === "1" || session);
       setSignedIn(session);
       setReady(true);
@@ -120,6 +130,11 @@ export function StoreProvider({ children }: { children: ReactNode }) {
     AsyncStorage.setItem(SETTINGS_KEY, JSON.stringify({ selectedVoice: next })).catch(() => {});
   }, []);
 
+  const setOriginal = useCallback((next: Original) => {
+    setOriginalState(next);
+    AsyncStorage.setItem(ORIGINAL_KEY, next).catch(() => {});
+  }, []);
+
   const signIn = useCallback(async () => {
     const result = await auth.signInWithGoogle();
     if (result.ok) {
@@ -143,13 +158,15 @@ export function StoreProvider({ children }: { children: ReactNode }) {
       setWelcomed,
       voice,
       setVoice,
+      original,
+      setOriginal,
       me,
       signedIn,
       refreshMe,
       signIn,
       signOut,
     }),
-    [ready, welcomed, setWelcomed, voice, setVoice, me, signedIn, refreshMe, signIn, signOut]
+    [ready, welcomed, setWelcomed, voice, setVoice, original, setOriginal, me, signedIn, refreshMe, signIn, signOut]
   );
   return <StoreContext.Provider value={value}>{children}</StoreContext.Provider>;
 }
