@@ -1,6 +1,7 @@
 // Google orqali kiriş (Supabase Auth), kengaytmadagi kabi. Farqi: PKCE
 // işlatiladi, ya'ni brauzerdan qaytgan havolada token emas, bir martalik kod
 // böladi va uni faqat şu ilova tokenga almaştira oladi.
+import Constants, { ExecutionEnvironment } from "expo-constants";
 import * as Crypto from "expo-crypto";
 import * as Linking from "expo-linking";
 import * as SecureStore from "expo-secure-store";
@@ -9,6 +10,8 @@ import { Platform } from "react-native";
 import { API_BASE } from "./config";
 
 const SESSION_KEY = "ovozchi.session";
+/** Parol va SMS kod yozişga yetadi, lekin tugma abadiy aylanib qolmaydi. */
+const BROWSER_WAIT_MS = 3 * 60 * 1000;
 
 interface Session {
   accessToken: string;
@@ -153,6 +156,28 @@ export function getRedirectUrl(): string {
   return Linking.createURL("auth");
 }
 
+/** Android'dagi Expo Go'ga Google'dan qaytib bölmaydi (getRedirectUrl izohiga qarang). */
+const signInUnsupported =
+  Platform.OS === "android" && Constants.executionEnvironment === ExecutionEnvironment.StoreClient;
+
+/** Brauzer oynasini oçadi. Belgilangan vaqtda javob bölmasa, null qaytaradi. */
+async function openBrowser(url: string, redirectTo: string) {
+  let timer: ReturnType<typeof setTimeout> | undefined;
+  try {
+    return await Promise.race([
+      WebBrowser.openAuthSessionAsync(url, redirectTo),
+      new Promise<null>((resolve) => {
+        timer = setTimeout(() => {
+          resolve(null);
+          if (Platform.OS === "ios") WebBrowser.dismissAuthSession();
+        }, BROWSER_WAIT_MS);
+      }),
+    ]);
+  } finally {
+    clearTimeout(timer);
+  }
+}
+
 function base64Url(base64: string): string {
   return base64.replace(/\+/g, "-").replace(/\//g, "_").replace(/=+$/, "");
 }
@@ -163,6 +188,9 @@ export async function signInWithGoogle(): Promise<SignInResult> {
     cancelled,
     error,
   });
+  if (signInUnsupported) {
+    return fail("Google bilan kiriş bu sinov ilovasida işlamaydi. Hozirça kirmasdan foydalaning.");
+  }
   try {
     const config = await getConfig();
     if (!config.authEnabled) return fail("Kiriş hali yoqilmagan.");
@@ -181,7 +209,8 @@ export async function signInWithGoogle(): Promise<SignInResult> {
       `&redirect_to=${encodeURIComponent(redirectTo)}` +
       `&code_challenge=${challenge}&code_challenge_method=s256`;
 
-    const result = await WebBrowser.openAuthSessionAsync(url, redirectTo);
+    const result = await openBrowser(url, redirectTo);
+    if (!result) return fail("Kiriş çözilib ketdi. Qayta urinib köring.");
     if (result.type !== "success") return fail("Kiriş bekor qilindi.", true);
 
     const code = /[?&]code=([^&#]+)/.exec(result.url)?.[1];
