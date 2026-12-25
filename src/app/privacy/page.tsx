@@ -144,7 +144,8 @@ export default function PrivacyPage() {
         Telefon ilovasida: Profil → «Hisobni öçiriş». Ilovasiz öçiriş yöli{" "}
         <a href="/hisobni-ochirish">bu sahifada</a> yozilgan. Tölangan
         buyurtmalarning tarifi, summasi va sanasi daromad hisobi uçun ismsiz
-        saqlanadi. Savollar uçun:
+        saqlanadi. Tölov çekingiz tekşirilayotgan bölsa, hisob tekşiruvdan
+        keyin öçiriladi. Savollar uçun:
       </p>
       <ContactList />
 
@@ -183,6 +184,7 @@ export default function PrivacyPage() {
           your account data, use Profile → «Hisobni öçiriş» in the mobile app or
           see <a href="/hisobni-ochirish">the account deletion page</a>. The plan,
           amount and dates of paid orders are kept without your identity.
+          An account cannot be deleted while its payment is being checked.
         </p>
       </section>
     </LegalPage>

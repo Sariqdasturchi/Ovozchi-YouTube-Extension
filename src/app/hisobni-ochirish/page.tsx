@@ -16,6 +16,10 @@ export default function DeleteAccountPage() {
         <li>«Hisobni öçiriş»ni bosing va tasdiqlang.</li>
       </ul>
       <p>Hisob darhol öçadi va uni qaytarib bölmaydi.</p>
+      <p>
+        Tölov çekini yuborgan bölsangiz, u tekşirilguniça hisob öçmaydi.
+        Tasdiqlangandan keyin qayta urinib köring.
+      </p>
 
       <h2>Ilovasiz</h2>
       <p>
@@ -54,7 +58,8 @@ export default function DeleteAccountPage() {
         <h2>Delete your account</h2>
         <p>
           In the Ovozchi app open Profile, tap «Hisobni öçiriş» and confirm. The
-          account is deleted at once and cannot be restored. Without the app,
+          account is deleted at once and cannot be restored. While a payment receipt
+          you sent is being checked, the account cannot be deleted. Without the app,
           write to us from the email you signed in with, using the contacts
           above. We delete your email, name, profile picture link, subscription,
           remaining minutes, unpaid orders, the Telegram link and daily usage.

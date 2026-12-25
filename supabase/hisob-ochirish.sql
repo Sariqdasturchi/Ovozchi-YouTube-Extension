@@ -6,7 +6,8 @@
 --
 -- Qoladi: buyurtma raqami, tarif, summa, holati, to'lov turi va sanalari.
 -- Tozalanadi: hisob ID si, Telegram chat raqami, chek/izoh, provayder javobi.
--- To'lanmagan buyurtmalar hisob bilan birga o'chadi.
+-- To'lanmagan buyurtmalar hisob bilan birga o'chadi. Cheki yuborilgan, lekin
+-- hali tasdiqlanmagan buyurtma bo'lsa, hisob o'chmaydi.
 
 begin;
 
@@ -41,6 +42,15 @@ end $$;
 create or replace function public.ovozchi_before_user_delete()
 returns trigger language plpgsql security definer set search_path = public as $$
 begin
+  -- Qatorlar qulflanadi: shu payt chek yuborilsa ham to'lov yo'qolmaydi.
+  perform 1 from public.payments where user_id = old.id for update;
+  if exists (
+    select 1 from public.payments
+     where user_id = old.id and provider = 'manual'
+       and status = 'pending' and claimed_at is not null
+  ) then
+    raise exception 'ovozchi: payment is being checked';
+  end if;
   delete from public.payments
    where user_id = old.id and status <> 'paid' and paid_at is null;
   update public.payments
@@ -70,18 +80,29 @@ begin
   return public.ovozchi_tg_info(p);
 end $$;
 
--- 4) Server hisobni o'chirishdan oldin shu fayl ishga tushganini tekshiradi.
-create or replace function public.ovozchi_account_delete_ready()
-returns boolean language sql stable security definer set search_path = public as $$
-  select exists (
-    select 1 from pg_trigger
-     where tgrelid = 'auth.users'::regclass
-       and tgname = 'ovozchi_on_auth_user_deleted' and tgenabled <> 'D'
-  ) and exists (
-    select 1 from pg_constraint
-     where conrelid = 'public.payments'::regclass
-       and confrelid = 'auth.users'::regclass and contype = 'f' and confdeltype = 'n'
-  )
+-- 4) Server hisobni o'chirishdan oldin so'raydi:
+-- 'ok' | 'payment_pending' (cheki tekshirilmoqda) | 'not_ready' (fayl to'liq
+-- ishga tushmagan).
+drop function if exists public.ovozchi_account_delete_ready();
+create or replace function public.ovozchi_account_delete_check(p_user uuid)
+returns text language sql stable security definer set search_path = public as $$
+  select case
+    when not exists (
+      select 1 from pg_trigger
+       where tgrelid = 'auth.users'::regclass
+         and tgname = 'ovozchi_on_auth_user_deleted' and tgenabled <> 'D'
+    ) or not exists (
+      select 1 from pg_constraint
+       where conrelid = 'public.payments'::regclass
+         and confrelid = 'auth.users'::regclass and contype = 'f' and confdeltype = 'n'
+    ) then 'not_ready'
+    when exists (
+      select 1 from public.payments
+       where user_id = p_user and provider = 'manual'
+         and status = 'pending' and claimed_at is not null
+    ) then 'payment_pending'
+    else 'ok'
+  end
 $$;
 
 -- Funksiyalarni faqat server (service role) chaqira oladi.
@@ -91,7 +112,7 @@ begin
   foreach f in array array[
     'ovozchi_before_user_delete()',
     'ovozchi_tg_bind(bigint,bigint)',
-    'ovozchi_account_delete_ready()'
+    'ovozchi_account_delete_check(uuid)'
   ] loop
     execute 'revoke all on function public.' || f || ' from public, anon, authenticated';
     execute 'grant execute on function public.' || f || ' to service_role';

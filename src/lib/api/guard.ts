@@ -16,6 +16,7 @@ export type ApiErrorCode =
   | "RATE_LIMITED"
   | "LIMIT_REACHED"
   | "PAYMENTS_NOT_READY"
+  | "PAYMENT_PENDING"
   | "NO_CAPTIONS"
   | "TRANSLATION_FAILED"
   | "TTS_FAILED"
