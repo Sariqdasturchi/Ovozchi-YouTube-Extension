@@ -72,7 +72,7 @@ export default function Profile() {
   const remove = () =>
     Alert.alert(
       "Hisobni butunlay öçirasizmi?",
-      `${premium ? "Premium, " : ""}${premium ? "qolgan daqiqalar" : "Qolgan daqiqalar"} va buyurtmalar tarixi öçadi. Buni qaytarib bölmaydi.`,
+      `${premium ? "Premium va qolgan daqiqalar" : "Qolgan daqiqalar"} öçadi. Tölangan buyurtmalar summasi va sanasi ismsiz saqlanadi. Buni qaytarib bölmaydi.`,
       [
         { text: "Bekor qiliş", style: "cancel" },
         {
