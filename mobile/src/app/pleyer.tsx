@@ -286,6 +286,8 @@ function Player({ id, title: givenTitle, note }: { id: string; title: string; no
       } else if (data?.kind === "gate") {
         setGate(true);
       } else if (data?.kind === "left" || data?.kind === "broken") {
+        // Boşqa ekran oçiq: qaytganda sahifa yana xabar beradi.
+        if (data.kind === "broken" && !focused.current) return;
         // Reklama yoki YouTube boşqa sahifaga olib ketdi: videoga qaytamiz.
         reload();
       } else if (data?.kind === "bg") {

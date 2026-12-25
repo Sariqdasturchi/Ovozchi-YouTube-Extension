@@ -36,6 +36,12 @@ export function T({
   style,
   ...rest
 }: TProps) {
+  // Qator zic bölsa iOS harfning tepasini (ö nuqtalari, katta raqam) kesadi.
+  // Tepadan joy beramiz va uni manfiy margin bilan qaytaramiz: joylaşuv özgarmaydi.
+  const room = line < 1.3 ? Math.ceil(size * (1.38 - line)) : 0;
+  const flat = room ? StyleSheet.flatten(style) : undefined;
+  const top = Number(flat?.marginTop ?? flat?.marginVertical ?? flat?.margin ?? 0) || 0;
+  const padTop = Number(flat?.paddingTop ?? flat?.paddingVertical ?? flat?.padding ?? 0) || 0;
   return (
     <Text
       maxFontSizeMultiplier={size > 30 ? 1.05 : 1.2}
@@ -49,6 +55,7 @@ export function T({
           color,
         },
         style,
+        room > 0 && { paddingTop: padTop + room, marginTop: top - room },
       ]}
     />
   );

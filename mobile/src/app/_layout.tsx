@@ -60,8 +60,14 @@ function Screens() {
       <Stack.Screen name="index" options={{ animation: "fade" }} />
       <Stack.Screen name="kirish" options={{ animation: "fade", gestureEnabled: false }} />
       <Stack.Screen name="qidiruv" options={{ animation: "fade" }} />
-      <Stack.Screen name="pleyer" />
-      <Stack.Screen name="ovoz" options={{ animation: "slide_from_bottom" }} />
+      {/* iOS 26 da "orqaga" suriş butun ekranda işlaydi va vaqt çiziğini suriş bilan
+          töqnaşadi: pleyerda faqat ekran çetidan boşlansin. */}
+      <Stack.Screen name="pleyer" options={{ gestureResponseDistance: { end: 28 } }} />
+      {/* Şaffof modal ostidagi pleyer oynada qoladi, aks holda YouTube videoni böşatib yuboradi. */}
+      <Stack.Screen
+        name="ovoz"
+        options={{ presentation: "containedTransparentModal", animation: "slide_from_bottom" }}
+      />
       <Stack.Screen name="profil" />
       <Stack.Screen name="tarix" />
       <Stack.Screen name="premium" options={{ animation: "slide_from_bottom" }} />
