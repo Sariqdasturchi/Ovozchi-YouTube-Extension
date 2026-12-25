@@ -17,7 +17,7 @@ export default function sitemap(): MetadataRoute.Sitemap {
     },
     {
       url: `${SITE_URL}/privacy`,
-      lastModified: "2026-12-22",
+      lastModified: "2026-12-25",
       changeFrequency: "monthly",
       priority: 0.4,
     },
@@ -26,6 +26,12 @@ export default function sitemap(): MetadataRoute.Sitemap {
       lastModified: "2026-12-22",
       changeFrequency: "monthly",
       priority: 0.4,
+    },
+    {
+      url: `${SITE_URL}/hisobni-ochirish`,
+      lastModified: "2026-12-25",
+      changeFrequency: "yearly",
+      priority: 0.2,
     },
   ];
 }

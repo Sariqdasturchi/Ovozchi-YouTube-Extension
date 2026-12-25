@@ -10,7 +10,7 @@ export const metadata: Metadata = {
 
 export default function PrivacyPage() {
   return (
-    <LegalPage title="Maxfiylik siyosati" updated="2026-yil 22-dekabr">
+    <LegalPage title="Maxfiylik siyosati" updated="2026-yil 25-dekabr">
       <p>
         Ovozchi faqat siz YouTube pleyeridagi <strong>Ovozchi</strong> tugmasini
         bosganingizda işlaydi. Quyida qaysi ma’lumot nima uçun kerakligi va
@@ -141,8 +141,8 @@ export default function PrivacyPage() {
 
       <h2>7. Ma’lumotni öçiriş va savollar</h2>
       <p>
-        Hisobingiz va unga boğlangan ma’lumotlarni öçiriş uçun kirgan
-        e-poçtangizdan bizga yozing.
+        Telefon ilovasida: Profil → «Hisobni öçiriş». Ilovasiz öçiriş yöli{" "}
+        <a href="/hisobni-ochirish">bu sahifada</a> yozilgan. Savollar uçun:
       </p>
       <ContactList />
 
@@ -178,7 +178,8 @@ export default function PrivacyPage() {
           Supabase (database and sign-in), Vercel (hosting and cookieless
           analytics) and Telegram (payment bot). We do not collect browsing
           history, passwords or cookies, and we never sell user data. To delete
-          your account data, contact us using the details above.
+          your account data, use Profile → «Hisobni öçiriş» in the mobile app or
+          see <a href="/hisobni-ochirish">the account deletion page</a>.
         </p>
       </section>
     </LegalPage>
