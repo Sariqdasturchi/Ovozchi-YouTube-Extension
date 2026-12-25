@@ -142,7 +142,9 @@ export default function PrivacyPage() {
       <h2>7. Ma’lumotni öçiriş va savollar</h2>
       <p>
         Telefon ilovasida: Profil → «Hisobni öçiriş». Ilovasiz öçiriş yöli{" "}
-        <a href="/hisobni-ochirish">bu sahifada</a> yozilgan. Savollar uçun:
+        <a href="/hisobni-ochirish">bu sahifada</a> yozilgan. Tölangan
+        buyurtmalarning tarifi, summasi va sanasi daromad hisobi uçun ismsiz
+        saqlanadi. Savollar uçun:
       </p>
       <ContactList />
 
@@ -179,7 +181,8 @@ export default function PrivacyPage() {
           analytics) and Telegram (payment bot). We do not collect browsing
           history, passwords or cookies, and we never sell user data. To delete
           your account data, use Profile → «Hisobni öçiriş» in the mobile app or
-          see <a href="/hisobni-ochirish">the account deletion page</a>.
+          see <a href="/hisobni-ochirish">the account deletion page</a>. The plan,
+          amount and dates of paid orders are kept without your identity.
         </p>
       </section>
     </LegalPage>
