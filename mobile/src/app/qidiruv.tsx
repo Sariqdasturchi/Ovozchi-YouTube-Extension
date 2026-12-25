@@ -81,7 +81,7 @@ export default function Search() {
         <Logo height={26} />
         <TextInput
           autoFocus
-          value={query}
+          // "value" ataylab yöq: tez yozganda iOS da oxirgi harflar yöqolardi.
           onChangeText={setQuery}
           placeholder="Video nomi yoki havola"
           placeholderTextColor="#A3A3AA"
