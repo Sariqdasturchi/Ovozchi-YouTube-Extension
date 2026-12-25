@@ -11,7 +11,7 @@ import {
   type ReactNode,
 } from "react";
 import { AppState } from "react-native";
-import { getMe, type Me } from "./api";
+import { deleteMe, getMe, type Me } from "./api";
 import * as auth from "./auth";
 import { getHistory, loadHistory, subscribeHistory } from "./history";
 import { loadPopular } from "./popular";
@@ -56,6 +56,8 @@ interface Store {
   refreshMe: () => Promise<Me | null>;
   signIn: () => Promise<auth.SignInResult>;
   signOut: () => Promise<void>;
+  /** Xato matnini qaytaradi, öçgan bölsa null. */
+  deleteAccount: () => Promise<string | null>;
 }
 
 const StoreContext = createContext<Store | null>(null);
@@ -153,6 +155,17 @@ export function StoreProvider({ children }: { children: ReactNode }) {
     await refreshMe();
   }, [refreshMe]);
 
+  const deleteAccount = useCallback(async () => {
+    const res = await deleteMe();
+    if (!res.ok) {
+      // 405: server hali yangilanmagan.
+      if (res.status === 405) return "Hozirça öçirib bölmadi. Yordamga yozing.";
+      return res.error ?? "Hisobni öçirib bölmadi. Qayta urinib köring.";
+    }
+    await signOut();
+    return null;
+  }, [signOut]);
+
   const value = useMemo<Store>(
     () => ({
       ready,
@@ -167,8 +180,9 @@ export function StoreProvider({ children }: { children: ReactNode }) {
       refreshMe,
       signIn,
       signOut,
+      deleteAccount,
     }),
-    [ready, welcomed, setWelcomed, voice, setVoice, original, setOriginal, me, signedIn, refreshMe, signIn, signOut]
+    [ready, welcomed, setWelcomed, voice, setVoice, original, setOriginal, me, signedIn, refreshMe, signIn, signOut, deleteAccount]
   );
   return <StoreContext.Provider value={value}>{children}</StoreContext.Provider>;
 }

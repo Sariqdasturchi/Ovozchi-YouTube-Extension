@@ -116,6 +116,11 @@ export async function getMe(): Promise<Me | null> {
   return res.ok ? res.data : null;
 }
 
+/** Hisobni butunlay öçiradi. Internet sekin bölsa ham server işni tugatadi. */
+export function deleteMe() {
+  return request<{ ok: boolean }>("/api/me", { method: "DELETE" }, 20000);
+}
+
 export async function getVoiceHealth(): Promise<Record<string, boolean>> {
   const res = await getJson<{ voices?: Record<string, boolean> }>("/api/health", 8000);
   return res.data?.voices ?? {};

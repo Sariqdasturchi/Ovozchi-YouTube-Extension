@@ -31,7 +31,7 @@ function Item({ label, onPress }: { label: string; onPress: () => void }) {
 
 export default function Profile() {
   const insets = useSafeAreaInsets();
-  const { me, signedIn, signIn, signOut, refreshMe } = useStore();
+  const { me, signedIn, signIn, signOut, deleteAccount, refreshMe } = useStore();
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState("");
   const premium = me?.plan === "premium";
@@ -68,6 +68,27 @@ export default function Profile() {
       { text: "Yöq", style: "cancel" },
       { text: "Çiqiş", style: "destructive", onPress: () => signOut() },
     ]);
+
+  const remove = () =>
+    Alert.alert(
+      "Hisobni butunlay öçirasizmi?",
+      `${premium ? "Premium, " : ""}${premium ? "qolgan daqiqalar" : "Qolgan daqiqalar"} va buyurtmalar tarixi öçadi. Buni qaytarib bölmaydi.`,
+      [
+        { text: "Bekor qiliş", style: "cancel" },
+        {
+          text: "Hisobni öçiriş",
+          style: "destructive",
+          onPress: async () => {
+            setBusy(true);
+            setError("");
+            const problem = await deleteAccount();
+            setBusy(false);
+            if (problem) setError(problem);
+            else Alert.alert("Hisob öçirildi", "Körganlaringiz faqat şu telefonda qoldi.");
+          },
+        },
+      ]
+    );
 
   const buyMinutes = async () => {
     setError("");
@@ -137,11 +158,22 @@ export default function Profile() {
               </T>
               <Pressable
                 onPress={leave}
+                disabled={busy}
                 accessibilityRole="button"
                 style={({ pressed }) => [{ height: 52, justifyContent: "center" }, pressed && { opacity: 0.6 }]}
               >
                 <T size={15} color={C.soft}>
                   Hisobdan çiqiş
+                </T>
+              </Pressable>
+              <Pressable
+                onPress={remove}
+                disabled={busy}
+                accessibilityRole="button"
+                style={({ pressed }) => [{ height: 48, justifyContent: "center" }, pressed && { opacity: 0.6 }]}
+              >
+                <T size={14} weight="medium" color={C.soft}>
+                  {busy ? "Öçirilmoqda" : "Hisobni öçiriş"}
                 </T>
               </Pressable>
             </>
