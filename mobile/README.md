@@ -1,20 +1,20 @@
-# Ovozchi ilovasi (sinov versiyasi)
+# Ovozchi ilovasi
 
-Telefon uchun Ovozchi: ilova ichida mobil YouTube ochiladi, video ustidagi
-"Ovozchi" tugmasi bosilsa, o'zbekcha dublyaj boshlanadi.
+Telefon uchun Ovozchi: YouTube videosini topasiz, ilova uni o'zbekcha
+ovozda aytib beradi, gap so'zma-so'z ekranda chiqadi.
 
 ## Qanday ishlaydi
 
-- `App.tsx` — bitta ekran: tepada logotip va qolgan daqiqalar, o'rtada
-  YouTube (WebView), pastda ovoz tanlash.
+- `src/app/` — ekranlar (Expo Router): `index` (asosiy), `kirish`, `qidiruv`,
+  `pleyer`, `ovoz`, `profil`, `tarix`, `premium`, `tolov`, `tayyor`.
+- `src/ui/` — ranglar, tugmalar, uch chiziq va xabar ekranlari.
+- `src/lib/` — server (`api.ts`), Google orqali kirish (`auth.ts`), YouTube
+  qidiruvi (`youtube.ts`), ko'rilganlar (`history.ts`), umumiy holat (`store.tsx`).
 - Dublyaj kodi kengaytmadan olinadi (`../extension/page-hook.js`,
-  `../extension/content.js`) va o'zgartirilmasdan sahifaga qo'shiladi.
-  `scripts/build-injected.mjs` ularni `src/injected/generated.ts` ga
-  yig'adi (`npm start` oldidan o'zi ishlaydi).
-- `src/injected/shim.js` kengaytma kutadigan `chrome.runtime` va
-  `chrome.storage` ni ilovaga ulaydi.
-- `src/api.ts` serverga (`https://ovozchi.uz`) so'rov yuboradi, xuddi
-  kengaytmaning `background.js` kabi. Serverda o'zgarish kerak emas.
+  `../extension/content.js`) va o'zgartirilmaydi. `scripts/build-injected.mjs`
+  ularni `src/injected/generated.ts` ga yig'adi (`npm start` oldidan o'zi ishlaydi).
+- `src/injected/shim.js` YouTube sahifasida faqat videoni qoldiradi, ilova
+  buyruqlarini bajaradi va joriy gapni ilovaga yuboradi.
 
 ## Telefonda sinash
 
@@ -23,4 +23,14 @@ Telefon uchun Ovozchi: ilova ichida mobil YouTube ochiladi, video ustidagi
 3. Telefon va kompyuter bitta Wi-Fi tarmog'ida bo'lsin. Terminaldagi QR
    kodni telefon kamerasi (iPhone) yoki Expo Go (Android) bilan skanerlang.
 
-Hali yo'q: Google orqali kirish, to'lov, minimal dizayndagi boshqa ekranlar.
+## Google orqali kirish
+
+Supabase → Authentication → URL Configuration → Redirect URLs ro'yxatida
+ilovaning qaytish manzili bo'lishi kerak:
+
+- tayyor ilova: `ovozchi://auth`
+- Expo Go: `exp://<kompyuter manzili>:<port>/--/auth`
+
+## Tekshirish
+
+`npx @expo/agent-cli typecheck` va `npx @expo/agent-cli lint`.

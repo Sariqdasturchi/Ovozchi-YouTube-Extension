@@ -18,7 +18,7 @@ const shim = readFileSync(join(root, "src", "injected", "shim.js"), "utf8");
 const beforeLoad = `${shim}\n${pageHook}\ntrue;`;
 
 // Sahifa yuklangandan keyin: kengaytmaning asosiy kodi, `chrome` = shim.
-const afterLoad = `(function (chrome) {\n${content}\n})(window.__ovozchiChrome);\ntrue;`;
+const afterLoad = `if (window.__ovozchiChrome) (function (chrome) {\n${content}\n})(window.__ovozchiChrome);\ntrue;`;
 
 const out =
   "// Avtomatik yaratilgan fayl, qo'lda o'zgartirmang.\n" +

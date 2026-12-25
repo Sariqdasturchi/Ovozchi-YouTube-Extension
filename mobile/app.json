@@ -3,12 +3,15 @@
     "name": "Ovozchi",
     "slug": "ovozchi",
     "version": "1.0.0",
-    "orientation": "portrait",
+    "orientation": "default",
     "icon": "./assets/icon.png",
     "userInterfaceStyle": "dark",
     "ios": {
       "supportsTablet": false,
-      "bundleIdentifier": "uz.ovozchi.app"
+      "bundleIdentifier": "uz.ovozchi.app",
+      "config": {
+        "usesNonExemptEncryption": false
+      }
     },
     "android": {
       "adaptiveIcon": {
@@ -23,6 +26,27 @@
     "web": {
       "favicon": "./assets/favicon.png"
     },
-    "backgroundColor": "#0B0B0C"
+    "backgroundColor": "#0B0B0C",
+    "plugins": [
+      "expo-router",
+      "expo-web-browser",
+      "expo-secure-store",
+      [
+        "expo-audio",
+        {
+          "microphonePermission": false,
+          "recordAudioAndroid": false,
+          "enableBackgroundPlayback": false
+        }
+      ],
+      [
+        "expo-screen-orientation",
+        {
+          "initialOrientation": "PORTRAIT_UP"
+        }
+      ],
+      "expo-image"
+    ],
+    "scheme": "ovozchi"
   }
 }

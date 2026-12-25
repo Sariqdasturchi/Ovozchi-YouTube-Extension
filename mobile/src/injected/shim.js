@@ -1,15 +1,16 @@
-// Ilova ichidagi YouTube sahifasida ishlaydi (kengaytmaning content.js va
-// page-hook.js bilan bir joyda). Kengaytma kutadigan `chrome.runtime` va
-// `chrome.storage` ni ilovaga ulab beradi: so'rovlar React Native tomoniga
-// yuboriladi, u serverga murojaat qilib javobni qaytaradi.
+// Ilova pleyeridagi YouTube sahifasida ishlaydi (kengaytmaning content.js va
+// page-hook.js bilan bir joyda). Vazifalari:
+//  1. kengaytma kutadigan chrome.runtime / chrome.storage ni ilovaga ulash;
+//  2. sahifada faqat videoning o'zini qoldirish;
+//  3. ilova tugmalari buyruqlarini bajarish (window.__ovozchiApp);
+//  4. video vaqti, joriy gap va ovoz balandligini ilovaga yuborib turish.
 (() => {
-  if (window.__ovozchiApp) return;
+  if (window.__ovozchiApp || window.top !== window) return;
 
   const settings = Object.assign(
     { selectedVoice: "edge-male", duckingVolume: 0.15 },
     window.__OVOZCHI_SETTINGS__ || {}
   );
-  const local = Object.assign({}, window.__OVOZCHI_LOCAL__ || {});
   const pending = new Map();
   const changeListeners = [];
   let seq = 0;
@@ -20,77 +21,355 @@
     }
   }
 
-  function withDefaults(defaults, source) {
+  // YouTube ba'zan "robot emasligingizni tasdiqlang" yoki rozilik sahifasini
+  // ochadi. Uni bekitmaymiz: ilova sahifani ko'rsatadi, odam o'zi tasdiqlaydi.
+  if (!/^(m|www)\.youtube\.com$/.test(location.hostname)) {
+    post({ kind: "gate" });
+    return;
+  }
+
+  // Telefon ovozsiz rejimda bo'lsa ham video va dublyaj eshitilsin.
+  try {
+    if (navigator.audioSession) navigator.audioSession.type = "playback";
+  } catch {}
+
+  // --- chrome.* o'rniga ---
+
+  const withDefaults = (defaults, source) => {
     const out = Object.assign({}, defaults);
     for (const key of Object.keys(defaults || {})) {
       if (key in source) out[key] = source[key];
     }
     return out;
+  };
+
+  window.__ovozchiChrome = {
+    runtime: {
+      id: "ovozchi-app",
+      lastError: undefined,
+      sendMessage(message, callback) {
+        const id = ++seq;
+        if (callback) pending.set(id, callback);
+        post({ kind: "bg", id, message });
+      },
+      onMessage: { addListener() {} },
+      getURL: (path) => path,
+    },
+    storage: {
+      sync: {
+        get: async (defaults) => withDefaults(defaults, settings),
+        set: async () => {},
+      },
+      local: {
+        get: async (defaults) => Object.assign({}, defaults),
+        set: async () => {},
+      },
+      onChanged: { addListener: (fn) => changeListeners.push(fn) },
+    },
+  };
+
+  // --- Faqat video ko'rinadi ---
+
+  const CSS = `
+    html, body { background: #000 !important; overflow: hidden !important; }
+    body { visibility: hidden !important; }
+    body *:not(#player-container-id):not(#player-container-id *) { visibility: hidden !important; }
+    #player-container-id {
+      visibility: visible !important; position: fixed !important; inset: 0 !important;
+      width: 100vw !important; height: 100vh !important; max-width: none !important;
+      margin: 0 !important; padding: 0 !important; transform: none !important;
+      z-index: 2147483000 !important; background: #000 !important;
+    }
+    #player-container-id #player, #player-container-id #movie_player {
+      position: absolute !important; inset: 0 !important; width: 100% !important;
+      height: 100% !important; padding: 0 !important; margin: 0 !important; border-radius: 0 !important;
+    }
+    #player-container-id video { object-fit: contain !important; }
+    #player-cinematics-container, #player-thumbnail-overlay, #player-endscreen-container,
+    #ovozchi-floating-root, .ytp-ce-element, .ytp-pause-overlay, .ytp-unmute,
+    .ytp-caption-window-container, .ytp-paid-content-overlay, .ytp-watermark { display: none !important; }
+    html:not(.ovz-ad) #player-control-container { display: none !important; }
+  `;
+  function addStyle() {
+    if (document.getElementById("ovz-style") || !document.documentElement) return;
+    const style = document.createElement("style");
+    style.id = "ovz-style";
+    style.textContent = CSS;
+    (document.head || document.documentElement).appendChild(style);
+  }
+  addStyle();
+
+  // --- Dublyaj audiosi: qaysi gap aytilayotganini bilish uchun ---
+
+  let segments = []; // { start, end, uz, own, src }
+  let line = null; // ekrandagi gap
+  let speaking = null; // { audio, seg, peaks }
+  const LEVELS_PER_SEC = 12;
+
+  function addSegments(list) {
+    for (const s of list) {
+      const src = s.audioDataUrl || s.audioUrl || "";
+      segments.push({ start: s.start, end: s.end, uz: s.textUz || "", own: s.textOriginal || "", src });
+    }
+    // Uzoq videoda xotira to'lib ketmasin.
+    if (segments.length > 80) segments = segments.slice(-80);
   }
 
-  const runtime = {
-    id: "ovozchi-app",
-    lastError: undefined,
-    sendMessage(message, callback) {
-      const id = ++seq;
-      if (callback) pending.set(id, callback);
-      post({ kind: "bg", id, message });
-    },
-    onMessage: { addListener() {} },
-    getURL: (path) => path,
-  };
+  let decoder = null;
+  async function readPeaks(src) {
+    const comma = src.indexOf(",");
+    if (!src.startsWith("data:") || comma < 0) return null;
+    const raw = atob(src.slice(comma + 1));
+    const bytes = new Uint8Array(raw.length);
+    for (let i = 0; i < raw.length; i++) bytes[i] = raw.charCodeAt(i);
+    const Offline = window.OfflineAudioContext || window.webkitOfflineAudioContext;
+    if (!decoder) decoder = new Offline(1, 1, 24000);
+    const buffer = await new Promise((ok, no) => {
+      const p = decoder.decodeAudioData(bytes.buffer, ok, no);
+      if (p && p.catch) p.catch(no);
+    });
+    const data = buffer.getChannelData(0);
+    const step = Math.floor(buffer.sampleRate / LEVELS_PER_SEC);
+    const peaks = [];
+    for (let at = 0; at < data.length; at += step) {
+      let sum = 0;
+      let n = 0;
+      for (let i = at; i < Math.min(data.length, at + step); i += 8, n++) sum += data[i] * data[i];
+      peaks.push(Math.sqrt(sum / Math.max(1, n)));
+    }
+    const top = Math.max(0.01, ...peaks);
+    return peaks.map((p) => p / top);
+  }
 
-  const storage = {
-    sync: {
-      get: async (defaults) => withDefaults(defaults, settings),
-      set: async () => {},
-    },
-    local: {
-      get: async (defaults) => withDefaults(defaults, local),
-      set: async (values) => {
-        Object.assign(local, values);
-        post({ kind: "local", values });
-      },
-    },
-    onChanged: {
-      addListener(fn) {
-        changeListeners.push(fn);
-      },
-    },
-  };
+  const NativeAudio = window.Audio;
+  function TrackedAudio(src) {
+    const audio = src === undefined ? new NativeAudio() : new NativeAudio(src);
+    if (src) {
+      audio.addEventListener("playing", () => {
+        const seg = segments.find((s) => s.src === src);
+        if (!seg || (speaking && speaking.audio === audio)) return;
+        const current = { audio, seg, peaks: null };
+        speaking = current;
+        readPeaks(src).then((peaks) => (current.peaks = peaks), () => {});
+      });
+    }
+    return audio;
+  }
+  TrackedAudio.prototype = NativeAudio.prototype;
+  window.Audio = TrackedAudio;
 
-  window.__ovozchiChrome = { runtime, storage };
+  /** Nechta so'z aytib bo'lingan: so'z uzunligiga qarab taqsimlanadi. */
+  function spokenWords(text, share) {
+    const words = text.split(/\s+/).filter(Boolean);
+    const total = words.reduce((n, w) => n + w.length + 1, 0);
+    let passed = 0;
+    let count = 0;
+    for (const word of words) {
+      if (passed / total > share) break;
+      passed += word.length + 1;
+      count += 1;
+    }
+    return count;
+  }
+
+  // --- Pleyer ---
+
+  const getPlayer = () => document.getElementById("movie_player");
+  const getVideo = () =>
+    document.querySelector("video.html5-main-video") || document.querySelector("#movie_player video");
+  const isAd = () => Boolean(getPlayer() && getPlayer().classList.contains("ad-showing"));
+  const wantedId = new URLSearchParams(location.search).get("v");
+
+  function dubButton() {
+    const host = document.getElementById("ovozchi-floating-root");
+    return host && host.shadowRoot ? host.shadowRoot.querySelector("button") : null;
+  }
+
+  function call(name, ...args) {
+    const player = getPlayer();
+    try {
+      if (player && typeof player[name] === "function") return player[name](...args);
+    } catch {}
+    return undefined;
+  }
+
+  let wantDub = Boolean(window.__OVOZCHI_DUB__);
+  let wantPlay = true;
+  let ended = false;
+  let startedAt = 0;
+
+  function play() {
+    wantPlay = true;
+    const video = getVideo();
+    if (ended) {
+      ended = false;
+      call("seekTo", 0, true);
+    }
+    call("unMute");
+    call("playVideo");
+    if (video && video.paused) video.play().catch(() => {});
+  }
+
+  function pause() {
+    wantPlay = false;
+    call("pauseVideo");
+    const video = getVideo();
+    if (video && !video.paused) video.pause();
+  }
 
   window.__ovozchiApp = {
     reply(id, response) {
       const callback = pending.get(id);
       pending.delete(id);
+      const list = response && response.data && response.data.segments;
+      if (Array.isArray(list)) addSegments(list);
       if (callback) callback(response);
     },
-    setSettings(next) {
-      const changes = {};
-      for (const key of Object.keys(next)) {
-        changes[key] = { oldValue: settings[key], newValue: next[key] };
-      }
-      Object.assign(settings, next);
+    setVoice(voice) {
+      const oldValue = settings.selectedVoice;
+      if (oldValue === voice) return;
+      settings.selectedVoice = voice;
       for (const fn of changeListeners) {
         try {
-          fn(changes, "sync");
+          fn({ selectedVoice: { oldValue, newValue: voice } }, "sync");
         } catch {}
+      }
+    },
+    play,
+    pause,
+    seek(time) {
+      ended = false;
+      const video = getVideo();
+      if (!video || isAd()) return;
+      if (call("seekTo", time, true) === undefined && Math.abs(video.currentTime - time) > 1) {
+        video.currentTime = time;
+      }
+    },
+    setDub(on) {
+      wantDub = on;
+      const button = dubButton();
+      const mode = button ? button.dataset.mode : "idle";
+      const running = mode === "active" || mode === "loading";
+      if (button && on !== running) {
+        button.dataset.action = ""; // xato tugmasidagi eski amal emas, yangi urinish
+        button.click();
       }
     },
   };
 
-  // Mobil YouTube (m.youtube.com) "yt-navigate-finish" hodisasini
-  // yubormaydi. Video almashganini o'zimiz sezib, shu hodisani chiqaramiz.
-  const videoId = () => new URLSearchParams(location.search).get("v");
-  let lastVideo = videoId();
+  // --- Holatni ilovaga yuborish ---
+
+  let last = "";
+  let lastTime = -1;
+  let brokenSince = 0;
+
+  function checkProblem() {
+    const response = call("getPlayerResponse");
+    const status = response && response.playabilityStatus && response.playabilityStatus.status;
+    if (status && status !== "OK") return status;
+    const player = getPlayer();
+    return player && player.classList.contains("ytp-error") ? "ERROR" : "";
+  }
+
+  function tick() {
+    addStyle();
+    const video = getVideo();
+    const ad = isAd();
+    document.documentElement.classList.toggle("ovz-ad", ad);
+    if (!video) return;
+
+    const time = ad ? null : video.currentTime;
+    const duration = ad || !Number.isFinite(video.duration) ? 0 : video.duration;
+
+    // Mobil YouTube videoni ba'zan ovozsiz yoki to'xtagan holda ochadi.
+    if (wantPlay && !startedAt) {
+      call("unMute");
+      if (video.muted) video.muted = false;
+      if (video.paused) play();
+      if (!video.paused && video.readyState >= 2) startedAt = Date.now();
+    }
+
+    // Oxirida to'xtaymiz: YouTube o'zi keyingi videoga o'tib ketmasin.
+    if (!ad && duration > 5 && duration - video.currentTime < 0.5 && !ended) {
+      ended = true;
+      pause();
+    }
+
+    // O'ynab turgan video birdan bo'shab qolsa, ilova uni o'sha joydan qayta ochadi.
+    if (startedAt && !ad && !ended && !duration && video.readyState === 0) {
+      if (!brokenSince) brokenSince = Date.now();
+      else if (Date.now() - brokenSince > 6000) {
+        brokenSince = Date.now();
+        post({ kind: "broken" });
+      }
+    } else {
+      brokenSince = 0;
+    }
+
+    const button = dubButton();
+    if (wantDub && button && startedAt && button.dataset.mode === "idle" && !ended) {
+      wantDub = false; // avtomatik boshlash faqat bir marta
+      button.click();
+    }
+    const mode = button ? button.dataset.mode : "idle";
+
+    let level = 0;
+    let spoken = 0;
+    if (speaking) {
+      const { audio, seg, peaks } = speaking;
+      const active = !audio.paused && !audio.ended && mode !== "idle";
+      if (active) {
+        line = seg;
+        const at = audio.currentTime;
+        level = peaks
+          ? peaks[Math.min(peaks.length - 1, Math.floor(at * LEVELS_PER_SEC))] || 0
+          : 0.45 + 0.35 * Math.sin(at * 9);
+      }
+      if (line === seg) {
+        const length = Number.isFinite(audio.duration) && audio.duration ? audio.duration : 0;
+        spoken = audio.ended || !length ? 999 : spokenWords(seg.uz, audio.currentTime / length);
+      }
+      if (audio.ended || (!audio.src && audio.paused)) spoken = 999;
+    }
+    if (time !== null && (mode !== "active" || !speaking)) {
+      // Asl ovozda yoki o'tkazib yuborilgandan keyin gap vaqt bo'yicha topiladi.
+      line = segments.find((s) => time >= s.start - 0.2 && time < s.end + 1) || null;
+      if (mode !== "active") spoken = 999;
+    } else if (time !== null && line && (time < line.start - 2 || time > line.end + 6)) {
+      line = null;
+    }
+
+    const state = {
+      kind: "state",
+      mode,
+      label: button ? button.querySelector("span").textContent : "",
+      ad,
+      ended,
+      paused: video.paused && !ended,
+      started: Boolean(startedAt),
+      line: line ? { uz: line.uz, own: line.own } : null,
+      spoken,
+      level: Math.round(level * 10) / 10,
+      problem: checkProblem(),
+    };
+    const key = JSON.stringify(state);
+    if (key !== last) {
+      last = key;
+      post(state);
+    }
+    if (time !== null && duration > 0 && Math.abs(time - lastTime) >= 0.5) {
+      lastTime = time;
+      post({ kind: "time", time, duration });
+    }
+  }
+  setInterval(tick, 90);
+
+  // --- Boshqa videoga o'tib ketish ---
+
   function checkNavigation() {
-    const current = videoId();
-    if (current === lastVideo) return;
-    lastVideo = current;
-    window.dispatchEvent(new Event("yt-navigate-finish"));
-    post({ kind: "nav", videoId: current });
+    const id = new URLSearchParams(location.search).get("v");
+    if (id === wantedId && location.pathname === "/watch") return;
+    post({ kind: "left", videoId: id });
   }
   for (const method of ["pushState", "replaceState"]) {
     const original = history[method];
@@ -101,69 +380,4 @@
     };
   }
   window.addEventListener("popstate", checkNavigation);
-
-  // Mobil YouTube pleyeri barmoq bosishlarini o'zi tutib oladi va "click"
-  // hodisasi Ovozchi tugmasigacha yetmaydi. Shuning uchun tugmaga tekkan
-  // bosishni eng birinchi bo'lib ushlab, tugmani o'zimiz bosamiz.
-  const ROOT_ID = "ovozchi-floating-root";
-  function findButton() {
-    const host = document.getElementById(ROOT_ID);
-    const root = host && (host.shadowRoot || host);
-    return root ? root.querySelector("button") : null;
-  }
-  // Tugma ustida pleyerning shaffof qatlami bo'lsa ham ishlashi uchun
-  // bosilgan nuqta tugma chegarasida ekanini tekshiramiz.
-  function buttonAt(event) {
-    const button = findButton();
-    if (!button) return null;
-    const touch =
-      (event.changedTouches && event.changedTouches[0]) ||
-      (event.touches && event.touches[0]) ||
-      event;
-    if (typeof touch.clientX !== "number") return null;
-    const r = button.getBoundingClientRect();
-    if (!r.width || !r.height) return null;
-    const inside =
-      touch.clientX >= r.left - 6 &&
-      touch.clientX <= r.right + 6 &&
-      touch.clientY >= r.top - 6 &&
-      touch.clientY <= r.bottom + 6;
-    return inside ? button : null;
-  }
-  function onTouch(event) {
-    const button = buttonAt(event);
-    if (!button) return;
-    event.stopImmediatePropagation();
-    if (event.cancelable) event.preventDefault();
-    if (event.type === "touchend") {
-      lastSyntheticTap = Date.now();
-      button.click();
-    }
-  }
-  let lastSyntheticTap = 0;
-  // Brauzer baribir o'zining "click"ini yuborsa, tugma ikki marta bosilmasin.
-  window.addEventListener(
-    "click",
-    (event) => {
-      if (!event.isTrusted || Date.now() - lastSyntheticTap > 700) return;
-      if (!buttonAt(event)) return;
-      event.stopImmediatePropagation();
-      event.preventDefault();
-    },
-    true
-  );
-  for (const type of ["touchstart", "touchmove", "touchend"]) {
-    window.addEventListener(type, onTouch, { capture: true, passive: false });
-  }
-  for (const type of ["pointerdown", "pointerup", "mousedown", "mouseup"]) {
-    window.addEventListener(
-      type,
-      (event) => {
-        if (buttonAt(event)) event.stopImmediatePropagation();
-      },
-      true
-    );
-  }
-  setInterval(checkNavigation, 1000);
-  post({ kind: "nav", videoId: lastVideo });
 })();
