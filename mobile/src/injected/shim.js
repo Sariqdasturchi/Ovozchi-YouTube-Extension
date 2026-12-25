@@ -101,6 +101,69 @@
     };
   }
   window.addEventListener("popstate", checkNavigation);
+
+  // Mobil YouTube pleyeri barmoq bosishlarini o'zi tutib oladi va "click"
+  // hodisasi Ovozchi tugmasigacha yetmaydi. Shuning uchun tugmaga tekkan
+  // bosishni eng birinchi bo'lib ushlab, tugmani o'zimiz bosamiz.
+  const ROOT_ID = "ovozchi-floating-root";
+  function findButton() {
+    const host = document.getElementById(ROOT_ID);
+    const root = host && (host.shadowRoot || host);
+    return root ? root.querySelector("button") : null;
+  }
+  // Tugma ustida pleyerning shaffof qatlami bo'lsa ham ishlashi uchun
+  // bosilgan nuqta tugma chegarasida ekanini tekshiramiz.
+  function buttonAt(event) {
+    const button = findButton();
+    if (!button) return null;
+    const touch =
+      (event.changedTouches && event.changedTouches[0]) ||
+      (event.touches && event.touches[0]) ||
+      event;
+    if (typeof touch.clientX !== "number") return null;
+    const r = button.getBoundingClientRect();
+    if (!r.width || !r.height) return null;
+    const inside =
+      touch.clientX >= r.left - 6 &&
+      touch.clientX <= r.right + 6 &&
+      touch.clientY >= r.top - 6 &&
+      touch.clientY <= r.bottom + 6;
+    return inside ? button : null;
+  }
+  function onTouch(event) {
+    const button = buttonAt(event);
+    if (!button) return;
+    event.stopImmediatePropagation();
+    if (event.cancelable) event.preventDefault();
+    if (event.type === "touchend") {
+      lastSyntheticTap = Date.now();
+      button.click();
+    }
+  }
+  let lastSyntheticTap = 0;
+  // Brauzer baribir o'zining "click"ini yuborsa, tugma ikki marta bosilmasin.
+  window.addEventListener(
+    "click",
+    (event) => {
+      if (!event.isTrusted || Date.now() - lastSyntheticTap > 700) return;
+      if (!buttonAt(event)) return;
+      event.stopImmediatePropagation();
+      event.preventDefault();
+    },
+    true
+  );
+  for (const type of ["touchstart", "touchmove", "touchend"]) {
+    window.addEventListener(type, onTouch, { capture: true, passive: false });
+  }
+  for (const type of ["pointerdown", "pointerup", "mousedown", "mouseup"]) {
+    window.addEventListener(
+      type,
+      (event) => {
+        if (buttonAt(event)) event.stopImmediatePropagation();
+      },
+      true
+    );
+  }
   setInterval(checkNavigation, 1000);
   post({ kind: "nav", videoId: lastVideo });
 })();
