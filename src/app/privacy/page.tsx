@@ -51,6 +51,11 @@ export default function PrivacyPage() {
           Saytga taşriflar cookie işlatmaydigan Vercel Analytics orqali
           hisoblanadi.
         </li>
+        <li>
+          Telegram botimizga yozsangiz, çat raqamingiz, yozgan vaqtingiz va bot
+          yuborgan havolani telefonda yoki kompyuterda oçganingiz saqlanadi.
+          Bu bot foydalanuvçilarini sanaş uçun kerak.
+        </li>
       </ul>
 
       <h2>3. Google orqali kirsangiz</h2>
@@ -97,7 +102,7 @@ export default function PrivacyPage() {
           <strong>Vercel:</strong> sayt va server joylaşgan xizmat;
         </li>
         <li>
-          <strong>Telegram:</strong> tölov boti.
+          <strong>Telegram:</strong> havola va tölov boti.
         </li>
       </ul>
       <p>
@@ -109,7 +114,8 @@ export default function PrivacyPage() {
       <p>
         Tanlangan ovoz va fon balandligi brauzer sozlamalarida, tasodifiy ID va
         kiriş ma’lumoti kengaytmaning öz xotirasida turadi. Kengaytmani öçirsangiz,
-        ular ham öçadi.
+        ular ham öçadi. Saytda Telegram tugmasini bosganingiz bir marta sanalişi
+        uçun brauzeringizda bitta belgi qoladi.
       </p>
       <ul>
         <li>

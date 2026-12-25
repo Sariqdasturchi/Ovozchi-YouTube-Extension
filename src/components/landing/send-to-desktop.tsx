@@ -2,6 +2,7 @@
 
 import { useEffect, useRef, useState } from "react";
 import { Check, Copy, Send, Share2, X } from "lucide-react";
+import { TelegramLink } from "@/components/site/telegram-link";
 
 /**
  * Telefonda Chrome kengaytmasini o'rnatib bo'lmaydi. Shuning uchun
@@ -157,10 +158,7 @@ export function SendToDesktopSheet({ botHref }: { botHref: string | null }) {
         </p>
 
         <div className="mt-5 flex flex-col gap-2.5">
-          <a
-            href={telegramHref}
-            className={ROW}
-          >
+          <TelegramLink href={telegramHref} className={ROW}>
             <span className="grid size-10 shrink-0 place-items-center rounded-full bg-lime text-ground">
               <Send className="size-5" />
             </span>
@@ -174,7 +172,7 @@ export function SendToDesktopSheet({ botHref }: { botHref: string | null }) {
                   : "«Saqlangan xabarlar» eng qulayi"}
               </span>
             </span>
-          </a>
+          </TelegramLink>
 
           <button type="button" onClick={copy} className={ROW}>
             <span className="grid size-10 shrink-0 place-items-center rounded-full bg-white text-ground">

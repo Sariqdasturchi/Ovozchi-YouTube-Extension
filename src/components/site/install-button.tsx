@@ -1,5 +1,6 @@
 import { Send } from "lucide-react";
 import { SendToDesktopButton } from "@/components/landing/send-to-desktop";
+import { TelegramLink } from "@/components/site/telegram-link";
 import { INSTALL_HREF, IS_STORE_LIVE } from "@/lib/constants";
 import { START_COMPUTER, botLink } from "@/lib/telegram/bot-link";
 
@@ -19,10 +20,10 @@ export function PhoneButton({ className }: { className: string }) {
   }
   // Yangi oyna so'ralmaydi: Instagram ichki brauzerida shu ishonchliroq.
   return (
-    <a href={href} className={`${className} gap-3`}>
+    <TelegramLink href={href} className={`${className} gap-3`}>
       <Send className="size-[22px] shrink-0" aria-hidden="true" />
       Telegram’imga yuboriş
-    </a>
+    </TelegramLink>
   );
 }
 

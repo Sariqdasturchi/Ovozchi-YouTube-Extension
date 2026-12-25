@@ -156,7 +156,7 @@ Sozlash:
 
 Foydalanuvchi kengaytma oynasidagi “Premium” tugmasini bosadi, `pay.html` sahifasida tarif va to‘lov usulini tanlaydi. Env’i to‘ldirilgan provayderlarning tugmasigina ko‘rinadi.
 
-1. Supabase SQL Editor’da ketma-ket: `supabase/billing.sql`, `supabase/payments.sql`, `supabase/payments-v2.sql`, `supabase/premium-79.sql`.
+1. Supabase SQL Editor’da ketma-ket: `supabase/billing.sql`, `supabase/payments.sql`, `supabase/payments-v2.sql`, `supabase/premium-79.sql`, `supabase/bot-hisobi.sql` (botda admin uchun `/stat`).
 2. **Multicard** (avtomatik; Click, Payme, Uzum, Humo, Uzcard, Visa):
    - Multicard’dan o‘zini o‘zi band qilgan shaxs sifatida `application_id`, `secret` va `store_id` oling.
    - Callback URL avtomatik yuboriladi: `https://ovozchi.uz/api/billing/webhook/multicard`. Kabinetda status webhook’lari yoqilsa, ular ham shu manzilga keladi.

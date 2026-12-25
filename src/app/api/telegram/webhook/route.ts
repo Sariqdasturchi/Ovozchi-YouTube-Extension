@@ -1,5 +1,5 @@
 import { timingSafeEqual } from "node:crypto";
-import { NextRequest, NextResponse } from "next/server";
+import { after, NextRequest, NextResponse } from "next/server";
 import { supabaseRpc } from "@/lib/supabase/rest";
 import {
   CURRENT_TERMS,
@@ -24,6 +24,7 @@ import {
   webhookSecret,
 } from "@/lib/telegram/admin-bot";
 import { START_COMPUTER } from "@/lib/telegram/bot-link";
+import { markSeen, statsText } from "@/lib/telegram/bot-stats";
 
 /**
  * Ovozchi boti (Telegram webhook): kompyuter uchun havola va to'lov.
@@ -37,6 +38,7 @@ import { START_COMPUTER } from "@/lib/telegram/bot-link";
  *   /start o<id>_<imzo>  -> (eski 1.2.0) tayyor buyurtma chatga bog'lanadi
  *   rasm / fayl (chek)   -> adminga ✅/❌ tugmalari bilan yuboriladi
  * Admin (TELEGRAM_ADMIN_CHAT_ID):
+ *   /stat                -> botdagi foydalanuvchilar va havola hisobi
  *   ✅ / ❌              -> buyurtma tasdiqlanadi yoki rad etiladi, xaridorga xabar boradi
  *
  * Har so'rovda X-Telegram-Bot-Api-Secret-Token tekshiriladi.
@@ -91,6 +93,7 @@ function installHint(): string {
 
 /** Telefonda yuborilgan xabar kompyuterdagi Telegram'da ham turadi. */
 async function sendComputerLink(chatId: number) {
+  const token = await markSeen(chatId, true);
   const sent = await tg("sendMessage", {
     chat_id: chatId,
     text:
@@ -100,7 +103,7 @@ async function sendComputerLink(chatId: number) {
       "3. Ovozchini Chrome’ga qöşing.",
     parse_mode: "HTML",
     reply_markup: {
-      inline_keyboard: [[{ text: "Chrome’ga qöşiş", url: installHint() }]],
+      inline_keyboard: [[{ text: "Chrome’ga qöşiş", url: token ? `${site()}/k/${token}` : installHint() }]],
     },
   });
   if (!sent.ok) console.error("[telegram] computer link:", sent.description);
@@ -261,14 +264,11 @@ async function handleEmail(chatId: number, email: string, replyText: string) {
 }
 
 async function handleStart(chatId: number, param: string, isAdmin: boolean) {
-  if (param === START_COMPUTER) {
-    await sendComputerLink(chatId);
-    return;
-  }
   if (!param && isAdmin) {
     await say(
       chatId,
       "Ovozchi tölov boti ulangan. Yangi çeklar şu yerga ✅/❌ tugmalari bilan keladi.\n" +
+        "Foydalanuvçilar soni: /stat\n" +
         "Xaridor oqimini sinaş uçun: /start buy"
     );
     return;
@@ -441,10 +441,16 @@ export async function POST(request: NextRequest) {
     if (!msg || chatId == null) return NextResponse.json({ ok: true });
     const isAdmin = String(chatId) === config.chatId;
 
-    if (msg.text?.startsWith("/start")) {
-      await handleStart(chatId, msg.text.slice(6).trim(), isAdmin);
-    } else if (msg.text?.trim() === `/${START_COMPUTER}`) {
+    const text = msg.text?.trim() || "";
+    const wantsLink = text === `/${START_COMPUTER}` || text === `/start ${START_COMPUTER}`;
+    if (!wantsLink) after(() => markSeen(chatId, false));
+
+    if (isAdmin && text === "/stat") {
+      await say(chatId, await statsText(config.chatId));
+    } else if (wantsLink) {
       await sendComputerLink(chatId);
+    } else if (msg.text?.startsWith("/start")) {
+      await handleStart(chatId, msg.text.slice(6).trim(), isAdmin);
     } else if (msg.photo?.length || msg.document) {
       await handleReceipt(msg, chatId);
     } else if (msg.text && EMAIL_RE.test(msg.text.trim())) {
