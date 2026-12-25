@@ -5,6 +5,7 @@ import { FlatList, Pressable, StyleSheet, useWindowDimensions, View } from "reac
 import Animated, { FadeIn } from "react-native-reanimated";
 import { useSafeAreaInsets } from "react-native-safe-area-context";
 import { isFinished, restLabel } from "../lib/history";
+import { getPopular, refreshPopular } from "../lib/popular";
 import { minutesLeft, useHistory, useStore } from "../lib/store";
 import { PICKS, thumbnail, type Video } from "../lib/youtube";
 import { Logo } from "../ui/bars";
@@ -48,23 +49,34 @@ function Home() {
   const { me, refreshMe } = useStore();
   const history = useHistory();
   const [active, setActive] = useState(0);
+  const activeRef = useRef(0);
+  const [popular, setPopular] = useState(getPopular);
   const list = useRef<FlatList<Video>>(null);
   const left = minutesLeft(me);
 
   useFocusEffect(
     useCallback(() => {
       refreshMe();
+      let alive = true;
+      refreshPopular().then((next) => {
+        // Suriş paytida röyxat qöl ostida almaşmasin: keyingi qaytişda yangilanadi.
+        if (alive && activeRef.current === 0) setPopular(next);
+      });
+      return () => {
+        alive = false;
+      };
     }, [refreshMe])
   );
 
-  // Avval boşlab qöyilganlari, keyin hali körilmagan tavsiyalar.
+  // Avval boşlab qöyilganlari, keyin haftaning maşhurlari, oxirida tayyor tavsiyalar.
   const videos = useMemo<Video[]>(() => {
     const unfinished = history.filter((v) => !isFinished(v)).slice(0, 5);
     const seen = new Set(history.map((v) => v.id));
-    const fresh = PICKS.filter((v) => !seen.has(v.id));
+    const top = new Set(popular.map((v) => v.id));
+    const fresh = [...popular, ...PICKS.filter((v) => !top.has(v.id))].filter((v) => !seen.has(v.id));
     const all = [...unfinished.map((v) => ({ ...v, note: restLabel(v) })), ...fresh];
     return all.length ? all : PICKS;
-  }, [history]);
+  }, [history, popular]);
 
   const cover = width - EDGE * 2 - 24;
   const step = cover + GAP;
@@ -104,7 +116,8 @@ function Home() {
         scrollEventThrottle={32}
         onScroll={(e) => {
           const next = Math.round(e.nativeEvent.contentOffset.x / step);
-          setActive(Math.max(0, Math.min(videos.length - 1, next)));
+          activeRef.current = Math.max(0, Math.min(videos.length - 1, next));
+          setActive(activeRef.current);
         }}
         renderItem={({ item, index: i }) => (
           <Cover

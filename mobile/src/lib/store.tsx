@@ -14,6 +14,7 @@ import { AppState } from "react-native";
 import { getMe, type Me } from "./api";
 import * as auth from "./auth";
 import { getHistory, loadHistory, subscribeHistory } from "./history";
+import { loadPopular } from "./popular";
 
 export type Voice = "edge-male" | "edge-female" | "voicelab-male" | "voicelab-female";
 
@@ -96,6 +97,7 @@ export function StoreProvider({ children }: { children: ReactNode }) {
         AsyncStorage.getItem(ORIGINAL_KEY).catch(() => null),
         auth.hasSession(),
         loadHistory(),
+        loadPopular(),
       ]);
       try {
         const saved = JSON.parse(rawSettings || "{}").selectedVoice;
