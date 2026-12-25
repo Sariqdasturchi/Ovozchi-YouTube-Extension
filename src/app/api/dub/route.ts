@@ -18,6 +18,7 @@ import {
   type CachedDub,
 } from "@/lib/cache/dub-cache";
 import { recordDubUsage } from "@/lib/analytics/dub-usage";
+import { recordListener } from "@/lib/popular";
 import {
   consumeQuota,
   getQuotaStatus,
@@ -459,6 +460,11 @@ export async function POST(request: NextRequest) {
           failedSegments: failedCount,
         }).catch((err) => {
           console.warn("[ovozchi-dub] usage write failed:", err);
+        })
+      );
+      after(() =>
+        recordListener(videoId, identity.subject).catch((err) => {
+          console.warn("[ovozchi-dub] listener write failed:", err);
         })
       );
     }

@@ -108,3 +108,29 @@ export async function getUserFromAccessToken(
   userCache.set(accessToken, { user, until: now + USER_CACHE_MS });
   return user;
 }
+
+/**
+ * Deletes the account for good. supabase/hisob-ochirish.sql does the rest in
+ * the same transaction: paid orders stay without the user, unpaid orders and
+ * daily usage go. Without that file the orders would be lost, so check first.
+ */
+export async function deleteUserAccount(userId: string, accessToken: string): Promise<void> {
+  const config = getSupabaseServerConfig();
+  if (!config) throw new Error("Supabase is not configured");
+  if ((await supabaseRpc<boolean>("ovozchi_account_delete_ready", {})) !== true) {
+    throw new Error("supabase/hisob-ochirish.sql has not been run");
+  }
+  const res = await fetch(`${config.url}/auth/v1/admin/users/${encodeURIComponent(userId)}`, {
+    method: "DELETE",
+    headers: serviceHeaders(config.key),
+    body: JSON.stringify({ should_soft_delete: false }),
+    signal: AbortSignal.timeout(REQUEST_TIMEOUT_MS * 2),
+    cache: "no-store",
+  });
+  // 404: already deleted, e.g. the first answer was lost on the way.
+  if (!res.ok && res.status !== 404) {
+    const text = await res.text().catch(() => "");
+    throw new Error(`user delete failed (${res.status}): ${text.slice(0, 200)}`);
+  }
+  userCache.delete(accessToken);
+}

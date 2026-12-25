@@ -10,7 +10,7 @@ export const metadata: Metadata = {
 
 export default function PrivacyPage() {
   return (
-    <LegalPage title="Maxfiylik siyosati" updated="2026-yil 22-dekabr">
+    <LegalPage title="Maxfiylik siyosati" updated="2026-yil 25-dekabr">
       <p>
         Ovozchi faqat siz YouTube pleyeridagi <strong>Ovozchi</strong> tugmasini
         bosganingizda işlaydi. Quyida qaysi ma’lumot nima uçun kerakligi va
@@ -46,6 +46,12 @@ export default function PrivacyPage() {
         </li>
         <li>
           Anonim statistika yuritamiz: video ID, ovoz turi va jumlalar soni.
+        </li>
+        <li>
+          Haftaning köp tinglangan videolarini aniqlaş uçun har bir videoni neça
+          kişi tinglaganini sanaymiz. Kim tinglagani yozilmaydi: örniga har bir
+          videoda boşqaça böladigan xeş saqlanadi va u bir haftadan keyin
+          öçiriladi.
         </li>
         <li>
           Saytga taşriflar cookie işlatmaydigan Vercel Analytics orqali
@@ -135,8 +141,10 @@ export default function PrivacyPage() {
 
       <h2>7. Ma’lumotni öçiriş va savollar</h2>
       <p>
-        Hisobingiz va unga boğlangan ma’lumotlarni öçiriş uçun kirgan
-        e-poçtangizdan bizga yozing.
+        Telefon ilovasida: Profil → «Hisobni öçiriş». Ilovasiz öçiriş yöli{" "}
+        <a href="/hisobni-ochirish">bu sahifada</a> yozilgan. Tölangan
+        buyurtmalarning tarifi, summasi va sanasi daromad hisobi uçun ismsiz
+        saqlanadi. Savollar uçun:
       </p>
       <ContactList />
 
@@ -154,7 +162,10 @@ export default function PrivacyPage() {
           twice. These records are not linked to a user, device or IP address. A
           random install ID and a hashed IP address are stored with daily usage
           to apply limits. We also keep anonymous usage counts (video ID, voice,
-          number of sentences).
+          number of sentences). To find the most listened videos of the week we
+          count listeners per video using a hash that is different for every
+          video, so it does not show who listened or what else they watched.
+          These hashes are deleted once they are older than a week.
         </p>
         <p>
           If the user signs in with Google, we store their email address, Google
@@ -169,7 +180,9 @@ export default function PrivacyPage() {
           Supabase (database and sign-in), Vercel (hosting and cookieless
           analytics) and Telegram (payment bot). We do not collect browsing
           history, passwords or cookies, and we never sell user data. To delete
-          your account data, contact us using the details above.
+          your account data, use Profile → «Hisobni öçiriş» in the mobile app or
+          see <a href="/hisobni-ochirish">the account deletion page</a>. The plan,
+          amount and dates of paid orders are kept without your identity.
         </p>
       </section>
     </LegalPage>
