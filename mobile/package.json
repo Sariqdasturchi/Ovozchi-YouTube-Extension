@@ -1,0 +1,31 @@
+{
+  "name": "ovozchi-mobile",
+  "version": "1.0.0",
+  "main": "index.ts",
+  "dependencies": {
+    "@expo-google-fonts/nunito": "^0.4.2",
+    "@react-native-async-storage/async-storage": "2.2.0",
+    "expo": "~58.1.5",
+    "expo-crypto": "~58.0.9",
+    "expo-font": "~58.0.12",
+    "expo-status-bar": "~58.0.6",
+    "react": "19.3.0",
+    "react-native": "0.88.2",
+    "react-native-safe-area-context": "~5.11.1",
+    "react-native-webview": "14.0.1"
+  },
+  "devDependencies": {
+    "@types/react": "~19.3.0",
+    "typescript": "~6.0.3"
+  },
+  "scripts": {
+    "build:injected": "node scripts/build-injected.mjs",
+    "prestart": "npm run build:injected",
+    "start": "expo start",
+    "android": "npm run build:injected && expo start --android",
+    "ios": "npm run build:injected && expo start --ios",
+    "typecheck": "npm run build:injected && tsc --noEmit",
+    "lint": "expo lint"
+  },
+  "private": true
+}
