@@ -28,8 +28,11 @@ ovozda aytib beradi, gap so'zma-so'z ekranda chiqadi.
 Supabase → Authentication → URL Configuration → Redirect URLs ro'yxatida
 ilovaning qaytish manzili bo'lishi kerak:
 
-- tayyor ilova: `ovozchi://auth`
-- Expo Go: `exp://<kompyuter manzili>:<port>/--/auth`
+- `ovozchi://auth` (iPhone'da Expo Go ham, tayyor ilova ham shuni ishlatadi)
+
+Expo Go'ning `exp://192.168…` manzilini qo'shish foyda bermaydi: Supabase IP
+manzilni (127.0.0.1 dan tashqari) ro'yxatda bo'lsa ham rad etadi. Shuning uchun
+Android'dagi Expo Go'da Google orqali kirish ishlamaydi, tayyor ilova kerak.
 
 ## Tekshirish
 

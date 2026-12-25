@@ -5,6 +5,7 @@ import * as Crypto from "expo-crypto";
 import * as Linking from "expo-linking";
 import * as SecureStore from "expo-secure-store";
 import * as WebBrowser from "expo-web-browser";
+import { Platform } from "react-native";
 import { API_BASE } from "./config";
 
 const SESSION_KEY = "ovozchi.session";
@@ -139,8 +140,16 @@ export async function hasSession(): Promise<boolean> {
   return (await readSession()) !== null;
 }
 
-/** Supabase'dagi "Redirect URLs" röyxatida şu manzil bölişi kerak. */
+/**
+ * Supabase'dagi "Redirect URLs" röyxatida `ovozchi://auth` bölişi kerak.
+ *
+ * iPhone'da kiriş oynasi (ASWebAuthenticationSession) qaytişni sxema böyiça özi
+ * uşlaydi, şuning uçun bu manzil Expo Go içida ham işlaydi. Expo Go'ning
+ * `exp://192.168…` manzili yaramaydi: Supabase IP manzilni (127.0.0.1 dan
+ * taşqari) röyxatda bölsa ham rad etib, saytga yuboradi.
+ */
 export function getRedirectUrl(): string {
+  if (Platform.OS === "ios") return "ovozchi://auth";
   return Linking.createURL("auth");
 }
 
