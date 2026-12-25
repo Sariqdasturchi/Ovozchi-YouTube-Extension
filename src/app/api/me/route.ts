@@ -64,7 +64,7 @@ export async function DELETE(request: NextRequest) {
     if (!token || !user) {
       throw new ApiError("BAD_REQUEST", "Hisobni öçiriş uçun qaytadan kiring.", 401);
     }
-    await deleteUserAccount(user.id, token).catch((err) => {
+    const result = await deleteUserAccount(user.id, token).catch((err) => {
       console.error("[ovozchi-account] delete failed:", err);
       throw new ApiError(
         "UPSTREAM_ERROR",
@@ -72,6 +72,13 @@ export async function DELETE(request: NextRequest) {
         502
       );
     });
+    if (result === "payment_pending") {
+      throw new ApiError(
+        "PAYMENT_PENDING",
+        "Töloviz hali tekşirilmoqda. Tasdiqlangandan keyin hisobni öçiring.",
+        409
+      );
+    }
     return NextResponse.json(
       { ok: true },
       { headers: { ...corsHeaders(request, "GET, OPTIONS"), "Cache-Control": "no-store" } }
