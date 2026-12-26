@@ -57,6 +57,9 @@ export function SiteFooter() {
             <Link href="/#qanday-ishlaydi" className={LINK}>
               Qanday işlaydi
             </Link>
+            <Link href="/ilova" className={LINK}>
+              Android ilova
+            </Link>
             <Link href="/narxlar" className={LINK}>
               Narxlar
             </Link>

@@ -10,6 +10,12 @@ export default function sitemap(): MetadataRoute.Sitemap {
       priority: 1,
     },
     {
+      url: `${SITE_URL}/ilova`,
+      lastModified: "2026-12-26",
+      changeFrequency: "weekly",
+      priority: 0.9,
+    },
+    {
       url: `${SITE_URL}/narxlar`,
       lastModified: "2026-12-22",
       changeFrequency: "monthly",

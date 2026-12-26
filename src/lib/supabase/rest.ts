@@ -43,6 +43,22 @@ export async function supabaseRpc<T>(
   return (await res.json()) as T;
 }
 
+/** Reads rows; `query` is a PostgREST query string. */
+export async function supabaseSelect<T>(table: string, query: string): Promise<T[]> {
+  const config = getSupabaseServerConfig();
+  if (!config) throw new Error("Supabase is not configured");
+  const res = await fetch(`${config.url}/rest/v1/${table}?${query}`, {
+    headers: serviceHeaders(config.key),
+    signal: AbortSignal.timeout(REQUEST_TIMEOUT_MS),
+    cache: "no-store",
+  });
+  if (!res.ok) {
+    const text = await res.text().catch(() => "");
+    throw new Error(`select ${table} failed (${res.status}): ${text.slice(0, 200)}`);
+  }
+  return (await res.json()) as T[];
+}
+
 /** Inserts one row; returns nothing. */
 export async function supabaseInsert(
   table: string,

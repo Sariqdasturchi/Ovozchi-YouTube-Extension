@@ -1,15 +1,17 @@
-import { Send } from "lucide-react";
+import Link from "next/link";
+import { Download, Send } from "lucide-react";
 import { SendToDesktopButton } from "@/components/landing/send-to-desktop";
 import { TelegramLink } from "@/components/site/telegram-link";
+import { APP_PAGE } from "@/lib/android-app";
 import { INSTALL_HREF, IS_STORE_LIVE } from "@/lib/constants";
 import { START_COMPUTER, botLink } from "@/lib/telegram/bot-link";
 
 /**
- * Telefonda kengaytma o'rnatib bo'lmaydi: tugma Telegram botni ochadi,
+ * iPhone'da kengaytma o'rnatib bo'lmaydi: tugma Telegram botni ochadi,
  * bot havolani yuboradi va u kompyuterdagi Telegram'da ham ko'rinadi.
  * Bot sozlanmagan bo'lsa, havolani yuborish oynasi ochiladi.
  */
-export function PhoneButton({ className }: { className: string }) {
+export function TelegramButton({ className }: { className: string }) {
   const href = botLink(START_COMPUTER);
   if (!href) {
     return (
@@ -27,7 +29,20 @@ export function PhoneButton({ className }: { className: string }) {
   );
 }
 
-/** Kompyuterda do'konni, telefonda Telegram botni ochadi. */
+/** Telefondagi asosiy tugma: Android'da ilova sahifasi, iPhone'da Telegram bot. */
+export function PhoneButton({ className }: { className: string }) {
+  return (
+    <>
+      <Link href={APP_PAGE} className={`${className} gap-3 not-android:hidden`}>
+        <Download className="size-[22px] shrink-0" aria-hidden="true" />
+        Android ilovani oliş
+      </Link>
+      <TelegramButton className={`${className} android:hidden`} />
+    </>
+  );
+}
+
+/** Kompyuterda do'konni, telefonda PhoneButton'ni ko'rsatadi. */
 export function InstallButton({
   className,
   children,
