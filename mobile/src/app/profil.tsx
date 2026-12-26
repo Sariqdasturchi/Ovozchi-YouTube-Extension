@@ -4,7 +4,7 @@ import { useCallback, useState } from "react";
 import { Alert, Linking, Pressable, ScrollView, View } from "react-native";
 import { useSafeAreaInsets } from "react-native-safe-area-context";
 import { getMinutesBotLink } from "../lib/api";
-import { DEFAULTS, LINKS } from "../lib/config";
+import { DEFAULTS, IS_PLAY, LINKS } from "../lib/config";
 import { minutesLeft, useStore } from "../lib/store";
 import { Button, T, Title, TopBar } from "../ui/kit";
 import { C, EDGE } from "../ui/theme";
@@ -135,12 +135,12 @@ export default function Profile() {
         <View style={{ marginTop: 24, marginBottom: 20 }}>
           <Item label="Körganlarim" onPress={() => router.push("/tarix")} />
           <Item label="Ovoz" onPress={() => router.push("/ovoz")} />
-          {premium ? (
+          {IS_PLAY ? null : premium ? (
             <Item label="Daqiqa qöşiş" onPress={buyMinutes} />
           ) : (
             <Item label="Premium" onPress={() => router.push("/premium")} />
           )}
-          <Item label="Yordam" onPress={() => Linking.openURL(LINKS.help).catch(() => {})} />
+          <Item label="Yordam" onPress={() => Linking.openURL(LINKS.help).catch(() => setError(`Bizga yozing: ${LINKS.help.replace("mailto:", "")}`))} />
         </View>
 
         <View style={{ flex: 1, justifyContent: "flex-end" }}>
@@ -182,12 +182,13 @@ export default function Profile() {
           )}
           <View style={{ flexDirection: "row", gap: 20 }}>
             {[
-              ["Maxfiylik", LINKS.privacy],
-              ["Oferta", LINKS.terms],
-            ].map(([label, url]) => (
+              { label: "Maxfiylik", open: () => (IS_PLAY ? router.push("/maxfiylik") : page(LINKS.privacy)) },
+              // Ofertada narxlar bor.
+              ...(IS_PLAY ? [] : [{ label: "Oferta", open: () => page(LINKS.terms) }]),
+            ].map(({ label, open }) => (
               <Pressable
                 key={label}
-                onPress={() => page(url)}
+                onPress={open}
                 accessibilityRole="link"
                 style={{ height: 44, justifyContent: "center" }}
               >

@@ -1,7 +1,14 @@
 export const API_BASE = "https://ovozchi.uz";
 
+/**
+ * Google Play uçun yiğilgan ilova (eas.json dagi "production"). Play qoidasiga
+ * köra unda narx, tölov va tölovga olib boradigan havola bölmaydi.
+ */
+export const IS_PLAY = process.env.EXPO_PUBLIC_STORE === "play";
+
 export const LINKS = {
-  help: "https://t.me/ovozchiuz",
+  // Telegram kanalda narx va APK bor: Play ilovasida yordam poçta orqali.
+  help: IS_PLAY ? "mailto:sukhrobbozorov6@gmail.com" : "https://t.me/ovozchiuz",
   privacy: "https://ovozchi.uz/privacy",
   terms: "https://ovozchi.uz/oferta",
 } as const;

@@ -25,6 +25,7 @@ import Svg, { Defs, LinearGradient, Rect, Stop } from "react-native-svg";
 import { WebView, type WebViewMessageEvent } from "react-native-webview";
 import { AFTER_LOAD, BEFORE_LOAD } from "../injected/generated";
 import { handleExtensionMessage } from "../lib/api";
+import { IS_PLAY } from "../lib/config";
 import { findWatched, isFinished, remember } from "../lib/history";
 import { allowedVoice, ORIGINALS, useStore, voiceName } from "../lib/store";
 import { clock, fetchVideo } from "../lib/youtube";
@@ -93,6 +94,7 @@ function Player({ id, title: givenTitle, note }: { id: string; title: string; no
   const wide = width > height;
   const { voice, original, setOriginal, me, refreshMe } = useStore();
   const spokenVoice = allowedVoice(voice, me);
+  const noOffer = IS_PLAY || me?.plan === "premium";
 
   const web = useRef<WebView>(null);
   const [attempt, setAttempt] = useState(0);
@@ -470,6 +472,8 @@ function Player({ id, title: givenTitle, note }: { id: string; title: string; no
           setSupportMultipleWindows={false}
           onShouldStartLoadWithRequest={(req: { url: string; isTopFrame?: boolean }) => {
             if (req.isTopFrame === false || isInside(req.url)) return true;
+            // Limit tugmasi saytdagi narxlarni oçadi: Play ilovasida oçilmaydi.
+            if (IS_PLAY && /^https?:\/\/(www\.)?ovozchi\.uz/.test(req.url)) return false;
             if (/^https?:/.test(req.url)) Linking.openURL(req.url).catch(() => {});
             return false;
           }}
@@ -619,15 +623,17 @@ function Player({ id, title: givenTitle, note }: { id: string; title: string; no
       {trouble === "limit" && (
         <Message
           picture="limit"
-          title={me?.plan === "premium" ? "Daqiqalar tugadi" : "Bugunga yetdi"}
+          title={me?.plan === "premium" ? "Daqiqalar tugadi" : IS_PLAY ? "Bugungi daqiqalar tugadi" : "Bugunga yetdi"}
           text={
             me?.plan === "premium"
-              ? limitText || "Daqiqalar yangilangaç, davom etasiz."
-              : `${Math.round((me?.edgeDailyLimitSec ?? 1800) / 60)} daqiqa tugadi. Ertaga yana şunça bepul.`
+              ? (!IS_PLAY && limitText) || "Daqiqalar yangilangaç, davom etasiz."
+              : IS_PLAY
+                ? `Ertaga yana ${Math.round((me?.edgeDailyLimitSec ?? 1800) / 60)} daqiqa tinglaysiz.`
+                : `${Math.round((me?.edgeDailyLimitSec ?? 1800) / 60)} daqiqa tugadi. Ertaga yana şunça bepul.`
           }
-          main={me?.plan === "premium" ? "Asl ovozda köriş" : "Premium oliş"}
-          onMain={me?.plan === "premium" ? watchOriginal : () => router.push("/premium")}
-          alt={me?.plan === "premium" ? "Boş sahifa" : "Ertaga qaytaman"}
+          main={noOffer ? "Asl ovozda köriş" : "Premium oliş"}
+          onMain={noOffer ? watchOriginal : () => router.push("/premium")}
+          alt={noOffer ? "Boş sahifa" : "Ertaga qaytaman"}
           onAlt={leave}
           onBack={leave}
         />

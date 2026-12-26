@@ -13,6 +13,7 @@ import Animated, {
 } from "react-native-reanimated";
 import { useSafeAreaInsets } from "react-native-safe-area-context";
 import { getVoiceHealth } from "../lib/api";
+import { IS_PLAY } from "../lib/config";
 import { allowedVoice, canUseNatural, isNatural, useStore, type Voice } from "../lib/store";
 import { Button, T, Title, TopBar } from "../ui/kit";
 import { C, EDGE } from "../ui/theme";
@@ -98,14 +99,17 @@ function Column({
 export default function VoiceScreen() {
   const insets = useSafeAreaInsets();
   const { voice, setVoice, me } = useStore();
-  const [column, setColumn] = useState(() => columnOf(allowedVoice(voice, me)));
+  const [picked, setColumn] = useState(() => columnOf(allowedVoice(voice, me)));
   const [female, setFemale] = useState(voice === "voicelab-female");
   const [naturalDown, setNaturalDown] = useState(false);
+  const open = canUseNatural(me);
+  // Play ilovasida Premium taklif qilinmaydi: yopiq ovoz körsatilmaydi.
+  const noNatural = IS_PLAY && !open;
+  const column = noNatural && picked === 2 ? 0 : picked;
   const [full, setFull] = useState(0);
   const player = useAudioPlayer(COLUMNS[column].source, { updateInterval: 90 });
   const status = useAudioPlayerStatus(player);
   const [touched, setTouched] = useState(false);
-  const open = canUseNatural(me);
 
   useEffect(() => {
     setAudioModeAsync({ playsInSilentMode: true }).catch(() => {});
@@ -176,7 +180,7 @@ export default function VoiceScreen() {
         style={styles.columns}
       >
         {full > 0 &&
-          COLUMNS.map((c, i) => (
+          COLUMNS.slice(0, noNatural ? 2 : 3).map((c, i) => (
             <Column
               key={c.name}
               name={c.name}

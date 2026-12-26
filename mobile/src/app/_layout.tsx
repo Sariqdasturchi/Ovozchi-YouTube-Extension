@@ -10,6 +10,7 @@ import { StatusBar } from "expo-status-bar";
 import { useEffect } from "react";
 import { View } from "react-native";
 import { SafeAreaProvider } from "react-native-safe-area-context";
+import { IS_PLAY } from "../lib/config";
 import { StoreProvider, useStore } from "../lib/store";
 import { Message } from "../ui/message";
 import { C } from "../ui/theme";
@@ -70,9 +71,13 @@ function Screens() {
       />
       <Stack.Screen name="profil" />
       <Stack.Screen name="tarix" />
-      <Stack.Screen name="premium" options={{ animation: "slide_from_bottom" }} />
-      <Stack.Screen name="tolov" />
-      <Stack.Screen name="tayyor" options={{ animation: "fade", gestureEnabled: false }} />
+      <Stack.Screen name="maxfiylik" />
+      {/* Play ilovasida bu sahifalar ovozchi:// havolasi bilan ham oçilmaydi. */}
+      <Stack.Protected guard={!IS_PLAY}>
+        <Stack.Screen name="premium" options={{ animation: "slide_from_bottom" }} />
+        <Stack.Screen name="tolov" />
+        <Stack.Screen name="tayyor" options={{ animation: "fade", gestureEnabled: false }} />
+      </Stack.Protected>
       <Stack.Screen name="auth" options={{ animation: "none" }} />
     </Stack>
   );
