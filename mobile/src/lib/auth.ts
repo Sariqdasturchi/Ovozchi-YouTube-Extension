@@ -3,7 +3,6 @@
 // böladi va uni faqat şu ilova tokenga almaştira oladi.
 import Constants, { ExecutionEnvironment } from "expo-constants";
 import * as Crypto from "expo-crypto";
-import * as Linking from "expo-linking";
 import * as SecureStore from "expo-secure-store";
 import * as WebBrowser from "expo-web-browser";
 import { Platform } from "react-native";
@@ -149,11 +148,11 @@ export async function hasSession(): Promise<boolean> {
  * iPhone'da kiriş oynasi (ASWebAuthenticationSession) qaytişni sxema böyiça özi
  * uşlaydi, şuning uçun bu manzil Expo Go içida ham işlaydi. Expo Go'ning
  * `exp://192.168…` manzili yaramaydi: Supabase IP manzilni (127.0.0.1 dan
- * taşqari) röyxatda bölsa ham rad etib, saytga yuboradi.
+ * taşqari) röyxatda bölsa ham rad etib, saytga yuboradi. Android'da örnatilgan
+ * ilova şu manzilni özi oçadi (app.json dagi `scheme`).
  */
 export function getRedirectUrl(): string {
-  if (Platform.OS === "ios") return "ovozchi://auth";
-  return Linking.createURL("auth");
+  return "ovozchi://auth";
 }
 
 /** Android'dagi Expo Go'ga Google'dan qaytib bölmaydi (getRedirectUrl izohiga qarang). */
