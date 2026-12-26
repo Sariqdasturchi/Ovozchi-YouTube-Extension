@@ -61,6 +61,12 @@
       ],
       "expo-asset"
     ],
-    "scheme": "ovozchi"
+    "scheme": "ovozchi",
+    "extra": {
+      "eas": {
+        "projectId": "a0cd571d-c2dc-4989-af3b-5a8f4b4621e7"
+      }
+    },
+    "owner": "sariqdasturchi"
   }
 }
