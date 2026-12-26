@@ -23,6 +23,12 @@ import {
   tg,
   webhookSecret,
 } from "@/lib/telegram/admin-bot";
+import {
+  handleBroadcastCallback,
+  isBroadcastCallback,
+  startBroadcast,
+  takeBroadcastInput,
+} from "@/lib/telegram/broadcast";
 import { START_COMPUTER } from "@/lib/telegram/bot-link";
 import { markSeen, statsText } from "@/lib/telegram/bot-stats";
 import { markNoComputer, NO_PC, reminderStatsText } from "@/lib/telegram/reminder";
@@ -40,10 +46,14 @@ import { markNoComputer, NO_PC, reminderStatsText } from "@/lib/telegram/reminde
  *   rasm / fayl (chek)   -> adminga ✅/❌ tugmalari bilan yuboriladi
  * Admin (TELEGRAM_ADMIN_CHAT_ID):
  *   /stat                -> botdagi foydalanuvchilar va havola hisobi
+ *   /xabar               -> hammaga xabar: yozish, namuna, tasdiqlab yuborish
  *   ✅ / ❌              -> buyurtma tasdiqlanadi yoki rad etiladi, xaridorga xabar boradi
  *
  * Har so'rovda X-Telegram-Bot-Api-Secret-Token tekshiriladi.
  */
+
+/** /xabar yuborishi javobdan keyin (after) davom etadi. */
+export const maxDuration = 120;
 
 type Chat = { id?: number };
 type PhotoSize = { file_id: string; file_size?: number };
@@ -54,6 +64,7 @@ type Message = {
   from?: { id?: number; username?: string; first_name?: string };
   text?: string;
   caption?: string;
+  media_group_id?: string;
   photo?: PhotoSize[];
   document?: { file_id: string; mime_type?: string; file_name?: string };
 };
@@ -277,6 +288,7 @@ async function handleStart(chatId: number, param: string, isAdmin: boolean) {
       chatId,
       "Ovozchi tölov boti ulangan. Yangi çeklar şu yerga ✅/❌ tugmalari bilan keladi.\n" +
         "Foydalanuvçilar soni: /stat\n" +
+        "Hammaga xabar yuboriş: /xabar\n" +
         "Xaridor oqimini sinaş uçun: /start buy"
     );
     return;
@@ -438,6 +450,15 @@ export async function POST(request: NextRequest) {
 
   try {
     if (update.callback_query) {
+      if (isBroadcastCallback(update.callback_query.data)) {
+        const chat = update.callback_query.message?.chat?.id;
+        if (String(chat) === config.chatId) {
+          await handleBroadcastCallback(update.callback_query, Number(chat), after);
+        } else {
+          await tg("answerCallbackQuery", { callback_query_id: update.callback_query.id, text: "Ruxsat yöq." });
+        }
+        return NextResponse.json({ ok: true });
+      }
       const buy = (update.callback_query.data || "").match(/^buy:(\w+)$/);
       if (update.callback_query.data === NO_PC) await handleNoComputer(update.callback_query);
       else if (buy) await handleBuyChoice(update.callback_query, buy[1]);
@@ -456,6 +477,10 @@ export async function POST(request: NextRequest) {
 
     if (isAdmin && text === "/stat") {
       await say(chatId, (await statsText(config.chatId)) + (await reminderStatsText()));
+    } else if (isAdmin && text === "/xabar") {
+      await startBroadcast(chatId);
+    } else if (isAdmin && !text.startsWith("/") && (await takeBroadcastInput(chatId, msg))) {
+      // Hammaga boradigan xabar yoki uning tugmasi yozildi.
     } else if (wantsLink) {
       await sendComputerLink(chatId);
     } else if (msg.text?.startsWith("/start")) {
