@@ -25,6 +25,7 @@ import {
 } from "@/lib/telegram/admin-bot";
 import { START_COMPUTER } from "@/lib/telegram/bot-link";
 import { markSeen, statsText } from "@/lib/telegram/bot-stats";
+import { markNoComputer, NO_PC, reminderStatsText } from "@/lib/telegram/reminder";
 
 /**
  * Ovozchi boti (Telegram webhook): kompyuter uchun havola va to'lov.
@@ -107,6 +108,13 @@ async function sendComputerLink(chatId: number) {
     },
   });
   if (!sent.ok) console.error("[telegram] computer link:", sent.description);
+}
+
+/** Eslatmadagi "Kompyuterim yo'q" tugmasi. */
+async function handleNoComputer(q: CallbackQuery) {
+  const chatId = q.message?.chat?.id ?? q.from?.id;
+  if (chatId != null) await markNoComputer(chatId);
+  await tg("answerCallbackQuery", { callback_query_id: q.id, text: "Rahmat, yozib qöydik." });
 }
 
 const minutes = (seconds: number) => Math.round(seconds / 60);
@@ -431,7 +439,8 @@ export async function POST(request: NextRequest) {
   try {
     if (update.callback_query) {
       const buy = (update.callback_query.data || "").match(/^buy:(\w+)$/);
-      if (buy) await handleBuyChoice(update.callback_query, buy[1]);
+      if (update.callback_query.data === NO_PC) await handleNoComputer(update.callback_query);
+      else if (buy) await handleBuyChoice(update.callback_query, buy[1]);
       else await handleDecision(update.callback_query, config.chatId);
       return NextResponse.json({ ok: true });
     }
@@ -446,7 +455,7 @@ export async function POST(request: NextRequest) {
     if (!wantsLink) after(() => markSeen(chatId, false));
 
     if (isAdmin && text === "/stat") {
-      await say(chatId, await statsText(config.chatId));
+      await say(chatId, (await statsText(config.chatId)) + (await reminderStatsText()));
     } else if (wantsLink) {
       await sendComputerLink(chatId);
     } else if (msg.text?.startsWith("/start")) {
