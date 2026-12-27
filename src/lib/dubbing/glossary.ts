@@ -21,7 +21,7 @@ const KEEP_AS_IS_EXAMPLES = [
 
 /** Hamma mavzular uchun: qaysi so'z inglizcha qoladi, qaysi biri tarjima qilinadi. */
 function buildTermRule(): string {
-  return `ATAMALAR QOIDASI: soha mutaxassislari o'zbekcha gapirganda ham inglizcha aytadigan kasbiy atamalarni (IT, treyding, marketing, dizayn, biznes, sun'iy intellekt, o'yinlar va hokazo) TARJIMA QILMA, asl inglizcha yozilishida qoldir; gapning qolgan hammasi, ya'ni tushuntirish esa sof o'zbekcha bo'lsin. O'zbek tilida o'z atamasi bor sohalarda (tibbiyot, fizika, biologiya, tarix, geografiya, huquq, sport) o'zbekcha atamani ishlat: nuclear energy → yadro energiyasi, blood pressure → qon bosimi, gravity → tortishish kuchi. Oddiy so'zni hech qachon inglizcha qoldirma. Bitta atamani butun video davomida bir xil yoz.`;
+  return `ATAMALAR QOIDASI: asosiy qoida — hamma so'zni o'zbekchaga tarjima qil. Inglizcha faqat o'zbekcha muqobili yo'q yoki soha odamlari o'zbekcha gapirganda ham aynan inglizcha aytadigan kasbiy atama qoladi (landing page, conversion rate, machine learning, cash flow). O'zbekchada muqobili yoki o'zlashgan shakli bor so'zni inglizcha QOLDIRMA: ad → reklama, product → mahsulot, budget → byudjet, customer → mijoz, component → komponent, container → konteyner, terminal → terminal, log → log. Tibbiyot, fizika, biologiya, tarix, geografiya, huquq va sportda o'zbekcha atamani ishlat: nuclear energy → yadro energiyasi, blood pressure → qon bosimi. Bitta atamani butun video davomida bir xil yoz.`;
 }
 
 function buildItRule(): string {

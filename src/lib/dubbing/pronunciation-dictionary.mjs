@@ -4,6 +4,9 @@
 
 /** @type {Record<string, string>} */
 export const EXTRA_PRONUNCIATION = {
+  "cash flow": "kesh flou",
+  "click-through rate": "klik tru reyt",
+  "conversion rate": "konvershn reyt",
   // ── Dasturlash tillari ──────────────────────────────────────────
   "c++": "si plyus plyus",
   "c#": "si sharp",

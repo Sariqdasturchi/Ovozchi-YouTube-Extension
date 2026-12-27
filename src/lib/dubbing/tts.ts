@@ -131,7 +131,7 @@ export const EDGE_CHARS_PER_SECOND = 14;
 // Gapdan gapga tezlik sakramasligi uchun oraliq tor: eng sekin gap ham jonli
 // eshitiladi, sig'magan gapni esa tarjima qisqartiradi (translate.ts).
 const EDGE_MIN_RATE = 1.08;
-export const EDGE_MAX_RATE = 1.35;
+export const EDGE_MAX_RATE = 1.25;
 // Audio slotdan shuncha uzun bo'lsa ham kengaytma bemalol sig'diradi.
 export const FIT_TOLERANCE = 1.15;
 

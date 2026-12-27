@@ -102,6 +102,7 @@ ${glossaryBlock}${trading ? `\n- Bo'lakda "keep" ro'yxati bo'lsa, undagi har bir
 5. TALAFFUZ QOIDASI (matn ovozga aylantiriladi): o' va g' harflarini doim apostrof bilan yoz (o'zbek, to'g'ri), tutuq belgisini ham (ma'no, e'tibor). Kod parchalarini belgilarsiz, og'zaki aytiladigan qilib yoz: "const { firstName } = user" -> "const firstName teng user". Emoji ishlatma.
 6. Faqat JSON massiv qaytar: [{"index": 0, "textUz": "..."}]. Tarjimada inglizcha qolgan har bir atama uchun uning o'zbekcha o'qilishini "read" ga yoz (qisqartmalar va o'zbekcha so'zlar uchun kerak emas): {"index": 1, "textUz": "Bu yerda conversion rate muhim.", "read": {"conversion rate": "konvershn reyt"}}
 ${contextBlock ? `\n${contextBlock}\n` : ""}
+UZUNLIKNI TEKSHIR: har bir "textUz" o'z "maxChars" chegarasidan oshmasin. "Demak", "xo'sh", "shunday qilib" kabi to'ldiruvchi so'zlarni va takrorni tashla, gapni ixcham qur.
 Kirish bo'laklari:
 ${JSON.stringify(segmentPayload)}`;
 

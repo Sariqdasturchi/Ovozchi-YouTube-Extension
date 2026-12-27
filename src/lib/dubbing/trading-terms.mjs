@@ -103,6 +103,8 @@ const CONTEXT_TERMS = {
   sell: "sel",
   trade: "treyd",
   trader: "treyder",
+  seller: "seler",
+  buyer: "bayer",
   trading: "treyding",
   entry: "entri",
   setup: "setap",

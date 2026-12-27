@@ -370,7 +370,8 @@ export function pickReadings(raw, sourceText) {
     const reading = typeof value === "string" ? value.trim().toLowerCase() : "";
     if (!/^[a-z][a-z -]{2,39}$/.test(term) || term === "gap") continue;
     if (!/^[a-z][a-z' -]{1,59}$/.test(reading)) continue;
-    if (Object.hasOwn(PRONUNCIATION, term) || UZBEK_WORDS.has(term)) continue;
+    // Bizning lug'at to'liq qoplagan ibora ("buy side liquidity") modelga berilmaydi.
+    if (!/[a-z]/.test(term.replace(TERM_RE, "")) || UZBEK_WORDS.has(term)) continue;
     if (!new RegExp(`(?<![a-z])${escapeRegex(term)}(?:s|es)?(?![a-z])`).test(source)) continue;
     picked[term] = reading;
   }
