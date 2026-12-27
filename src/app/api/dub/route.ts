@@ -20,6 +20,11 @@ import {
 import { recordDubUsage } from "@/lib/analytics/dub-usage";
 import { recordListener } from "@/lib/popular";
 import {
+  findHeardLines,
+  heardLine,
+  rememberHeardLines,
+} from "@/lib/billing/heard";
+import {
   consumeQuota,
   getQuotaStatus,
   limitMessage,
@@ -270,14 +275,12 @@ export async function POST(request: NextRequest) {
       quota,
       isVoiceLabAvailable()
     );
-    if (!allowedVoice) {
-      throw new ApiError(
-        "LIMIT_REACHED",
-        limitMessage(quota),
-        402
-      );
+    const clientCaptions = parseClientCaptions(body.captions);
+    // Without minutes only sentences heard before can play; do not transcribe
+    // a video just to find that out.
+    if (!allowedVoice && !clientCaptions) {
+      throw new ApiError("LIMIT_REACHED", limitMessage(quota), 402);
     }
-    const voice: VoiceOption = allowedVoice;
     const translationContext = {
       before: cleanContextText(body.contextBefore, 400),
       after: cleanContextText(body.contextAfter, 300),
@@ -288,7 +291,6 @@ export async function POST(request: NextRequest) {
     let upcoming: CaptionSegment[];
     let hasMore: boolean;
 
-    const clientCaptions = parseClientCaptions(body.captions);
     if (clientCaptions) {
       // Captions read in the user's browser: used for this request only.
       const remaining = clientCaptions.filter((seg) => seg.end > currentTime + 0.15);
@@ -317,6 +319,45 @@ export async function POST(request: NextRequest) {
         },
         { headers: corsHeaders(request) }
       );
+    }
+
+    // Replaying a sentence this person already heard in the same voice is free,
+    // also when the minutes for that voice are used up.
+    const edgeVoice = edgeVoiceOf(requestedVoice);
+    const naturalReplay =
+      requestedVoice !== edgeVoice && quota.enforced && quota.plan === "premium";
+    const heard = await findHeardLines(
+      videoId,
+      identity.subject,
+      upcoming.flatMap((seg) => [
+        heardLine(edgeVoice, seg.text),
+        ...(naturalReplay ? [heardLine(requestedVoice, seg.text)] : []),
+      ])
+    );
+    const wasHeard = (v: VoiceOption, seg: CaptionSegment) =>
+      heard.has(heardLine(v, seg.text));
+
+    let voice: VoiceOption;
+    if (allowedVoice === requestedVoice) {
+      voice = allowedVoice;
+    } else {
+      const replayVoice = naturalReplay && wasHeard(requestedVoice, upcoming[0])
+        ? requestedVoice
+        : edgeVoice;
+      if (allowedVoice && replayVoice === edgeVoice) {
+        voice = allowedVoice;
+      } else {
+        // Serve only the sentences heard before; the next request decides again.
+        const firstNew = upcoming.findIndex((seg) => !wasHeard(replayVoice, seg));
+        if (firstNew === 0) {
+          throw new ApiError("LIMIT_REACHED", limitMessage(quota), 402);
+        }
+        if (firstNew > 0) {
+          upcoming = upcoming.slice(0, firstNew);
+          hasMore = true;
+        }
+        voice = replayVoice;
+      }
     }
 
     const lastSeg = upcoming[upcoming.length - 1];
@@ -435,7 +476,14 @@ export async function POST(request: NextRequest) {
     // Bill by video time of the dubbed sentences, split by the voice used.
     let spentEdge = 0;
     let spentNatural = 0;
+    const newlyHeard: number[] = [];
     for (const seg of dubbedSegments) {
+      const line = heardLine(
+        seg.provider === "voicelab" ? voice : edgeVoice,
+        seg.textOriginal
+      );
+      if (heard.has(line)) continue;
+      newlyHeard.push(line);
       const seconds = Math.min(
         MAX_BILLED_SECONDS_PER_SEGMENT,
         Math.max(0, seg.end - seg.start)
@@ -447,6 +495,10 @@ export async function POST(request: NextRequest) {
       after(() =>
         consumeQuota(identity, quota, { edgeSec: spentEdge, naturalSec: spentNatural })
       );
+    }
+
+    if (newlyHeard.length) {
+      after(() => rememberHeardLines(videoId, identity.subject, newlyHeard));
     }
 
     if (dubbedSegments.length) {
@@ -494,6 +546,10 @@ export async function POST(request: NextRequest) {
   } catch (err) {
     return handleRouteError(request, err);
   }
+}
+
+function edgeVoiceOf(voice: VoiceOption): VoiceOption {
+  return voice.endsWith("female") ? "edge-female" : "edge-male";
 }
 
 function cleanContextText(value: unknown, maxLength: number): string {

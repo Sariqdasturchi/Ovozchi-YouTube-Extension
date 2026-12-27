@@ -54,6 +54,11 @@ export default function PrivacyPage() {
           öçiriladi.
         </li>
         <li>
+          Qayta körgan gaplaringiz uçun daqiqa yeçmaslik maqsadida ularning
+          xeşini saqlaymiz. Matnning özi ham, video ID ham bu yozuvda turmaydi.
+          Video bir yil oçilmasa, yozuv öçiriladi.
+        </li>
+        <li>
           Saytga taşriflar cookie işlatmaydigan Vercel Analytics orqali
           hisoblanadi.
         </li>

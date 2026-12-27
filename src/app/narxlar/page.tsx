@@ -92,6 +92,10 @@ function faqItems(bonusOpen: boolean): FaqItem[] {
       a: "Faqat ovozlaştirilgan gaplar vaqti hisoblanadi. Jim joylar va siz körmagan qismlar hisobga kirmaydi.",
     },
     {
+      q: "Videoni qayta körsam, daqiqa yana ketadimi?",
+      a: "Yöq. Bir marta eşitgan gapingizni öşa ovozda qayta tinglasangiz, daqiqa sarflanmaydi. Ovozni almaştirsangiz yoki video subtitrsiz bölsa, daqiqa odatdagidek hisoblanadi.",
+    },
+    {
       q: `Oylik ${natural} daqiqa tabiiy ovoz tugasa nima böladi?`,
       a: `Dublyaj töxtamaydi, Sardor yoki Madina ovoziga ötadi. Bu oylik jami ${total} daqiqa içida davom etadi. Yana tabiiy ovoz kerak bölsa, botda qöşimça ${minutes(PRODUCTS.pack_30.extraNaturalSeconds)} yoki ${minutes(PRODUCTS.pack_100.extraNaturalSeconds)} daqiqa sotib olasiz.`,
     },
