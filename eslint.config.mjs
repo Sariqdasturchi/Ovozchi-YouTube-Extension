@@ -14,6 +14,8 @@ const eslintConfig = defineConfig([
     "next-env.d.ts",
     // Built extension output
     "dist/**",
+    // Phone app: its own packages and tsconfig
+    "mobile/**",
   ]),
 ]);
 
