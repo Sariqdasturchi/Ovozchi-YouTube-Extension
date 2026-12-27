@@ -25,7 +25,7 @@ export function PremiumPrice({
     <>
       <h3 className="relative text-2xl font-extrabold">Premium</h3>
       <div aria-live="polite" className="relative">
-        <p className="text-[clamp(44px,14vw,56px)] leading-none font-black tracking-[-0.035em] whitespace-nowrap md:text-[clamp(56px,5.8vw,84px)]">
+        <p className="text-[clamp(44px,14vw,56px)] leading-none font-black tracking-[-0.035em] whitespace-nowrap md:text-[clamp(52px,4.3vw,62px)]">
           {year ? yearly : (promo?.price ?? monthly)}
         </p>
         <p className="mt-2.5">

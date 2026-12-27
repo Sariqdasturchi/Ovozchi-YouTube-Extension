@@ -81,6 +81,15 @@ export const PROMO = {
   buyers: 100,
 } as const satisfies { productId: ProductId; priceUzs: number; buyers: number };
 
+/**
+ * NAMUNA: hali tasdiqlanmagan va serverda ishlamaydi, faqat kartada ko'rinadi.
+ * Pro yillik narxi va limitdan keyingi sharti kelishilmagan.
+ */
+export const PLANNED = {
+  bonus: { naturalMinutes: 100, buyers: 20, months: 3 },
+  pro: { priceUzs: 149_000, naturalMinutes: 200, totalMinutes: 800 },
+} as const;
+
 export function isProductId(value: unknown): value is ProductId {
   return typeof value === "string" && Object.hasOwn(PRODUCTS, value);
 }
