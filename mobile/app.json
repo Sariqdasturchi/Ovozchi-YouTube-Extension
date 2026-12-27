@@ -21,7 +21,7 @@
       },
       "predictiveBackGestureEnabled": false,
       "package": "uz.ovozchi.app",
-      "versionCode": 4,
+      "versionCode": 5,
       "blockedPermissions": [
         "android.permission.SYSTEM_ALERT_WINDOW",
         "android.permission.READ_EXTERNAL_STORAGE",
