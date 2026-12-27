@@ -174,13 +174,3 @@ export function isTradingSpeech(title, text) {
   const terms = findTradingTerms(text);
   return terms.length >= 2 || terms.some((t) => !WEAK_TOPIC_TERMS.has(t));
 }
-
-/**
- * Tarjimada saqlanmagan atamalar.
- * @param {string[]} terms findTradingTerms natijasi
- * @param {string} translated
- */
-export function missingTerms(terms, translated) {
-  const text = normalize(translated);
-  return terms.filter((term) => !text.includes(term));
-}

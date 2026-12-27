@@ -49,6 +49,48 @@ const CLIPS: Array<{ name: string; title: string; audio?: boolean; lines: Array<
     lines: [
       [5.0, "We call the useState hook inside the component and pass the initial value."],
       [5.2, "Then we deploy the Docker container and check the logs in the terminal."],
+      [5.4, "Open a pull request, ask for a code review and make sure every unit test passes."],
+    ],
+  },
+  {
+    name: "ai",
+    title: "Machine learning explained for beginners",
+    lines: [
+      [5.6, "Machine learning finds patterns in data, and deep learning does it with neural networks."],
+      [5.2, "Overfitting means the model memorized the examples instead of learning the rule."],
+      [4.8, "Fine-tuning is cheaper when you start with an open source model."],
+    ],
+  },
+  {
+    name: "biznes",
+    title: "How startups find their first customers",
+    lines: [
+      [5.2, "Before product-market fit, don't spend money on advertising or hiring."],
+      [5.4, "Watch your burn rate and cash flow every month, otherwise the company will die."],
+    ],
+  },
+  {
+    name: "dizayn",
+    title: "Figma tutorial for beginners",
+    lines: [
+      [5.0, "Draw a simple wireframe first, then turn on auto layout for the buttons."],
+      [4.8, "Choose a color that is easy to read on a dark background."],
+    ],
+  },
+  {
+    name: "oyin",
+    title: "Elden Ring walkthrough part 1",
+    lines: [
+      [5.0, "This boss fight is hard, so finish the side quest and upgrade your sword first."],
+      [4.4, "Watch the cooldown and run away when he raises his hand."],
+    ],
+  },
+  {
+    name: "sayohat",
+    title: "Three days in Istanbul",
+    lines: [
+      [5.0, "We crossed the bridge on foot and had tea with a view of the old city."],
+      [4.8, "The open market closes early, so come before noon if you want fresh fish."],
     ],
   },
 ];

@@ -17,7 +17,7 @@ import {
   getDubCacheStore,
   type CachedDub,
 } from "@/lib/cache/dub-cache";
-import { isTradingSpeech } from "@/lib/dubbing/trading-terms.mjs";
+import { detectDomain } from "@/lib/dubbing/domains.mjs";
 import { recordDubUsage } from "@/lib/analytics/dub-usage";
 import { recordListener } from "@/lib/popular";
 import {
@@ -54,8 +54,6 @@ const MAX_VIDEO_SECONDS = 12 * 60 * 60;
 const MAX_BILLED_SECONDS_PER_SEGMENT = 20;
 /** Dubbed speech may run this far into the pause after its sentence. */
 const MAX_PAUSE_USE_SECONDS = 1;
-/** Bump when the trading term rules or readings change. */
-const TRADING_CACHE_DOMAIN = "trading-1";
 
 interface DubRequestBody {
   videoId?: string;
@@ -374,7 +372,7 @@ export async function POST(request: NextRequest) {
       dubCacheKey(
         voice,
         text,
-        isTradingSpeech(videoTitle, text) ? TRADING_CACHE_DOMAIN : ""
+        detectDomain(videoTitle, text)?.key
       );
     const keys = upcoming.map((seg) => keyFor(seg.text));
     const cachedByKey = await cacheStore.getMany(keys).catch((err) => {

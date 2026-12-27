@@ -3,11 +3,8 @@ import { buildGlossaryPromptBlock } from "@/lib/dubbing/glossary";
 import type { CaptionSegment } from "@/lib/dubbing/captions";
 import { pickReadings } from "@/lib/dubbing/pronunciation.mjs";
 import { prepareUzbekSpeechText } from "@/lib/dubbing/speech-text.mjs";
-import {
-  findTradingTerms,
-  isTradingSpeech,
-  missingTerms,
-} from "@/lib/dubbing/trading-terms.mjs";
+import { detectDomain, missingTerms } from "@/lib/dubbing/domains.mjs";
+import { isTradingSpeech } from "@/lib/dubbing/trading-terms.mjs";
 import {
   EDGE_CHARS_PER_SECOND,
   EDGE_MAX_RATE,
@@ -76,9 +73,7 @@ export async function translateSegmentsToUzbek(
     // Edge ovozi ~14 belgi/soniya o'qiydi. IT atamalari ovoz oldidan uzunroq
     // yoziladi (JSX → "jey es eks"), shuning uchun zaxira qoldiramiz.
     const maxChars = Math.max(22, Math.round(durationSec * 12));
-    const keep = isTradingSpeech(videoTitle, s.text)
-      ? findTradingTerms(s.text)
-      : [];
+    const keep = detectDomain(videoTitle, s.text)?.terms ?? [];
     return {
       index,
       durationSec,
@@ -97,7 +92,11 @@ Muhim qoidalar:
 1. YouTube avtomatik subtitrlari (ASR) ko'pincha xato yoziladi (masalan, "next chase" -> "Next.js", "react books" -> "React hooks", "dock her" -> "Docker", "new clear energy" -> "nuclear energy"). Avval video sarlavhasi va kontekstdan kelib chiqib bu xatolarni ichingda to'g'rila, keyin to'g'ri ma'noni o'zbekchaga o'gir.
 2. SINXRONIZATSIYA QOIDASI: Har bir bo'lak uchun "durationSec" (soniya) va "maxChars" (maksimal belgi soni) berilgan. Tarjima "maxChars" belgidan oshmasin — ortiqcha kirish so'zlarisiz, lo'nda va jonli og'zaki o'zbekchada yoz, toki dublyaj ovozi video vaqtiga aniq sig'sin va orqada qolmasin.
 3. Odam va joy nomlarini, sanalar va raqamlarni aniq saqla. Nomlarni o'zbekchada qabul qilingan shaklda yoz (London, Xitoy, Tinch okeani). Matnda yo'q ma'lumot qo'shma.
-${glossaryBlock}${trading ? `\n- Bo'lakda "keep" ro'yxati bo'lsa, undagi har bir atama tarjimada aynan inglizcha yozilishi shart.` : ""}
+${glossaryBlock}${
+    segmentPayload.some((s) => s.keep)
+      ? `\n- Bo'lakda "keep" ro'yxati bo'lsa, undagi har bir atama tarjimada aynan inglizcha yozilishi shart.`
+      : ""
+  }
 4. Bo'laklar bitta uzluksiz nutqning ketma-ket qismlari. Har bir bo'lakni o'z ma'nosi doirasida, oldingi va keyingi nutq bilan mantiqan bog'lanadigan qilib tarjima qil. Boshqa bo'lak yoki kontekstdagi gaplarni qo'shib yuborma, so'zni defis bilan ikkiga bo'lma, har bir tarjima tugallangan so'zlar bilan tugasin. "maxChars" ga sig'dirish uchun gapni o'rtasidan KESMA, balki qisqaroq qilib qayta ifodala. Kontekstdagi gaplarni tarjimaga kiritma.
 5. TALAFFUZ QOIDASI (matn ovozga aylantiriladi): o' va g' harflarini doim apostrof bilan yoz (o'zbek, to'g'ri), tutuq belgisini ham (ma'no, e'tibor). Kod parchalarini belgilarsiz, og'zaki aytiladigan qilib yoz: "const { firstName } = user" -> "const firstName teng user". Emoji ishlatma.
 6. Faqat JSON massiv qaytar: [{"index": 0, "textUz": "..."}]. Tarjimada inglizcha qolgan har bir atama uchun uning o'zbekcha o'qilishini "read" ga yoz (qisqartmalar va o'zbekcha so'zlar uchun kerak emas): {"index": 1, "textUz": "Bu yerda conversion rate muhim.", "read": {"conversion rate": "konvershn reyt"}}
@@ -202,9 +201,10 @@ async function repairTranslations(
 ): Promise<void> {
   const problems = (index: number, textUz: string) => {
     const seg = segments[index];
-    const missing = isTradingSpeech(videoTitle, seg.text)
-      ? missingTerms(findTradingTerms(seg.text), textUz)
-      : [];
+    const missing = missingTerms(
+      detectDomain(videoTitle, seg.text)?.terms ?? [],
+      textUz
+    );
     const spoken = prepareUzbekSpeechText(
       textUz,
       "ascii",

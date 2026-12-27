@@ -5,6 +5,7 @@
 // Plain ESM JavaScript, so scripts/voice-samples.mjs can import it too.
 
 import { EXTRA_PRONUNCIATION } from "./pronunciation-dictionary.mjs";
+import { FIELD_PRONUNCIATION } from "./field-terms.mjs";
 import { TRADING_PRONUNCIATION } from "./trading-terms.mjs";
 
 /**
@@ -224,6 +225,7 @@ const BASE_PRONUNCIATION = {
  */
 export const PRONUNCIATION = Object.fromEntries(
   Object.entries({
+    ...FIELD_PRONUNCIATION,
     ...TRADING_PRONUNCIATION,
     ...EXTRA_PRONUNCIATION,
     ...BASE_PRONUNCIATION,
