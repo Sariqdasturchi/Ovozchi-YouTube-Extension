@@ -70,9 +70,10 @@ export async function translateSegmentsToUzbek(
 
   const segmentPayload = segments.map((s, index) => {
     const durationSec = Number(Math.max(1.2, slotSeconds(s)).toFixed(1));
-    // Edge ovozi ~14 belgi/soniya o'qiydi. IT atamalari ovoz oldidan uzunroq
-    // yoziladi (JSX → "jey es eks"), shuning uchun zaxira qoldiramiz.
-    const maxChars = Math.max(22, Math.round(durationSec * 12));
+    // Ovoz 15-17 belgi/soniya o'qiydi. Atamalar ovoz oldidan uzunroq yoziladi
+    // (JSX → "jey es eks"), treydingda ular ko'p, shuning uchun zaxira kattaroq.
+    const charsPerSecond = isTradingSpeech(videoTitle, s.text) ? 12 : 14;
+    const maxChars = Math.max(22, Math.round(durationSec * charsPerSecond));
     const keep = detectDomain(videoTitle, s.text)?.terms ?? [];
     return {
       index,
@@ -101,7 +102,7 @@ ${glossaryBlock}${
 5. TALAFFUZ QOIDASI (matn ovozga aylantiriladi): o' va g' harflarini doim apostrof bilan yoz (o'zbek, to'g'ri), tutuq belgisini ham (ma'no, e'tibor). Kod parchalarini belgilarsiz, og'zaki aytiladigan qilib yoz: "const { firstName } = user" -> "const firstName teng user". Emoji ishlatma.
 6. Faqat JSON massiv qaytar: [{"index": 0, "textUz": "..."}]. Tarjimada inglizcha qolgan har bir atama uchun uning o'zbekcha o'qilishini "read" ga yoz (qisqartmalar va o'zbekcha so'zlar uchun kerak emas): {"index": 1, "textUz": "Bu yerda conversion rate muhim.", "read": {"conversion rate": "konvershn reyt"}}
 ${contextBlock ? `\n${contextBlock}\n` : ""}
-UZUNLIKNI TEKSHIR: har bir "textUz" o'z "maxChars" chegarasidan oshmasin. "Demak", "xo'sh", "shunday qilib" kabi to'ldiruvchi so'zlarni va takrorni tashla, gapni ixcham qur.
+UZUNLIKNI TEKSHIR: har bir "textUz" o'z "maxChars" chegarasidan oshmasin. "Demak", "xo'sh", "shunday qilib" kabi to'ldiruvchi so'zlarni va takrorni tashla, gapni ixcham qur. Lekin ma'noni tashlama: asl gapdagi har bir harakat, shart va sabab tarjimada qolsin.
 Kirish bo'laklari:
 ${JSON.stringify(segmentPayload)}`;
 
