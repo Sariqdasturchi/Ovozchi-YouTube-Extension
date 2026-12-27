@@ -30,6 +30,11 @@ import {
   startBroadcast,
   takeBroadcastInput,
 } from "@/lib/telegram/broadcast";
+import {
+  handlePaymentsCallback,
+  isPaymentsCallback,
+  sendPaymentsList,
+} from "@/lib/telegram/payments-list";
 import { START_COMPUTER } from "@/lib/telegram/bot-link";
 import { markSeen, statsText } from "@/lib/telegram/bot-stats";
 import { markNoComputer, NO_PC, reminderStatsText } from "@/lib/telegram/reminder";
@@ -47,6 +52,7 @@ import { markNoComputer, NO_PC, reminderStatsText } from "@/lib/telegram/reminde
  *   rasm / fayl (chek)   -> adminga ✅/❌ tugmalari bilan yuboriladi
  * Admin (TELEGRAM_ADMIN_CHAT_ID):
  *   /stat                -> botdagi foydalanuvchilar va havola hisobi
+ *   /tolovlar            -> kim to'lagan, kim to'lamagan (Telegram profili bilan)
  *   /xabar               -> hammaga xabar: yozish, namuna, tasdiqlab yuborish
  *   ✅ / ❌              -> buyurtma tasdiqlanadi yoki rad etiladi, xaridorga xabar boradi
  *
@@ -298,6 +304,7 @@ async function handleStart(chatId: number, param: string, isAdmin: boolean) {
       chatId,
       "Ovozchi tölov boti ulangan. Yangi çeklar şu yerga ✅/❌ tugmalari bilan keladi.\n" +
         "Foydalanuvçilar soni: /stat\n" +
+        "Kim tölagan: /tolovlar\n" +
         "Hammaga xabar yuboriş: /xabar\n" +
         "Xaridor oqimini sinaş uçun: /start buy"
     );
@@ -460,9 +467,12 @@ export async function POST(request: NextRequest) {
 
   try {
     if (update.callback_query) {
-      if (isBroadcastCallback(update.callback_query.data)) {
+      const forPayments = isPaymentsCallback(update.callback_query.data);
+      if (forPayments || isBroadcastCallback(update.callback_query.data)) {
         const chat = update.callback_query.message?.chat?.id;
-        if (String(chat) === config.chatId) {
+        if (String(chat) === config.chatId && forPayments) {
+          await handlePaymentsCallback(update.callback_query, Number(chat));
+        } else if (String(chat) === config.chatId) {
           await handleBroadcastCallback(update.callback_query, Number(chat), after);
         } else {
           await tg("answerCallbackQuery", { callback_query_id: update.callback_query.id, text: "Ruxsat yöq." });
@@ -487,6 +497,8 @@ export async function POST(request: NextRequest) {
 
     if (isAdmin && text === "/stat") {
       await say(chatId, (await statsText(config.chatId)) + (await reminderStatsText()));
+    } else if (isAdmin && text === "/tolovlar") {
+      await sendPaymentsList(chatId);
     } else if (isAdmin && text === "/xabar") {
       await startBroadcast(chatId);
     } else if (isAdmin && !text.startsWith("/") && (await takeBroadcastInput(chatId, msg))) {
