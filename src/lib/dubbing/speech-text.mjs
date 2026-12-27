@@ -4,7 +4,7 @@
 //
 // Plain ESM JavaScript so scripts/voice-samples.mjs can import it too.
 
-import { applyPronunciation } from "./pronunciation.mjs";
+import { applyPronunciation, applyReadings } from "./pronunciation.mjs";
 
 /** @typedef {"ascii" | "modifier" | "cyrillic"} SpeechTextStyle */
 
@@ -136,11 +136,13 @@ function toCyrillic(text) {
 /**
  * @param {string} text translated Uzbek text
  * @param {SpeechTextStyle} [style]
+ * @param {Record<string, string>} [readings] lug'atda yo'q atamalarning o'qilishi
  * @returns {string}
  */
-export function prepareUzbekSpeechText(text, style = "ascii") {
+export function prepareUzbekSpeechText(text, style = "ascii", readings = {}) {
   let out = String(text || "").replace(APOSTROPHES, "'");
   out = romanCenturies(out);
+  out = applyReadings(out, readings);
   // IT atamalari: avval butun tokenlar (useState, Next.js, JSX), so'ng
   // camelCase bo'lingandan keyin qolgan so'zlar (first name, user).
   out = applyPronunciation(out);

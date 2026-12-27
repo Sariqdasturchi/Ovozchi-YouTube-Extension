@@ -127,11 +127,13 @@ async function synthesizeWithEdgeTts(
 
 // --- Ovozni video vaqtiga sig'dirish ---
 // Edge uz-UZ ovozi 1x tezlikda ~14 belgi/soniya o'qiydi.
-const EDGE_CHARS_PER_SECOND = 14;
-// Kengaytma o'zi yana 1.45x gacha tezlatadi; serverda shu oraliqda qolamiz.
-const EDGE_MAX_RATE = 1.6;
+export const EDGE_CHARS_PER_SECOND = 14;
+// Gapdan gapga tezlik sakramasligi uchun oraliq tor: eng sekin gap ham jonli
+// eshitiladi, sig'magan gapni esa tarjima qisqartiradi (translate.ts).
+const EDGE_MIN_RATE = 1.08;
+export const EDGE_MAX_RATE = 1.35;
 // Audio slotdan shuncha uzun bo'lsa ham kengaytma bemalol sig'diradi.
-const FIT_TOLERANCE = 1.15;
+export const FIT_TOLERANCE = 1.15;
 
 /** 48 kbit/s mono MP3 uchun audio davomiyligi (soniya). */
 function edgeMp3Seconds(dataUrl: string): number {
@@ -141,7 +143,7 @@ function edgeMp3Seconds(dataUrl: string): number {
 }
 
 function clampRate(rate: number): number {
-  return Math.min(EDGE_MAX_RATE, Math.max(1, rate));
+  return Math.min(EDGE_MAX_RATE, Math.max(EDGE_MIN_RATE, rate));
 }
 
 /**
@@ -155,7 +157,7 @@ async function synthesizeEdgeFitted(
   targetSeconds?: number
 ): Promise<string> {
   if (!targetSeconds || targetSeconds <= 0) {
-    return synthesizeWithEdgeTts(text, gender);
+    return synthesizeWithEdgeTts(text, gender, EDGE_MIN_RATE);
   }
   const estimated = text.length / EDGE_CHARS_PER_SECOND;
   let rate = clampRate(estimated / (targetSeconds * FIT_TOLERANCE));
@@ -232,12 +234,14 @@ export async function synthesizeUzbekSpeech(
   textUz: string,
   voice: VoiceOption = "edge-male",
   /** Video'dagi shu gap uchun ajratilgan vaqt (soniya), ma'lum bo'lsa. */
-  targetSeconds?: number
+  targetSeconds?: number,
+  /** Lug'atda yo'q inglizcha atamalarning o'qilishi. */
+  readings?: Record<string, string>
 ): Promise<SynthesizeResult> {
   const gender = voice.endsWith("female") ? "female" : "male";
   // Clean the text for speech: apostrophes, numbers, code symbols. VoiceLab's
   // spelling style is configurable until we pick the one that sounds best.
-  const edgeText = prepareUzbekSpeechText(textUz, "ascii") || textUz;
+  const edgeText = prepareUzbekSpeechText(textUz, "ascii", readings) || textUz;
 
   if (voice === "voicelab-male" || voice === "voicelab-female") {
     const apiKey = getVoiceLabKey();
@@ -247,7 +251,8 @@ export async function synthesizeUzbekSpeech(
           audioDataUrl: await synthesizeWithVoiceLab(
             prepareUzbekSpeechText(
               textUz,
-              parseSpeechTextStyle(process.env.VOICELAB_TEXT_STYLE)
+              parseSpeechTextStyle(process.env.VOICELAB_TEXT_STYLE),
+              readings
             ) || textUz,
             gender,
             apiKey

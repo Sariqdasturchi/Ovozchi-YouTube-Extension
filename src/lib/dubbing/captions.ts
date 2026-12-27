@@ -1,4 +1,6 @@
 export interface CaptionSegment {
+  /** Dublyaj ovozi shu vaqtgacha cho'zilishi mumkin (keyingi gapgacha bo'lgan pauza). */
+  slotEnd?: number;
   start: number;
   end: number;
   text: string;
