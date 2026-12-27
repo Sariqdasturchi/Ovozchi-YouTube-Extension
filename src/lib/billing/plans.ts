@@ -82,12 +82,20 @@ export const PROMO = {
 } as const satisfies { productId: ProductId; priceUzs: number; buyers: number };
 
 /**
- * NAMUNA: hali tasdiqlanmagan va serverda ishlamaydi, faqat kartada ko'rinadi.
- * Pro yillik narxi va limitdan keyingi sharti kelishilmagan.
+ * Birinchi Premium xaridorlarga ko'proq tabiiy ovoz. Soni va muddati
+ * supabase/tabiiy-bonus.sql da ham yozilgan, ikkalasini birga o'zgartiring.
  */
-export const PLANNED = {
-  bonus: { naturalMinutes: 100, buyers: 20, months: 3 },
-  pro: { priceUzs: 149_000, naturalMinutes: 200, totalMinutes: 800 },
+export const NATURAL_BONUS = {
+  monthlySeconds: 100 * 60,
+  buyers: 20,
+  months: 3,
+} as const;
+
+/** Pro hali sotilmaydi: faqat kartada ko'rinadi, PRODUCTS'da yo'q. */
+export const PRO = {
+  priceUzs: 149_000,
+  monthlyNaturalSeconds: 200 * 60,
+  monthlyTotalSeconds: 800 * 60,
 } as const;
 
 export function isProductId(value: unknown): value is ProductId {

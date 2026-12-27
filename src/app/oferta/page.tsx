@@ -1,7 +1,7 @@
 import type { Metadata } from "next";
 import Link from "next/link";
 import { ContactList, LegalPage } from "@/components/site/legal";
-import { LIMITS, PRODUCTS, PROMO, formatUzs, type ProductId } from "@/lib/billing/plans";
+import { LIMITS, NATURAL_BONUS, PRODUCTS, PROMO, formatUzs, type ProductId } from "@/lib/billing/plans";
 import { REFUND_RULE } from "@/lib/billing/refund";
 
 export const metadata: Metadata = {
@@ -23,7 +23,7 @@ function Price({ id }: { id: ProductId }) {
 
 export default function OfferPage() {
   return (
-    <LegalPage title="Ommaviy oferta" updated="2026-yil 24-dekabr">
+    <LegalPage title="Ommaviy oferta" updated="2026-yil 27-dekabr">
       <p>
         Bu hujjat Ovozchi xizmatidan foydalaniş va pullik tariflarni sotib oliş
         şartlarini belgilaydi. Tölov qilsangiz, şu şartlarga rozi bölgan
@@ -58,6 +58,12 @@ export default function OfferPage() {
           xaridor birinçi oy uçun{" "}
           <span className="whitespace-nowrap">{formatUzs(PROMO.priceUzs)}</span>
           ga oladi. Har kimga bir marta, keyingi oylar odatdagi narxda.
+        </li>
+        <li>
+          <strong>Tabiiy ovoz bonusi:</strong> birinçi {NATURAL_BONUS.buyers}{" "}
+          Premium xaridorga dastlabki {NATURAL_BONUS.months} oy tabiiy ovoz oyiga{" "}
+          {minutes(NATURAL_BONUS.monthlySeconds)} daqiqa beriladi. Oylik jami
+          daqiqa özgarmaydi. Obuna uzaytirilmasa, bonus ham töxtaydi.
         </li>
         <li>
           <strong>Qöşimça paketlar:</strong> 30 daqiqa{" "}

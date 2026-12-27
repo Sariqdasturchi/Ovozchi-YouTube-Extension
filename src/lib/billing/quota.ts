@@ -7,7 +7,7 @@ import {
   supabaseRpc,
 } from "@/lib/supabase/rest";
 import type { VoiceOption } from "@/lib/dubbing/tts";
-import { LIMITS } from "@/lib/billing/plans";
+import { LIMITS, NATURAL_BONUS } from "@/lib/billing/plans";
 
 /**
  * Who is asking, and how many minutes they have left.
@@ -97,6 +97,8 @@ interface StatusRow {
   /** Undefined until supabase/premium-79.sql has been run. */
   legacy_until?: string | null;
   month_used_seconds?: number;
+  /** Undefined until supabase/tabiiy-bonus.sql has been run. */
+  bonus_active?: boolean;
   natural_period_start: string | null;
   natural_used_seconds: number;
   extra_seconds: number;
@@ -155,9 +157,12 @@ export async function getQuotaStatus(identity: Identity): Promise<QuotaStatus> {
     const totalLeft = legacy
       ? Number.MAX_SAFE_INTEGER
       : Math.max(0, LIMITS.premiumMonthlyTotalSeconds - (row.month_used_seconds ?? 0));
+    const naturalLimit = row.bonus_active
+      ? NATURAL_BONUS.monthlySeconds
+      : LIMITS.premiumMonthlyNaturalSeconds;
     const monthlyLeft = Math.min(
       totalLeft,
-      Math.max(0, LIMITS.premiumMonthlyNaturalSeconds - row.natural_used_seconds)
+      Math.max(0, naturalLimit - row.natural_used_seconds)
     );
     const today = row.edge_today + row.natural_today;
     // After the monthly total Premium goes on with a small daily allowance.
@@ -185,7 +190,7 @@ export async function getQuotaStatus(identity: Identity): Promise<QuotaStatus> {
       email: identity.email,
       premiumUntil: row.premium_until,
       naturalRemainingSec: monthlyLeft + Math.max(0, row.extra_seconds),
-      naturalMonthlyLimitSec: LIMITS.premiumMonthlyNaturalSeconds,
+      naturalMonthlyLimitSec: naturalLimit,
       naturalMonthlyUsedSec: row.natural_used_seconds,
       extraSec: Math.max(0, row.extra_seconds),
       edgeRemainingTodaySec: Math.max(0, edge.left),

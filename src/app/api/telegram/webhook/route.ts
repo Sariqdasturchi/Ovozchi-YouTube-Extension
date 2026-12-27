@@ -4,12 +4,13 @@ import { supabaseRpc } from "@/lib/supabase/rest";
 import {
   CURRENT_TERMS,
   LIMITS,
+  NATURAL_BONUS,
   PRODUCTS,
   PROMO,
   isProductId,
   type ProductId,
 } from "@/lib/billing/plans";
-import { isPromoOpen, priceFor, productPrice } from "@/lib/billing/price";
+import { isBonusOpen, isPromoOpen, priceFor, productPrice } from "@/lib/billing/price";
 import { INSTALL_HREF } from "@/lib/constants";
 import {
   formatSum,
@@ -131,18 +132,24 @@ async function handleNoComputer(q: CallbackQuery) {
 const minutes = (seconds: number) => Math.round(seconds / 60);
 
 /** Tarif tugmalari ustidagi shartlar: xaridor nimaga to'layotganini ko'rsin. */
-function tariffTerms(promoOpen: boolean): string {
+function tariffTerms(promoOpen: boolean, bonusOpen: boolean): string {
   const after = LIMITS.premiumAfterCapDailySeconds
     ? ` Tugasa, kuniga ${minutes(LIMITS.premiumAfterCapDailySeconds)} daqiqadan davom etadi.`
     : "";
   const lines = [
     `Premium: oyiga ${minutes(LIMITS.premiumMonthlyNaturalSeconds)} daqiqa tabiiy ovoz, ` +
-      `Sardor va Madina bilan birga jami ${minutes(LIMITS.premiumMonthlyTotalSeconds)} daqiqa.${after}`,
+      `Sardor va Madina bilan birga jami oyiga ${minutes(LIMITS.premiumMonthlyTotalSeconds)} daqiqa.${after}`,
   ];
   if (promoOpen) {
     lines.push(
       `🎁 Birinçi ${PROMO.buyers} xaridorga birinçi oy ${formatSum(PROMO.priceUzs)}, ` +
         `keyingi oylar ${formatSum(PRODUCTS[PROMO.productId].priceUzs)}.`
+    );
+  }
+  if (bonusOpen) {
+    lines.push(
+      `🎙 Birinçi ${NATURAL_BONUS.buyers} xaridorga dastlabki ${NATURAL_BONUS.months} oy tabiiy ovoz ` +
+        `oyiga ${minutes(NATURAL_BONUS.monthlySeconds)} daqiqa.`
     );
   }
   return lines.join("\n");
@@ -153,8 +160,11 @@ async function showTariffs(chatId: number, linkedEmail?: string | null, minutes 
   const order: ProductId[] = minutes
     ? ["pack_30", "pack_100", "premium_month", "premium_year"]
     : SELLABLE;
-  const promoOpen = await isPromoOpen({ chatId });
-  const terms = tariffTerms(promoOpen);
+  const [promoOpen, bonusOpen] = await Promise.all([
+    isPromoOpen({ chatId }),
+    isBonusOpen({ chatId }),
+  ]);
+  const terms = tariffTerms(promoOpen, bonusOpen);
   const rows = order.map((id) => [
     {
       text: `${PRODUCTS[id].title} — ${formatSum(productPrice(id, promoOpen))}`,

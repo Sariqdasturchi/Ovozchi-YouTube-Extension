@@ -97,7 +97,7 @@ export default function PricingPage() {
       </div>
 
       <section className={SECTION}>
-        <h2 className={`${H2} mb-6 md:mb-8`}>Tariflar farqi</h2>
+        <h2 className={`${H2} mb-6 md:mb-8`}>Bepul va Premium farqi</h2>
         <table className="w-full border-collapse text-[15px] md:text-xl">
           <thead>
             <tr>

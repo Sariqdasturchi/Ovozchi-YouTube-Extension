@@ -4,55 +4,8 @@ import { PremiumPrice } from "@/components/pricing/premium-price";
 import { Scene } from "@/components/scene/scene";
 import { InstallButton } from "@/components/site/install-button";
 import { BUTTON_DARK, BUTTON_SOFT, BUTTON_WHITE, LIGHT } from "@/components/site/styles";
-import { LIMITS, PLANNED, PRODUCTS, PROMO, formatUzs } from "@/lib/billing/plans";
-import { isPromoOpenCached } from "@/lib/billing/price";
-
-const minutes = (seconds: number) => Math.round(seconds / 60);
-
-type Feature = { title: string; note?: string };
-
-const freeDaily = minutes(LIMITS.freeDailySeconds);
-const natural = minutes(LIMITS.premiumMonthlyNaturalSeconds);
-const total = minutes(LIMITS.premiumMonthlyTotalSeconds);
-const afterCap = minutes(LIMITS.premiumAfterCapDailySeconds);
-const { bonus, pro } = PLANNED;
-
-// Har bir daqiqa yonida muddati turadi: kuniga yoki oyiga.
-const FREE: Feature[] = [
-  {
-    title: `Dublyaj: kuniga ${freeDaily} daqiqa`,
-    note: "Har kuni yarim tunda yangilanadi.",
-  },
-  { title: "Oddiy ovoz: Sardor va Madina" },
-  { title: "Röyxatdan ötmasdan" },
-];
-
-const PREMIUM: Feature[] = [
-  {
-    title: `Tabiiy ovoz: oyiga ${natural} daqiqa`,
-    note: `Bonus: birinçi ${bonus.buyers} xaridorga dastlabki ${bonus.months} oy oyiga ${bonus.naturalMinutes} daqiqa.`,
-  },
-  {
-    title: `Jami dublyaj: oyiga ${total} daqiqa`,
-    note: "Tabiiy ovoz şuning içida, qolgani Sardor va Madina ovozida.",
-  },
-  {
-    title: `${total} daqiqa tugasa: kuniga ${afterCap} daqiqa`,
-    note: "Yangi oygaça Sardor yoki Madina ovozida davom etadi.",
-  },
-];
-
-const PRO: Feature[] = [
-  { title: `Tabiiy ovoz: oyiga ${pro.naturalMinutes} daqiqa` },
-  {
-    title: `Jami dublyaj: oyiga ${pro.totalMinutes} daqiqa`,
-    note: "Tabiiy ovoz şuning içida, qolgani Sardor va Madina ovozida.",
-  },
-  {
-    title: "Öz ovozingiz bilan dublyaj",
-    note: "Videolar sizning ovozingizda özbekça gapiradi.",
-  },
-];
+import { MINUTES_NOTE, getPlanCards, type PlanFeature } from "@/lib/billing/plan-cards";
+import { PRODUCTS, PROMO, formatUzs } from "@/lib/billing/plans";
 
 const CARD =
   "flex min-w-0 flex-col gap-[26px] rounded-[30px] p-6 md:rounded-[44px] md:p-[clamp(26px,2.3vw,36px)]";
@@ -60,7 +13,7 @@ const CARD =
 const PRICE =
   "text-[clamp(40px,12.6vw,50px)] leading-none font-black tracking-[-0.035em] whitespace-nowrap md:text-[clamp(46px,3.7vw,54px)]";
 
-function Features({ items }: { items: Feature[] }) {
+function Features({ items }: { items: PlanFeature[] }) {
   return (
     <ul className="relative flex flex-1 flex-col gap-4">
       {items.map((item) => (
@@ -84,18 +37,18 @@ function Features({ items }: { items: Feature[] }) {
 
 export async function Plans() {
   const buy = buyLink();
-  const promo = await isPromoOpenCached();
+  const { free, premium, pro } = await getPlanCards();
   const year = PRODUCTS.premium_year.priceUzs;
 
   return (
     <div className="grid gap-3 md:gap-5 xl:grid-cols-[1fr_1.2fr_1fr]">
       <section className={`${CARD} bg-panel max-xl:order-1`}>
-        <h3 className="text-2xl font-extrabold">Bepul</h3>
+        <h3 className="text-2xl font-extrabold">{free.name}</h3>
         <div>
-          <p className={PRICE}>0 söm</p>
-          <p className="mt-2.5">tölov kerak emas</p>
+          <p className={PRICE}>{formatUzs(free.priceUzs)}</p>
+          <p className="mt-2.5">{free.periodLabel}</p>
         </div>
-        <Features items={FREE} />
+        <Features items={free.features} />
         <InstallButton className={BUTTON_WHITE}>Chrome’ga qöşiş</InstallButton>
       </section>
 
@@ -113,12 +66,12 @@ export async function Plans() {
           yearly={formatUzs(year)}
           yearlyPerMonth={formatUzs(Math.round(year / 12 / 100) * 100)}
           promo={
-            promo
-              ? { price: formatUzs(PROMO.priceUzs), buyers: PROMO.buyers }
+            premium.firstMonthPriceUzs
+              ? { price: formatUzs(premium.firstMonthPriceUzs), buyers: PROMO.buyers }
               : null
           }
         />
-        <Features items={PREMIUM} />
+        <Features items={premium.features} />
         {buy.viaBot ? (
           <a
             href={buy.href}
@@ -137,19 +90,19 @@ export async function Plans() {
 
       <section className={`${CARD} border-2 border-line max-xl:order-2`}>
         <div className="flex items-center justify-between gap-3">
-          <h3 className="text-2xl font-extrabold">Pro</h3>
+          <h3 className="text-2xl font-extrabold">{pro.name}</h3>
           <p className="-my-1.5 rounded-full bg-panel px-4 py-1.5 text-base font-extrabold text-lime">
-            Tez orada
+            {pro.badge}
           </p>
         </div>
         <div>
           <p className={PRICE}>{formatUzs(pro.priceUzs)}</p>
-          <p className="mt-2.5">oyiga</p>
+          <p className="mt-2.5">{pro.periodLabel}</p>
         </div>
-        <Features items={PRO} />
+        <Features items={pro.features} />
         <p className="rounded-[20px] bg-panel p-4 text-base leading-snug">
-          <strong className="font-extrabold">Nega hali yopiq?</strong> Öz ovozingiz
-          bilan dublyaj imkoniyatini tayyorlayapmiz. U bitgaç, Pro sotuvga çiqadi.
+          <strong className="font-extrabold">Nega hali yopiq?</strong>{" "}
+          {pro.unavailableReason}
         </p>
         <button
           type="button"
@@ -161,8 +114,7 @@ export async function Plans() {
       </section>
 
       <p className="order-3 mt-2 text-base text-body xl:col-span-3">
-        Oylik daqiqalar obuna boşlangan kundan hisoblanadi va har oy yangilanadi.
-        Işlatilmagan daqiqalar keyingi oyga ötmaydi.
+        {MINUTES_NOTE}
       </p>
     </div>
   );
