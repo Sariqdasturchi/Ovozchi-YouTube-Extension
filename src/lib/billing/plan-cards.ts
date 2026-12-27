@@ -32,12 +32,18 @@ export interface PlanCard {
   badge?: string;
   unavailableReason?: string;
   features: PlanFeature[];
+  /** Yillik to'lov tanlanganda: yonida yillik jami daqiqa ham turadi. */
+  yearlyFeatures?: PlanFeature[];
 }
 
 export const MINUTES_NOTE =
   "Oylik daqiqalar obuna boşlangan kundan hisoblanadi va har oy yangilanadi. Işlatilmagan daqiqalar keyingi oyga ötmaydi.";
 
 const minutes = (seconds: number) => Math.round(seconds / 60);
+
+/** "yiliga 6 000": oylik daqiqaning 12 oylik jami. */
+const perYear = (monthly: number) =>
+  `yiliga ${(monthly * 12).toLocaleString("en-US").replace(/,/g, " ")}`;
 
 const TOTAL_NOTE = "Tabiiy ovoz şuning içida, qolgani Sardor va Madina ovozida.";
 
@@ -103,6 +109,21 @@ export async function getPlanCards(): Promise<{
         { title: `Tabiiy ovoz: oyiga ${natural} daqiqa`, note: bonusNote },
         { title: `Jami dublyaj: oyiga ${total} daqiqa`, note: TOTAL_NOTE },
         afterCapFeature,
+      ],
+      yearlyFeatures: [
+        {
+          title: `Tabiiy ovoz: oyiga ${natural} daqiqa (${perYear(natural)})`,
+          note: bonusNote,
+        },
+        {
+          title: `Jami dublyaj: oyiga ${total} daqiqa (${perYear(total)})`,
+          note: TOTAL_NOTE,
+        },
+        afterCapFeature,
+        {
+          title: "Daqiqalar har oy bölib beriladi",
+          note: "Yillik jami daqiqani birdan işlatib bölmaydi.",
+        },
       ],
     },
     pro: {

@@ -1,10 +1,10 @@
-import { Check } from "lucide-react";
 import { buyLink } from "@/components/pricing/buy-link";
+import { Features } from "@/components/pricing/features";
 import { PremiumPrice } from "@/components/pricing/premium-price";
 import { Scene } from "@/components/scene/scene";
 import { InstallButton } from "@/components/site/install-button";
 import { BUTTON_DARK, BUTTON_SOFT, BUTTON_WHITE, LIGHT } from "@/components/site/styles";
-import { MINUTES_NOTE, getPlanCards, type PlanFeature } from "@/lib/billing/plan-cards";
+import { MINUTES_NOTE, getPlanCards } from "@/lib/billing/plan-cards";
 import { PRODUCTS, PROMO, formatUzs } from "@/lib/billing/plans";
 
 const CARD =
@@ -12,28 +12,6 @@ const CARD =
 
 const PRICE =
   "text-[clamp(40px,12.6vw,50px)] leading-none font-black tracking-[-0.035em] whitespace-nowrap md:text-[clamp(46px,3.7vw,54px)]";
-
-function Features({ items }: { items: PlanFeature[] }) {
-  return (
-    <ul className="relative flex flex-1 flex-col gap-4">
-      {items.map((item) => (
-        <li key={item.title} className="flex gap-3">
-          <Check
-            aria-hidden="true"
-            strokeWidth={3}
-            className="mt-0.5 size-[22px] shrink-0"
-          />
-          <div>
-            <p className="font-extrabold">{item.title}</p>
-            {item.note && (
-              <p className="mt-1 text-base leading-snug opacity-80">{item.note}</p>
-            )}
-          </div>
-        </li>
-      ))}
-    </ul>
-  );
-}
 
 export async function Plans() {
   const buy = buyLink();
@@ -62,6 +40,8 @@ export async function Plans() {
           stillClassName="object-contain"
         />
         <PremiumPrice
+          features={premium.features}
+          yearlyFeatures={premium.yearlyFeatures ?? premium.features}
           monthly={formatUzs(PRODUCTS.premium_month.priceUzs)}
           yearly={formatUzs(year)}
           yearlyPerMonth={formatUzs(Math.round(year / 12 / 100) * 100)}
@@ -71,7 +51,6 @@ export async function Plans() {
               : null
           }
         />
-        <Features items={premium.features} />
         {buy.viaBot ? (
           <a
             href={buy.href}
