@@ -14,7 +14,7 @@ const FADE_SEC = 0.008;
 const SILENCE_RATIO = 0.05;
 
 /** @param {Buffer} wav */
-function readPcm16Mono(wav) {
+export function readPcm16Mono(wav) {
   if (wav.length < 44 || wav.toString("latin1", 0, 4) !== "RIFF" || wav.toString("latin1", 8, 12) !== "WAVE") return null;
   let rate = 0;
   for (let at = 12; at + 8 <= wav.length; ) {

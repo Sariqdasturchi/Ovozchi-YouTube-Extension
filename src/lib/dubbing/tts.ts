@@ -5,6 +5,7 @@ import {
   prepareUzbekSpeechText,
 } from "@/lib/dubbing/speech-text.mjs";
 import { tightenPauses } from "@/lib/dubbing/tighten-pauses.mjs";
+import { wavToMp3 } from "@/lib/dubbing/wav-to-mp3.mjs";
 
 export type VoiceOption =
   | "edge-male"
@@ -210,7 +211,16 @@ async function synthesizeWithVoiceLab(
 
   const bytes = Buffer.from(await response.arrayBuffer());
   if (!bytes.byteLength) throw new Error("VoiceLab böş audio qaytardi.");
-  return `data:audio/wav;base64,${tightenPauses(bytes).toString("base64")}`;
+  const wav = tightenPauses(bytes);
+  let mp3: Buffer | null = null;
+  try {
+    mp3 = wavToMp3(wav);
+  } catch (err) {
+    console.warn("[ovozchi-tts] MP3 encoding failed, sending WAV:", err);
+  }
+  return mp3
+    ? `data:audio/mp3;base64,${mp3.toString("base64")}`
+    : `data:audio/wav;base64,${wav.toString("base64")}`;
 }
 
 /**
