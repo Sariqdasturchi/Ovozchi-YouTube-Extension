@@ -1,96 +1,172 @@
 import { router } from "expo-router";
 import { useEffect, useState } from "react";
-import { ScrollView, View } from "react-native";
-import { useReducedMotion } from "react-native-reanimated";
+import { ScrollView, StyleSheet, View } from "react-native";
 import { useSafeAreaInsets } from "react-native-safe-area-context";
 import { getPayOptions } from "../lib/api";
-import { DEFAULTS } from "../lib/config";
+import { getPlans, planLines, refreshPlans, type Plan } from "../lib/plans";
 import { formatUzs, useStore } from "../lib/store";
 import { Button, T, Title, TopBar } from "../ui/kit";
 import { C, EDGE } from "../ui/theme";
 
-export default function Premium() {
+function Card({
+  plan,
+  current,
+  monthPrice,
+  freeMinPerDay,
+}: {
+  plan: Plan;
+  current: boolean;
+  /** Şu odam birinçi oy uçun haqiqatda tölaydigan narx. */
+  monthPrice: number | null;
+  freeMinPerDay: number | null;
+}) {
+  const main = plan.id === "premium";
+  const ink = main ? C.bg : C.text;
+  const quiet = main ? C.bg : C.body;
+  // Aksiya narxi server uni bersa va şu odam hali işlatmagan bölsa körinadi.
+  const first = monthPrice ?? plan.firstMonthPriceUzs;
+  const promo = main && plan.firstMonthPriceUzs !== undefined && first !== undefined && first < plan.priceUzs;
+  const price = promo ? first : plan.priceUzs;
+
+  return (
+    <View
+      style={[
+        styles.card,
+        main && { backgroundColor: C.lime },
+        plan.id === "free" && { backgroundColor: C.panel },
+        plan.id === "pro" && styles.outline,
+      ]}
+    >
+      <View style={styles.head}>
+        <T size={20} weight="black" track={-0.02} color={ink}>
+          {plan.name}
+        </T>
+        {current ? (
+          <T size={14} color={quiet}>
+            Hozirgi tarifingiz
+          </T>
+        ) : plan.badge || (promo && plan.firstMonthNote) ? (
+          <T size={14} color={main ? C.bg : C.lime} style={{ flexShrink: 1, textAlign: "right" }}>
+            {plan.badge ?? plan.firstMonthNote}
+          </T>
+        ) : null}
+      </View>
+
+      <View accessible style={{ marginTop: 10 }}>
+        <T size={44} weight="black" line={1.1} track={-0.045} color={ink} numberOfLines={1} adjustsFontSizeToFit>
+          {formatUzs(price)}
+        </T>
+        <T size={15} color={quiet} style={{ marginTop: 2 }}>
+          {promo ? `birinçi oy, keyin oyiga ${formatUzs(plan.priceUzs)}` : plan.periodLabel}
+        </T>
+      </View>
+
+      <View style={{ marginTop: 22, gap: 14 }}>
+        {planLines(plan, freeMinPerDay).map((line) => (
+          <View key={line.title} accessible>
+            <T size={16} weight="black" line={1.3} track={-0.01} color={ink}>
+              {line.title}
+            </T>
+            {line.note ? (
+              <T size={14} weight="medium" line={1.35} color={quiet} style={{ marginTop: 2 }}>
+                {line.note}
+              </T>
+            ) : null}
+          </View>
+        ))}
+      </View>
+
+      {!plan.available && plan.unavailableReason ? (
+        <View accessible style={{ marginTop: 22 }}>
+          <T size={14} color={C.text}>
+            Nega hali yopiq?
+          </T>
+          <T size={14} weight="medium" line={1.35} color={C.body} style={{ marginTop: 2 }}>
+            {plan.unavailableReason}
+          </T>
+        </View>
+      ) : null}
+
+      {main && plan.available ? (
+        <Button
+          kind="dark"
+          label={current ? "Uzaytiriş" : "Premium oliş"}
+          onPress={() => router.push("/tolov")}
+          style={{ marginTop: 26 }}
+        />
+      ) : plan.id !== "free" ? (
+        // Pro keyin oçilsa, uni sotib oliş uçun yangi versiya kerak böladi.
+        <Button
+          disabled
+          label={plan.available ? "Ilovani yangilang" : "Hozirça sotuvda emas"}
+          onPress={() => {}}
+          style={{ marginTop: 22, backgroundColor: C.column }}
+          ink={C.text}
+        />
+      ) : null}
+    </View>
+  );
+}
+
+export default function Tariffs() {
   const insets = useSafeAreaInsets();
-  const calm = useReducedMotion();
-  const { me } = useStore();
-  const total = Math.round((me?.limits?.premiumMonthlyTotalSeconds ?? DEFAULTS.premiumMonthlyTotalSeconds) / 60);
-  const natural = Math.round((me?.limits?.premiumMonthlyNaturalSeconds ?? DEFAULTS.premiumMonthlyNaturalSeconds) / 60);
-  const free = Math.round((me?.limits?.freeDailySeconds ?? DEFAULTS.freeDailySeconds) / 60);
-  const [progress, setProgress] = useState(calm ? 1 : 0);
-  const minutes = Math.round(free + (total - free) * progress);
-  const [price, setPrice] = useState<number | null>(null);
+  const { me, signedIn } = useStore();
+  const [tariffs, setTariffs] = useState(getPlans);
+  const [monthPrice, setMonthPrice] = useState<number | null>(null);
+  const freeMinPerDay = me?.limits?.freeDailySeconds ? Math.round(me.limits.freeDailySeconds / 60) : null;
 
   useEffect(() => {
     let alive = true;
-    getPayOptions().then((res) => {
-      const month = res.data?.products?.find((p) => p.id === "premium_month");
-      if (alive && res.ok && month) setPrice(month.priceUzs);
+    refreshPlans().then((next) => {
+      if (alive) setTariffs(next);
     });
     return () => {
       alive = false;
     };
   }, []);
 
+  // Aksiya har kimga bir marta: kirgandan keyin narx özgarişi mumkin.
   useEffect(() => {
-    if (calm) return;
-    let frame = 0;
-    const began = Date.now() + 350;
-    const step = () => {
-      const k = Math.min(1, Math.max(0, (Date.now() - began) / 1100));
-      setProgress(1 - Math.pow(1 - k, 4));
-      if (k < 1) frame = requestAnimationFrame(step);
+    let alive = true;
+    getPayOptions().then((res) => {
+      const month = res.data?.products?.find((p) => p.id === "premium_month");
+      if (alive && res.ok && month) setMonthPrice(month.priceUzs);
+    });
+    return () => {
+      alive = false;
     };
-    frame = requestAnimationFrame(step);
-    return () => cancelAnimationFrame(frame);
-  }, [calm]);
-
-  const promo = price !== null && price < DEFAULTS.monthPriceUzs;
+  }, [signedIn]);
 
   return (
     <View style={{ flex: 1, backgroundColor: C.bg, paddingTop: insets.top }}>
       <TopBar onBack={() => router.back()} />
-      <Title size={38} line={1.02} track={-0.045} style={{ paddingHorizontal: EDGE, marginTop: 4, marginBottom: 28 }}>
-        Köproq tinglang
-      </Title>
-      <View
-        style={{
-          flex: 1,
-          backgroundColor: C.lime,
-          borderTopLeftRadius: 44,
-          borderTopRightRadius: 44,
-          paddingBottom: Math.max(insets.bottom, 20),
-        }}
+      <ScrollView
+        contentContainerStyle={{ paddingHorizontal: 16, paddingTop: 4, paddingBottom: Math.max(insets.bottom, 20) + 8 }}
       >
-        <ScrollView contentContainerStyle={{ paddingHorizontal: 32, paddingTop: 28, paddingBottom: 20 }} bounces={false}>
-          <View accessible accessibilityLabel={`${total} daqiqa har oy, ${natural} tasi Tabiiy ovozda`}>
-            <T
-              size={104}
-              weight="black"
-              line={1}
-              track={-0.06}
-              color={C.bg}
-              numberOfLines={1}
-              adjustsFontSizeToFit
-              maxFontSizeMultiplier={1}
-              style={{ fontVariant: ["tabular-nums"] }}
-            >
-              {minutes}
-            </T>
-            <T size={18} weight="black" line={1.2} track={-0.02} color={C.bg} style={{ marginTop: 6 }}>
-              daqiqa har oy, {natural} tasi Tabiiy ovozda
-            </T>
-          </View>
-          <T size={24} weight="black" line={1.1} track={-0.03} color={C.bg} style={{ marginTop: 36 }}>
-            {formatUzs(promo ? DEFAULTS.monthPriceUzs : (price ?? DEFAULTS.monthPriceUzs))} oyiga
-          </T>
-          {promo && price !== null && (
-            <T size={14} line={1.35} color={C.bg} style={{ marginTop: 8 }}>
-              Birinçi 100 kişiga ilk oy {formatUzs(price)}
-            </T>
-          )}
-        </ScrollView>
-        <Button kind="dark" label="Premium oliş" onPress={() => router.push("/tolov")} style={{ marginHorizontal: EDGE }} />
-      </View>
+        <Title size={38} line={1.02} track={-0.045} style={{ paddingHorizontal: EDGE - 16, marginBottom: 24 }}>
+          Tariflar
+        </Title>
+        <View style={{ gap: 12 }}>
+          {tariffs.plans.map((plan) => (
+            <Card
+              key={plan.id}
+              plan={plan}
+              current={me?.plan === plan.id}
+              monthPrice={monthPrice}
+              freeMinPerDay={freeMinPerDay}
+            />
+          ))}
+        </View>
+        <T size={14} weight="medium" line={1.4} color={C.soft} style={{ paddingHorizontal: EDGE - 16, marginTop: 20 }}>
+          {tariffs.note}
+        </T>
+      </ScrollView>
     </View>
   );
 }
+
+const styles = StyleSheet.create({
+  card: { borderRadius: 36, padding: 26 },
+  outline: { borderWidth: 2, borderColor: C.track, padding: 24 },
+  head: { flexDirection: "row", alignItems: "center", justifyContent: "space-between", gap: 12 },
+});

@@ -10,6 +10,7 @@ import {
   type ProductId,
 } from "../lib/api";
 import { DEFAULTS } from "../lib/config";
+import { getPlans, planLines } from "../lib/plans";
 import { formatUzs, useStore } from "../lib/store";
 import { Button, T, Title, TopBar } from "../ui/kit";
 import { C, EDGE } from "../ui/theme";
@@ -42,7 +43,10 @@ export default function Payment() {
 
   const priceOf = (id: ProductId, fallback: number) =>
     options?.products.find((p) => p.id === id)?.priceUzs ?? fallback;
-  const month = priceOf("premium_month", DEFAULTS.monthPriceUzs);
+  // Aksiyasiz oylik narx.
+  const premium = getPlans().plans.find((p) => p.id === "premium");
+  const fullMonth = premium?.priceUzs ?? DEFAULTS.monthPriceUzs;
+  const month = priceOf("premium_month", fullMonth);
   const year = priceOf("premium_year", DEFAULTS.yearPriceUzs);
 
   // Telegram'da tölov tasdiqlanişini kutamiz.
@@ -118,7 +122,7 @@ export default function Payment() {
       id: "premium_month",
       name: "Bir oy",
       price: month,
-      note: month < DEFAULTS.monthPriceUzs ? `Keyingi oylar ${formatUzs(DEFAULTS.monthPriceUzs)}` : "Istalgan payt uzaytirasiz",
+      note: month < fullMonth ? `Keyingi oylar ${formatUzs(fullMonth)}` : "Istalgan payt uzaytirasiz",
     },
     { id: "premium_year", name: "Bir yil", price: year, note: "Ikki oy tekinga" },
   ];
@@ -169,6 +173,20 @@ export default function Payment() {
             );
           })}
         </View>
+        {premium && (
+          <View style={{ marginTop: 28, paddingHorizontal: 4, gap: 12 }}>
+            {planLines(premium, null, term === "premium_year").map((line) => (
+              <View key={line.title} accessible>
+                <T size={15}>{line.title}</T>
+                {line.note ? (
+                  <T size={14} weight="medium" line={1.35} color={C.soft} style={{ marginTop: 2 }}>
+                    {line.note}
+                  </T>
+                ) : null}
+              </View>
+            ))}
+          </View>
+        )}
       </ScrollView>
       <View style={{ paddingHorizontal: EDGE, gap: 14 }}>
         {note ? (

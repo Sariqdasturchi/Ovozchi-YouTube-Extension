@@ -4,8 +4,8 @@ import { useCallback, useState } from "react";
 import { Alert, Linking, Pressable, ScrollView, View } from "react-native";
 import { useSafeAreaInsets } from "react-native-safe-area-context";
 import { getMinutesBotLink } from "../lib/api";
-import { DEFAULTS, IS_PLAY, LINKS } from "../lib/config";
-import { minutesLeft, useStore } from "../lib/store";
+import { IS_PLAY, LINKS } from "../lib/config";
+import { isPaid, minutesLeft, useStore } from "../lib/store";
 import { Button, T, Title, TopBar } from "../ui/kit";
 import { C, EDGE } from "../ui/theme";
 
@@ -34,9 +34,10 @@ export default function Profile() {
   const { me, signedIn, signIn, signOut, deleteAccount, refreshMe } = useStore();
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState("");
-  const premium = me?.plan === "premium";
+  const premium = isPaid(me);
+  const planName = me?.plan === "pro" ? "Pro" : "Premium";
   const left = minutesLeft(me);
-  const limit = me?.edgeDailyLimitSec || DEFAULTS.freeDailySeconds;
+  const limit = me?.edgeDailyLimitSec || 1;
   const share = left === null || !me ? 1 : Math.min(1, (me.edgeRemainingTodaySec ?? 0) / limit);
 
   useFocusEffect(
@@ -45,15 +46,25 @@ export default function Profile() {
     }, [refreshMe])
   );
 
-  const note = !me
-    ? "Daqiqalarni körsatib bölmadi. Internetni tekşiring."
-    : left === null
-      ? "Hozirça daqiqalar çeklanmagan"
-      : premium
-        ? me.edgePeriod === "month"
-          ? `daqiqa bu oyga qoldi, ${Math.floor((me.naturalRemainingSec ?? 0) / 60)} tasi Tabiiy ovozda`
-          : `daqiqa bugunga qoldi. Tabiiy ovozda ${Math.floor((me.naturalRemainingSec ?? 0) / 60)} ta.`
-        : `daqiqa qoldi. Ertaga yana ${Math.round(limit / 60)} ta.`;
+  const minutes = (sec: number | null | undefined) => Math.floor((sec ?? 0) / 60);
+  const extra = minutes(me?.extraSec);
+  const more = extra > 0 ? ` Qöşimça paketda yana ${extra} daqiqa bor.` : "";
+
+  // Son yonida har doim muddati turadi: bugunga yoki bu oyga.
+  const note = (() => {
+    if (!me) return "Daqiqalarni körsatib bölmadi. Internetni tekşiring.";
+    if (left === null) return "Hozirça daqiqalar çeklanmagan";
+    if (!premium) return `daqiqa bugunga qoldi. Ertaga yana ${Math.round(limit / 60)} ta.`;
+    const natural = minutes(me.naturalMonthlyLeftSec ?? me.naturalRemainingSec);
+    if (me.edgePeriod === "month") {
+      return `daqiqa bu oyga qoldi, şundan ${natural} daqiqasi Tabiiy ovozda.${more}`;
+    }
+    // Oylik daqiqalar tugagan: keyingi oygaça har kuni oz-ozdan beriladi.
+    if (me.edgeDailyLimitSec === me.limits?.premiumAfterCapDailySeconds) {
+      return `daqiqa bugunga qoldi. Oylik daqiqalar tugadi, yangi oygaça kuniga ${Math.round(limit / 60)} daqiqa.${more}`;
+    }
+    return `daqiqa bugunga qoldi. Tabiiy ovozda bu oyga ${natural} daqiqa.${more}`;
+  })();
 
   const enter = async () => {
     setBusy(true);
@@ -72,7 +83,7 @@ export default function Profile() {
   const remove = () =>
     Alert.alert(
       "Hisobni butunlay öçirasizmi?",
-      `${premium ? "Premium va qolgan daqiqalar" : "Qolgan daqiqalar"} öçadi. Tölangan buyurtmalar summasi va sanasi ismsiz saqlanadi. Buni qaytarib bölmaydi.`,
+      `${premium ? `${planName} va qolgan daqiqalar` : "Qolgan daqiqalar"} öçadi. Tölangan buyurtmalar summasi va sanasi ismsiz saqlanadi. Buni qaytarib bölmaydi.`,
       [
         { text: "Bekor qiliş", style: "cancel" },
         {
@@ -138,7 +149,7 @@ export default function Profile() {
           {IS_PLAY ? null : premium ? (
             <Item label="Daqiqa qöşiş" onPress={buyMinutes} />
           ) : (
-            <Item label="Premium" onPress={() => router.push("/premium")} />
+            <Item label="Tariflar" onPress={() => router.push("/premium")} />
           )}
           <Item label="Yordam" onPress={() => Linking.openURL(LINKS.help).catch(() => setError(`Bizga yozing: ${LINKS.help.replace("mailto:", "")}`))} />
         </View>
@@ -152,7 +163,7 @@ export default function Profile() {
           {signedIn ? (
             <>
               <T size={14} weight="medium" color={C.soft} numberOfLines={1}>
-                {[me?.email, premium && me?.premiumUntil ? `Premium ${formatDate(me.premiumUntil)} gaça` : ""]
+                {[me?.email, premium && me?.premiumUntil ? `${planName} ${formatDate(me.premiumUntil)} gaça` : ""]
                   .filter(Boolean)
                   .join(" · ")}
               </T>

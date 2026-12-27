@@ -27,7 +27,7 @@ import { AFTER_LOAD, BEFORE_LOAD } from "../injected/generated";
 import { handleExtensionMessage } from "../lib/api";
 import { IS_PLAY } from "../lib/config";
 import { findWatched, isFinished, remember } from "../lib/history";
-import { allowedVoice, ORIGINALS, useStore, voiceName } from "../lib/store";
+import { allowedVoice, isPaid, ORIGINALS, useStore, voiceName } from "../lib/store";
 import { clock, fetchVideo } from "../lib/youtube";
 import { Bars } from "../ui/bars";
 import { BackButton, PlayIcon, T } from "../ui/kit";
@@ -94,7 +94,7 @@ function Player({ id, title: givenTitle, note }: { id: string; title: string; no
   const wide = width > height;
   const { voice, original, setOriginal, me, refreshMe } = useStore();
   const spokenVoice = allowedVoice(voice, me);
-  const noOffer = IS_PLAY || me?.plan === "premium";
+  const noOffer = IS_PLAY || isPaid(me);
 
   const web = useRef<WebView>(null);
   const [attempt, setAttempt] = useState(0);
@@ -623,13 +623,15 @@ function Player({ id, title: givenTitle, note }: { id: string; title: string; no
       {trouble === "limit" && (
         <Message
           picture="limit"
-          title={me?.plan === "premium" ? "Daqiqalar tugadi" : IS_PLAY ? "Bugungi daqiqalar tugadi" : "Bugunga yetdi"}
+          title={isPaid(me) ? "Daqiqalar tugadi" : IS_PLAY ? "Bugungi daqiqalar tugadi" : "Bugunga yetdi"}
           text={
-            me?.plan === "premium"
+            isPaid(me)
               ? (!IS_PLAY && limitText) || "Daqiqalar yangilangaç, davom etasiz."
-              : IS_PLAY
-                ? `Ertaga yana ${Math.round((me?.edgeDailyLimitSec ?? 1800) / 60)} daqiqa tinglaysiz.`
-                : `${Math.round((me?.edgeDailyLimitSec ?? 1800) / 60)} daqiqa tugadi. Ertaga yana şunça bepul.`
+              : !me?.edgeDailyLimitSec
+                ? "Ertaga davom etasiz."
+                : IS_PLAY
+                  ? `Ertaga yana ${Math.round(me.edgeDailyLimitSec / 60)} daqiqa tinglaysiz.`
+                  : `${Math.round(me.edgeDailyLimitSec / 60)} daqiqa tugadi. Ertaga yana şunça bepul.`
           }
           main={noOffer ? "Asl ovozda köriş" : "Premium oliş"}
           onMain={noOffer ? watchOriginal : () => router.push("/premium")}

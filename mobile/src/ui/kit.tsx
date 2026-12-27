@@ -80,6 +80,8 @@ interface ButtonProps {
   busy?: boolean;
   disabled?: boolean;
   kind?: "white" | "dark" | "text";
+  /** Yozuv rangi; odatda `kind` dan olinadi. */
+  ink?: string;
   style?: StyleProp<ViewStyle>;
 }
 
@@ -89,9 +91,10 @@ export function Button({
   busy = false,
   disabled = false,
   kind = "white",
+  ink: givenInk,
   style,
 }: ButtonProps) {
-  const ink = kind === "white" ? C.bg : kind === "dark" ? C.text : C.body;
+  const ink = givenInk ?? (kind === "white" ? C.bg : kind === "dark" ? C.text : C.body);
   return (
     <Pressable
       onPress={onPress}

@@ -100,11 +100,15 @@ function postJson<D>(path: string, payload: unknown, timeoutMs: number) {
 
 export interface Me {
   enforced: boolean;
-  plan: "free" | "premium";
+  plan: "free" | "premium" | "pro";
   signedIn: boolean;
   email: string | null;
   premiumUntil: string | null;
   naturalRemainingSec: number | null;
+  /** Oylik tabiiy ovozdan qolgani, paketlarsiz. */
+  naturalMonthlyLeftSec?: number;
+  /** Sotib olingan qöşimça paketlar. */
+  extraSec?: number;
   edgeRemainingTodaySec: number | null;
   edgeDailyLimitSec: number;
   edgePeriod: "day" | "month";

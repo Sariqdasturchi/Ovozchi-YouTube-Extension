@@ -13,7 +13,9 @@ import {
 import { AppState } from "react-native";
 import { deleteMe, getMe, type Me } from "./api";
 import * as auth from "./auth";
+import { IS_PLAY } from "./config";
 import { getHistory, loadHistory, subscribeHistory } from "./history";
+import { loadPlans } from "./plans";
 import { loadPopular } from "./popular";
 
 export type Voice = "edge-male" | "edge-female" | "voicelab-male" | "voicelab-female";
@@ -31,8 +33,13 @@ export function allowedVoice(voice: Voice, me: Me | null): Voice {
   return voice.endsWith("female") ? "edge-female" : "edge-male";
 }
 
+/** Tölangan tarif: Premium yoki (keyinçalik) Pro. */
+export function isPaid(me: Me | null): boolean {
+  return Boolean(me && me.plan !== "free");
+}
+
 export function canUseNatural(me: Me | null): boolean {
-  return Boolean(me && (!me.enforced || me.plan === "premium"));
+  return Boolean(me && (!me.enforced || isPaid(me)));
 }
 
 /** Dublyaj paytida videoning öz ovozi. */
@@ -100,6 +107,7 @@ export function StoreProvider({ children }: { children: ReactNode }) {
         auth.hasSession(),
         loadHistory(),
         loadPopular(),
+        IS_PLAY ? undefined : loadPlans(),
       ]);
       try {
         const saved = JSON.parse(rawSettings || "{}").selectedVoice;
