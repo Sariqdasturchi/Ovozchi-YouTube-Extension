@@ -81,6 +81,23 @@ export const PROMO = {
   buyers: 100,
 } as const satisfies { productId: ProductId; priceUzs: number; buyers: number };
 
+/**
+ * Birinchi Premium xaridorlarga ko'proq tabiiy ovoz. Soni va muddati
+ * supabase/tabiiy-bonus.sql da ham yozilgan, ikkalasini birga o'zgartiring.
+ */
+export const NATURAL_BONUS = {
+  monthlySeconds: 100 * 60,
+  buyers: 20,
+  months: 3,
+} as const;
+
+/** Pro hali sotilmaydi: faqat kartada ko'rinadi, PRODUCTS'da yo'q. */
+export const PRO = {
+  priceUzs: 149_000,
+  monthlyNaturalSeconds: 200 * 60,
+  monthlyTotalSeconds: 800 * 60,
+} as const;
+
 export function isProductId(value: unknown): value is ProductId {
   return typeof value === "string" && Object.hasOwn(PRODUCTS, value);
 }

@@ -1,19 +1,25 @@
 "use client";
 
 import { useState } from "react";
+import { Features } from "@/components/pricing/features";
+import type { PlanFeature } from "@/lib/billing/plan-cards";
 
-/** Premium sarlavhasi va narxi: oylik / yillik almashtirgich bilan. */
+/** Premium narxi va daqiqalari: oylik / yillik almashtirgich bilan. */
 export function PremiumPrice({
   monthly,
   yearly,
   yearlyPerMonth,
   promo,
+  features,
+  yearlyFeatures,
 }: {
   monthly: string;
   yearly: string;
   yearlyPerMonth: string;
   /** Birinchi xaridorlar uchun birinchi oy narxi; aksiya tugagan bo'lsa null. */
   promo: { price: string; buyers: number } | null;
+  features: PlanFeature[];
+  yearlyFeatures: PlanFeature[];
 }) {
   const [year, setYear] = useState(false);
   const tab = (active: boolean) =>
@@ -25,7 +31,7 @@ export function PremiumPrice({
     <>
       <h3 className="relative text-2xl font-extrabold">Premium</h3>
       <div aria-live="polite" className="relative">
-        <p className="text-[clamp(44px,14vw,56px)] leading-none font-black tracking-[-0.035em] whitespace-nowrap md:text-[clamp(56px,5.8vw,84px)]">
+        <p className="text-[clamp(40px,12.6vw,50px)] leading-none font-black tracking-[-0.035em] whitespace-nowrap md:text-[clamp(52px,4.3vw,62px)]">
           {year ? yearly : (promo?.price ?? monthly)}
         </p>
         <p className="mt-2.5">
@@ -63,6 +69,7 @@ export function PremiumPrice({
           Yillik, 2 oy bepul
         </button>
       </div>
+      <Features items={year ? yearlyFeatures : features} />
     </>
   );
 }

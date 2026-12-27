@@ -125,6 +125,7 @@ ovozchi/
 | --- | --- | --- |
 | `/api/dub` | `POST` | `videoId`, `currentTime`, `voice`, ixtiyoriy `captions` qabul qiladi; kerakli batch’ni tarjima qilib, o‘zbekcha matn va audio bilan qaytaradi |
 | `/api/dub-audio` | `POST` | Berilgan o‘zbekcha matn (`textUz`) va `voice` bo‘yicha MP3 audio (`data:audio/mp3;base64,...`) yaratadi |
+| `/api/tariflar` | `GET` | Tarif kartalari matni va raqamlari (mobil ilova uchun) |
 | `/api/me` | `GET` | Joriy tarif va qolgan daqiqalar (kengaytma popup’i uchun) |
 | `/api/auth/config` | `GET` | Google kirish uchun ochiq Supabase sozlamalari |
 | `/api/billing/checkout` | `GET`, `POST` | Ulangan to‘lov usullari; buyurtma yaratib Payme/Click sahifasi URL’ini qaytarish |
@@ -142,7 +143,8 @@ Narx va limitlar bitta joyda: `src/lib/billing/plans.ts`.
 | Tarif | Narx | Nima beradi |
 | --- | --- | --- |
 | Bepul | 0 so‘m | Edge ovozi, kuniga 30 daqiqa. Kirish shart emas: kengaytmaning anonim ID si va IP (kuniga 120 daqiqa) bo‘yicha hisoblanadi |
-| Premium | 79 000 so‘m/oy, 790 000 so‘m/yil. Birinchi 100 xaridorga birinchi oy 59 000 so‘m | Oyiga 60 daqiqa VoiceLab ovozi, Edge bilan birga jami 500 daqiqa, keyin kuniga 30 daqiqa Edge. 2026-12-24 gacha to‘laganlar muddati tugaguncha eski shartda (kuniga 300 daqiqa). Google orqali kirish |
+| Premium | 79 000 so‘m/oy, 790 000 so‘m/yil. Birinchi 100 xaridorga birinchi oy 59 000 so‘m | Oyiga 60 daqiqa VoiceLab ovozi (birinchi 20 xaridorga dastlabki 3 oy 100), Edge bilan birga jami 500 daqiqa, keyin kuniga 30 daqiqa Edge. 2026-12-24 gacha to‘laganlar muddati tugaguncha eski shartda (kuniga 300 daqiqa). Google orqali kirish |
+| Pro | 149 000 so‘m/oy | Hali sotilmaydi, faqat kartada ko‘rinadi. Oyiga 200 daqiqa VoiceLab, jami 800 daqiqa, o‘z ovozi bilan dublyaj |
 | Paketlar | 30 daq — 35 000, 100 daq — 99 000 so‘m | Faqat Premium uchun, muddatsiz (oy oxirida kuymaydi) |
 
 Sozlash:
@@ -156,7 +158,7 @@ Sozlash:
 
 Foydalanuvchi kengaytma oynasidagi “Premium” tugmasini bosadi, `pay.html` sahifasida tarif va to‘lov usulini tanlaydi. Env’i to‘ldirilgan provayderlarning tugmasigina ko‘rinadi.
 
-1. Supabase SQL Editor’da ketma-ket: `supabase/billing.sql`, `supabase/payments.sql`, `supabase/payments-v2.sql`, `supabase/premium-79.sql`, `supabase/bot-hisobi.sql` (botda admin uchun `/stat`).
+1. Supabase SQL Editor’da ketma-ket: `supabase/billing.sql`, `supabase/payments.sql`, `supabase/payments-v2.sql`, `supabase/premium-79.sql`, `supabase/tabiiy-bonus.sql`, `supabase/bot-hisobi.sql` (botda admin uchun `/stat`).
 2. **Multicard** (avtomatik; Click, Payme, Uzum, Humo, Uzcard, Visa):
    - Multicard’dan o‘zini o‘zi band qilgan shaxs sifatida `application_id`, `secret` va `store_id` oling.
    - Callback URL avtomatik yuboriladi: `https://ovozchi.uz/api/billing/webhook/multicard`. Kabinetda status webhook’lari yoqilsa, ular ham shu manzilga keladi.
@@ -175,7 +177,7 @@ Foydalanuvchi kengaytma oynasidagi “Premium” tugmasini bosadi, `pay.html` sa
 
 Foydalanuvchi kengaytma oynasidagi “Premium” tugmasini bosadi, `pay.html` sahifasida tarifni va Payme/Click ni tanlaydi. Server `payments` jadvaliga buyurtma yozadi va to‘lov sahifasiga yo‘naltiradi. To‘lov tasdiqlangach Premium/daqiqalar avtomatik qo‘shiladi (bir xil xabar ikki marta kelsa ham bir marta).
 
-1. Supabase SQL Editor’da `supabase/payments.sql` ni ishga tushiring (`billing.sql` dan keyin), so‘ng `supabase/premium-79.sql` ni.
+1. Supabase SQL Editor’da `supabase/payments.sql` ni ishga tushiring (`billing.sql` dan keyin), so‘ng `supabase/premium-79.sql`, `supabase/tabiiy-bonus.sql` ni.
 2. **Payme** (business.paycom.uz → kassa):
    - Endpoint URL: `https://ovozchi.uz/api/billing/webhook/payme`
    - Hisob maydoni (account): `order_id`

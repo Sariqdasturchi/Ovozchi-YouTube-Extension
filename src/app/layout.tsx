@@ -10,6 +10,12 @@ const nunito = Nunito({
   subsets: ["latin", "latin-ext"],
 });
 
+/**
+ * Sahifa hamma uchun bir xil va oldindan tayyor. Android'dagi tugmalar
+ * sakramasligi uchun qurilma sahifa chizilishidan oldin aniqlanadi.
+ */
+const DEVICE_SCRIPT = `(function(u,d){if(/Android/i.test(u)){d.android="";if(/; wv\\)|Instagram|FBAN|FBAV|FB_IAB/.test(u))d.inapp=""}})(navigator.userAgent,document.documentElement.dataset)`;
+
 const TITLE = "Ovozchi — YouTube videolarini real vaqtda özbek tilida tinglang";
 const DESCRIPTION =
   "Xorijiy YouTube videolarini, yangilik, hujjatli film, sayohat va darslarni, siz körayotgan paytda özbek tilida ovozlaştiradigan bepul Chrome kengaytmasi.";
@@ -97,12 +103,14 @@ export default function RootLayout({
   return (
     <html
       lang="uz"
+      suppressHydrationWarning
       className={`${nunito.variable} h-full antialiased motion-safe:scroll-smooth`}
     >
       <body
         suppressHydrationWarning
         className="flex min-h-full flex-col text-[17px] leading-normal font-medium selection:bg-lime selection:text-ground md:text-lg"
       >
+        <script dangerouslySetInnerHTML={{ __html: DEVICE_SCRIPT }} />
         {children}
         <Analytics />
       </body>

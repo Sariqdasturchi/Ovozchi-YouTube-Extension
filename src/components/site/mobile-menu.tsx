@@ -4,6 +4,7 @@ import { useEffect, useState } from "react";
 import Link from "next/link";
 import { ChevronRight, Menu, X } from "lucide-react";
 import { openSendSheet } from "@/components/landing/send-to-desktop";
+import { APP_PAGE } from "@/lib/android-app";
 import { NAV_LINKS } from "@/components/site/nav-links";
 import { BUTTON_PRIMARY } from "@/components/site/styles";
 
@@ -47,13 +48,20 @@ export function MobileMenu() {
             <ChevronRight className="size-5 text-lime" aria-hidden="true" />
           </Link>
         ))}
+        <Link
+          href={APP_PAGE}
+          onClick={() => setOpen(false)}
+          className={`${BUTTON_PRIMARY} mt-5 w-full not-android:hidden`}
+        >
+          Android ilovani oliş
+        </Link>
         <button
           type="button"
           onClick={() => {
             setOpen(false);
             openSendSheet();
           }}
-          className={`${BUTTON_PRIMARY} mt-5 w-full`}
+          className={`${BUTTON_PRIMARY} mt-5 w-full android:hidden`}
         >
           Kompyuterga yuboriş
         </button>

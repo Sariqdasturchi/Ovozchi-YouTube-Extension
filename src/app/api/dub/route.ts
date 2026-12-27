@@ -17,8 +17,14 @@ import {
   getDubCacheStore,
   type CachedDub,
 } from "@/lib/cache/dub-cache";
+import { detectDomain } from "@/lib/dubbing/domains.mjs";
 import { recordDubUsage } from "@/lib/analytics/dub-usage";
 import { recordListener } from "@/lib/popular";
+import {
+  findHeardLines,
+  heardLine,
+  rememberHeardLines,
+} from "@/lib/billing/heard";
 import {
   consumeQuota,
   getQuotaStatus,
@@ -46,6 +52,8 @@ const MAX_TITLE_LENGTH = 200;
 const MAX_VIDEO_SECONDS = 12 * 60 * 60;
 /** One sentence never costs more than this many seconds of the quota. */
 const MAX_BILLED_SECONDS_PER_SEGMENT = 20;
+/** Dubbed speech may run this far into the pause after its sentence. */
+const MAX_PAUSE_USE_SECONDS = 1;
 
 interface DubRequestBody {
   videoId?: string;
@@ -270,14 +278,12 @@ export async function POST(request: NextRequest) {
       quota,
       isVoiceLabAvailable()
     );
-    if (!allowedVoice) {
-      throw new ApiError(
-        "LIMIT_REACHED",
-        limitMessage(quota),
-        402
-      );
+    const clientCaptions = parseClientCaptions(body.captions);
+    // Without minutes only sentences heard before can play; do not transcribe
+    // a video just to find that out.
+    if (!allowedVoice && !clientCaptions) {
+      throw new ApiError("LIMIT_REACHED", limitMessage(quota), 402);
     }
-    const voice: VoiceOption = allowedVoice;
     const translationContext = {
       before: cleanContextText(body.contextBefore, 400),
       after: cleanContextText(body.contextAfter, 300),
@@ -288,11 +294,10 @@ export async function POST(request: NextRequest) {
     let upcoming: CaptionSegment[];
     let hasMore: boolean;
 
-    const clientCaptions = parseClientCaptions(body.captions);
     if (clientCaptions) {
       // Captions read in the user's browser: used for this request only.
       const remaining = clientCaptions.filter((seg) => seg.end > currentTime + 0.15);
-      upcoming = remaining.slice(0, maxSegments);
+      upcoming = withSlots(remaining).slice(0, maxSegments);
       source = "client-captions";
       hasMore = Boolean(body.captionsHasMore) || remaining.length > upcoming.length;
     } else {
@@ -300,7 +305,7 @@ export async function POST(request: NextRequest) {
       const remaining = resolved.segments.filter(
         (seg) => seg.end > currentTime + 0.15
       );
-      upcoming = remaining.slice(0, maxSegments);
+      upcoming = withSlots(remaining).slice(0, maxSegments);
       source = resolved.source;
       hasMore = Boolean(resolved.isPartial) || remaining.length > upcoming.length;
     }
@@ -319,12 +324,57 @@ export async function POST(request: NextRequest) {
       );
     }
 
+    // Replaying a sentence this person already heard in the same voice is free,
+    // also when the minutes for that voice are used up.
+    const edgeVoice = edgeVoiceOf(requestedVoice);
+    const naturalReplay =
+      requestedVoice !== edgeVoice && quota.enforced && quota.plan === "premium";
+    const heard = await findHeardLines(
+      videoId,
+      identity.subject,
+      upcoming.flatMap((seg) => [
+        heardLine(edgeVoice, seg.text),
+        ...(naturalReplay ? [heardLine(requestedVoice, seg.text)] : []),
+      ])
+    );
+    const wasHeard = (v: VoiceOption, seg: CaptionSegment) =>
+      heard.has(heardLine(v, seg.text));
+
+    let voice: VoiceOption;
+    if (allowedVoice === requestedVoice) {
+      voice = allowedVoice;
+    } else {
+      const replayVoice = naturalReplay && wasHeard(requestedVoice, upcoming[0])
+        ? requestedVoice
+        : edgeVoice;
+      if (allowedVoice && replayVoice === edgeVoice) {
+        voice = allowedVoice;
+      } else {
+        // Serve only the sentences heard before; the next request decides again.
+        const firstNew = upcoming.findIndex((seg) => !wasHeard(replayVoice, seg));
+        if (firstNew === 0) {
+          throw new ApiError("LIMIT_REACHED", limitMessage(quota), 402);
+        }
+        if (firstNew > 0) {
+          upcoming = upcoming.slice(0, firstNew);
+          hasMore = true;
+        }
+        voice = replayVoice;
+      }
+    }
+
     const lastSeg = upcoming[upcoming.length - 1];
     const nextOffsetTime = Number((lastSeg.end + 0.05).toFixed(2));
 
     // Per-sentence cache: only sentences never dubbed before go to Gemini/TTS.
     const cacheStore = getDubCacheStore();
-    const keys = upcoming.map((seg) => dubCacheKey(voice, seg.text));
+    const keyFor = (text: string) =>
+      dubCacheKey(
+        voice,
+        text,
+        detectDomain(videoTitle, text)?.key
+      );
+    const keys = upcoming.map((seg) => keyFor(seg.text));
     const cachedByKey = await cacheStore.getMany(keys).catch((err) => {
       console.warn("[ovozchi-dub] cache read failed:", err);
       return new Map<string, CachedDub>();
@@ -362,10 +412,11 @@ export async function POST(request: NextRequest) {
           const { audioDataUrl, provider } = await synthesizeUzbekSpeech(
             seg.textUz,
             voice,
-            seg.end - seg.start
+            (seg.slotEnd ?? seg.end) - seg.start,
+            seg.readings
           );
           return {
-            key: dubCacheKey(voice, seg.text),
+            key: keyFor(seg.text),
             value: {
               textUz: seg.textUz,
               audioDataUrl,
@@ -415,14 +466,15 @@ export async function POST(request: NextRequest) {
       }
     }
 
+    const dubByKey = (key: string) => cachedByKey.get(key) ?? freshByKey.get(key);
     const dubbedSegments: DubSegmentResponse[] = upcoming.flatMap((seg, i) => {
-      const hit = cachedByKey.get(keys[i]) ?? freshByKey.get(keys[i]);
+      const hit = dubByKey(keys[i]);
       if (!hit) return [];
       return [
         {
           id: `${videoId}-${Math.round(seg.start * 100)}-${Math.round(seg.end * 100)}`,
           start: seg.start,
-          end: seg.end,
+          end: seg.slotEnd ?? seg.end,
           textOriginal: seg.text,
           textUz: hit.textUz,
           audioDataUrl: hit.audioDataUrl,
@@ -435,18 +487,31 @@ export async function POST(request: NextRequest) {
     // Bill by video time of the dubbed sentences, split by the voice used.
     let spentEdge = 0;
     let spentNatural = 0;
-    for (const seg of dubbedSegments) {
+    const newlyHeard: number[] = [];
+    for (const seg of upcoming) {
+      const hit = dubByKey(keyFor(seg.text));
+      if (!hit) continue;
+      const line = heardLine(
+        hit.provider === "voicelab" ? voice : edgeVoice,
+        seg.text
+      );
+      if (heard.has(line)) continue;
+      newlyHeard.push(line);
       const seconds = Math.min(
         MAX_BILLED_SECONDS_PER_SEGMENT,
         Math.max(0, seg.end - seg.start)
       );
-      if (seg.provider === "voicelab") spentNatural += seconds;
+      if (hit.provider === "voicelab") spentNatural += seconds;
       else spentEdge += seconds;
     }
     if (spentEdge || spentNatural) {
       after(() =>
         consumeQuota(identity, quota, { edgeSec: spentEdge, naturalSec: spentNatural })
       );
+    }
+
+    if (newlyHeard.length) {
+      after(() => rememberHeardLines(videoId, identity.subject, newlyHeard));
     }
 
     if (dubbedSegments.length) {
@@ -494,6 +559,20 @@ export async function POST(request: NextRequest) {
   } catch (err) {
     return handleRouteError(request, err);
   }
+}
+
+function edgeVoiceOf(voice: VoiceOption): VoiceOption {
+  return voice.endsWith("female") ? "edge-female" : "edge-male";
+}
+
+/** Lets a sentence use part of the silence before the next one. */
+function withSlots(segments: CaptionSegment[]): CaptionSegment[] {
+  return segments.map((seg, i) => {
+    const next = segments[i + 1];
+    if (!next) return seg;
+    const slotEnd = Math.min(seg.end + MAX_PAUSE_USE_SECONDS, next.start - 0.1);
+    return slotEnd > seg.end ? { ...seg, slotEnd } : seg;
+  });
 }
 
 function cleanContextText(value: unknown, maxLength: number): string {

@@ -7,7 +7,8 @@ import { Steps } from "@/components/site/steps";
 import { InstallButton } from "@/components/site/install-button";
 import { BUTTON_SOFT, H1, H2, SECTION, WRAP } from "@/components/site/styles";
 import { WhiteBlock } from "@/components/site/white-block";
-import { LIMITS, PRODUCTS, formatUzs } from "@/lib/billing/plans";
+import { getPlanCards } from "@/lib/billing/plan-cards";
+import { LIMITS, NATURAL_BONUS, PRO, PRODUCTS, formatUzs } from "@/lib/billing/plans";
 import { REFUND_RULE } from "@/lib/billing/refund";
 
 const minutes = (seconds: number) => Math.round(seconds / 60);
@@ -15,26 +16,53 @@ const minutes = (seconds: number) => Math.round(seconds / 60);
 export const metadata: Metadata = {
   title: "Narxlar",
   description:
-    `Ovozchi tariflari: har kuni ${minutes(LIMITS.freeDailySeconds)} daqiqa bepul, Premium obunada oyiga ${minutes(LIMITS.premiumMonthlyNaturalSeconds)} daqiqa tabiiy özbek ovozi va qöşimça daqiqa paketlari.`,
+    `Ovozchi tariflari: har kuni ${minutes(LIMITS.freeDailySeconds)} daqiqa bepul, Premium obunada oyiga ${minutes(LIMITS.premiumMonthlyNaturalSeconds)} daqiqa tabiiy özbek ovozi va qöşimça daqiqa paketlari. Pro tez orada.`,
   alternates: { canonical: "/narxlar" },
 };
 
-const COMPARISON = [
+const freeDaily = minutes(LIMITS.freeDailySeconds);
+const natural = minutes(LIMITS.premiumMonthlyNaturalSeconds);
+const total = minutes(LIMITS.premiumMonthlyTotalSeconds);
+const afterCap = minutes(LIMITS.premiumAfterCapDailySeconds);
+
+// Ustunlar: Bepul, Premium, Pro. Har bir daqiqa yonida muddati turadi.
+const COMPARISON: { label: string; cells: [string, string, string] }[] = [
   {
-    label: "Dublyaj vaqti",
-    free: `Kuniga ${minutes(LIMITS.freeDailySeconds)} daqiqa`,
-    premium: LIMITS.premiumAfterCapDailySeconds
-      ? `Oyiga ${minutes(LIMITS.premiumMonthlyTotalSeconds)} daqiqa, keyin kuniga ${minutes(LIMITS.premiumAfterCapDailySeconds)} daqiqa`
-      : `Oyiga ${minutes(LIMITS.premiumMonthlyTotalSeconds)} daqiqa`,
+    label: "Narxi",
+    cells: [
+      formatUzs(0),
+      `Oyiga ${formatUzs(PRODUCTS.premium_month.priceUzs)}`,
+      `Oyiga ${formatUzs(PRO.priceUzs)}`,
+    ],
   },
-  { label: "Sardor va Madina ovozi", free: "Bor", premium: "Bor" },
   {
     label: "Tabiiy ovoz",
-    free: "Yöq",
-    premium: `Oyiga ${minutes(LIMITS.premiumMonthlyNaturalSeconds)} daqiqa`,
+    cells: [
+      "Yöq",
+      `Oyiga ${natural} daqiqa`,
+      `Oyiga ${minutes(PRO.monthlyNaturalSeconds)} daqiqa`,
+    ],
   },
-  { label: "Qöşimça daqiqa oliş", free: "Yöq", premium: "Bor" },
-  { label: "Google orqali kiriş", free: "Şart emas", premium: "Kerak" },
+  {
+    label: "Jami dublyaj",
+    cells: [
+      `Kuniga ${freeDaily} daqiqa`,
+      `Oyiga ${total} daqiqa`,
+      `Oyiga ${minutes(PRO.monthlyTotalSeconds)} daqiqa`,
+    ],
+  },
+  { label: "Sardor va Madina ovozi", cells: ["Bor", "Bor", "Bor"] },
+  {
+    label: "Öz ovozingiz bilan dublyaj",
+    cells: ["Yöq", "Yöq", "Tez orada"],
+  },
+  { label: "Google orqali kiriş", cells: ["Şart emas", "Kerak", "Kerak"] },
+];
+
+const COLUMNS = [
+  { name: "Bepul", className: "" },
+  { name: "Premium", className: "text-lime" },
+  { name: "Pro", className: "" },
 ];
 
 const PAYMENT_STEPS = [
@@ -44,7 +72,7 @@ const PAYMENT_STEPS = [
   },
   {
     title: "Botda tarif tanlang",
-    text: "Telegram bot karta raqami va summani körsatadi.",
+    text: "Oylik, yillik yoki qöşimça daqiqa. Bot karta raqami va summani körsatadi.",
   },
   {
     title: "Çekni yuboring",
@@ -52,36 +80,68 @@ const PAYMENT_STEPS = [
   },
 ];
 
-const FAQ: FaqItem[] = [
-  {
-    q: "Daqiqa qanday hisoblanadi?",
-    a: "Faqat ovozlaştirilgan gaplar vaqti hisoblanadi. Jim joylar va siz körmagan qismlar hisobga kirmaydi.",
-  },
-  {
-    q: "Tabiiy daqiqalar tugasa nima böladi?",
-    a: "Dublyaj töxtamaydi, Sardor yoki Madina ovoziga ötadi. Keyingi oyda daqiqalar yangilanadi.",
-  },
-  {
-    q: `Oylik ${minutes(LIMITS.premiumMonthlyTotalSeconds)} daqiqa tugasa-çi?`,
-    a: LIMITS.premiumAfterCapDailySeconds
-      ? `Sardor yoki Madina ovozi kuniga ${minutes(LIMITS.premiumAfterCapDailySeconds)} daqiqadan davom etadi. Yangi oyda hammasi yangilanadi. Paket daqiqalari bu hisobga kirmaydi.`
-      : "Dublyaj keyingi oygaça töxtaydi. Paket daqiqalari bu hisobga kirmaydi, ulardan foydalaniş mumkin.",
-  },
-  {
-    q: "Paket daqiqalari kuyib ketadimi?",
-    a: "Yöq, ularning muddati yöq. Premium faol paytda işlatiladi.",
-  },
-  {
-    q: "Pulni qaytarib oliş mumkinmi?",
-    a: REFUND_RULE,
-    link: { href: "/oferta#qaytarish", label: "Töliq qoida" },
-  },
-];
+function faqItems(bonusOpen: boolean): FaqItem[] {
+  const bonus = minutes(NATURAL_BONUS.monthlySeconds);
+  return [
+    {
+      q: "Tabiiy ovoz kuniga beriladimi yoki oyiga?",
+      a: `Oyiga. Premiumda bir oyga ${natural} daqiqa beriladi va u har oy yangilanadi. Masalan, obunani 5-yanvarda olsangiz, keyingi ${natural} daqiqa 5-fevralda qöşiladi.`,
+    },
+    {
+      q: "Daqiqa qanday hisoblanadi?",
+      a: "Faqat ovozlaştirilgan gaplar vaqti hisoblanadi. Jim joylar va siz körmagan qismlar hisobga kirmaydi.",
+    },
+    {
+      q: "Videoni qayta körsam, daqiqa yana ketadimi?",
+      a: "Yöq. Bir marta eşitgan gapingizni öşa ovozda qayta tinglasangiz, daqiqa sarflanmaydi. Ovozni almaştirsangiz yoki video subtitrsiz bölsa, daqiqa odatdagidek hisoblanadi.",
+    },
+    {
+      q: `Oylik ${natural} daqiqa tabiiy ovoz tugasa nima böladi?`,
+      a: `Dublyaj töxtamaydi, Sardor yoki Madina ovoziga ötadi. Bu oylik jami ${total} daqiqa içida davom etadi. Yana tabiiy ovoz kerak bölsa, botda qöşimça ${minutes(PRODUCTS.pack_30.extraNaturalSeconds)} yoki ${minutes(PRODUCTS.pack_100.extraNaturalSeconds)} daqiqa sotib olasiz.`,
+    },
+    {
+      q: `Oylik jami ${total} daqiqa tugasa-çi?`,
+      a: LIMITS.premiumAfterCapDailySeconds
+        ? `Yangi oygaça Sardor yoki Madina ovozi kuniga ${afterCap} daqiqadan davom etadi. Paket daqiqalari bu hisobga kirmaydi.`
+        : "Dublyaj keyingi oygaça töxtaydi. Paket daqiqalari bu hisobga kirmaydi, ulardan foydalaniş mumkin.",
+    },
+    ...(bonusOpen
+      ? [
+          {
+            q: `${bonus} daqiqalik bonus kimga beriladi?`,
+            a: `Premiumni birinçi bölib olgan ${NATURAL_BONUS.buyers} kişiga. Ularga dastlabki ${NATURAL_BONUS.months} oy tabiiy ovoz oyiga ${natural} emas, ${bonus} daqiqadan beriladi. Tölov tasdiqlangaç, bonus özi qöşiladi. ${NATURAL_BONUS.months} oydan keyin yana oyiga ${natural} daqiqa böladi.`,
+          },
+        ]
+      : []),
+    {
+      q: "Yillik obunada daqiqalar köproqmi?",
+      a: `Yöq, daqiqalar har oy bir xil beriladi: ${natural} daqiqa tabiiy ovoz, jami ${total} daqiqa. Yillikning foydasi narxda: 12 oy uçun 10 oylik pul tölaysiz.`,
+    },
+    {
+      q: "Pro qaçon oçiladi?",
+      a: "Aniq sana hali yöq. Öz ovozingiz bilan dublyaj imkoniyati tayyor bölgaç, Pro sotuvga çiqadi. Hozirça uni sotib olib bölmaydi.",
+    },
+    {
+      q: "Paket daqiqalari kuyib ketadimi?",
+      a: "Yöq, ularning muddati yöq. Premium faol paytda işlatiladi.",
+    },
+    {
+      q: "Obuna özi uzayib, pul yeçiladimi?",
+      a: "Yöq. Muddat tugasa, hisob Bepul tarifga ötadi. Davom ettirmoqçi bölsangiz, botda qayta tölaysiz.",
+    },
+    {
+      q: "Pulni qaytarib oliş mumkinmi?",
+      a: REFUND_RULE,
+      link: { href: "/oferta#qaytarish", label: "Töliq qoida" },
+    },
+  ];
+}
 
-const CELL = "border-t border-line py-[18px] pr-4 md:py-6 text-left align-top";
+const CELL = "text-left align-top md:border-t md:border-line md:py-6 md:pr-4";
 const PACK_BUTTON = `${BUTTON_SOFT} min-h-[52px]! text-[17px]!`;
 
-export default function PricingPage() {
+export default async function PricingPage() {
+  const { premium } = await getPlanCards();
   const buy = buyLink();
   const packs = [PRODUCTS.pack_30, PRODUCTS.pack_100];
 
@@ -98,28 +158,60 @@ export default function PricingPage() {
 
       <section className={SECTION}>
         <h2 className={`${H2} mb-6 md:mb-8`}>Tariflar farqi</h2>
-        <table className="w-full border-collapse text-[15px] md:text-xl">
-          <thead>
-            <tr>
-              {["Imkoniyat", "Bepul", "Premium"].map((name, i) => (
+        {/* Telefonda qator nomi alohida satrda, tagida uchta ustun. */}
+        <table
+          role="table"
+          className="w-full border-collapse text-[15px] max-md:block md:text-xl"
+        >
+          <thead role="rowgroup" className="max-md:block">
+            <tr role="row" className="max-md:grid max-md:grid-cols-3 max-md:gap-x-3">
+              <th
+                role="columnheader"
+                scope="col"
+                className="pb-4 text-left font-semibold text-soft max-md:sr-only"
+              >
+                Imkoniyat
+              </th>
+              {COLUMNS.map((col) => (
                 <th
-                  key={name}
+                  key={col.name}
+                  role="columnheader"
                   scope="col"
-                  className={`pr-4 pb-4 text-left ${["font-semibold text-soft", "font-extrabold", "font-extrabold text-lime"][i]}`}
+                  className={`pb-4 text-left align-top text-lg font-extrabold md:pr-4 md:text-xl ${col.className}`}
                 >
-                  {name}
+                  {col.name}
+                  {col.name === "Pro" && (
+                    <span className="block text-sm font-semibold text-soft md:text-base">
+                      Tez orada
+                    </span>
+                  )}
                 </th>
               ))}
             </tr>
           </thead>
-          <tbody>
+          <tbody role="rowgroup" className="max-md:block">
             {COMPARISON.map((row) => (
-              <tr key={row.label}>
-                <th scope="row" className={`${CELL} font-semibold`}>
+              <tr
+                key={row.label}
+                role="row"
+                className="max-md:grid max-md:grid-cols-3 max-md:gap-x-3 max-md:gap-y-1.5 max-md:border-t max-md:border-line max-md:py-4"
+              >
+                <th
+                  role="rowheader"
+                  scope="row"
+                  className={`${CELL} font-semibold max-md:col-span-3 max-md:text-soft`}
+                >
                   {row.label}
                 </th>
-                <td className={`${CELL} text-body`}>{row.free}</td>
-                <td className={`${CELL} font-extrabold`}>{row.premium}</td>
+                {row.cells.map((cell, i) => (
+                  <td
+                    key={COLUMNS[i].name}
+                    role="cell"
+                    className={`${CELL} ${i === 1 ? "font-extrabold" : "text-body"}`}
+                  >
+                    {cell}
+                  </td>
+                ))}
               </tr>
             ))}
           </tbody>
@@ -129,7 +221,8 @@ export default function PricingPage() {
       <section className={SECTION}>
         <h2 className={H2}>Qöşimça tabiiy ovoz</h2>
         <p className="mt-3.5 mb-7 max-w-[60ch] text-body">
-          Premium obunaçilar uçun. Daqiqalarning muddati yöq.
+          Faol Premium obunaçilar uçun. Oylik daqiqalardan taşqari beriladi, oy
+          oxirida kuymaydi.
         </p>
         <div className="border-b border-line">
           {packs.map((pack) => (
@@ -142,6 +235,9 @@ export default function PricingPage() {
               </h3>
               <p className="text-xl sm:ml-auto md:text-2xl">
                 {formatUzs(pack.priceUzs)}
+                <span className="block text-base text-soft">
+                  bir marta, muddatsiz
+                </span>
               </p>
               {buy.viaBot ? (
                 <a
@@ -167,7 +263,7 @@ export default function PricingPage() {
         <Steps items={PAYMENT_STEPS} />
       </WhiteBlock>
 
-      <Faq items={FAQ} />
+      <Faq items={faqItems(Boolean(premium.bonusNote))} />
     </SiteShell>
   );
 }

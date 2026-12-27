@@ -1,70 +1,32 @@
-import { Check } from "lucide-react";
 import { buyLink } from "@/components/pricing/buy-link";
+import { Features } from "@/components/pricing/features";
 import { PremiumPrice } from "@/components/pricing/premium-price";
 import { Scene } from "@/components/scene/scene";
 import { InstallButton } from "@/components/site/install-button";
-import { BUTTON_DARK, BUTTON_WHITE, LIGHT } from "@/components/site/styles";
-import { LIMITS, PRODUCTS, PROMO, formatUzs } from "@/lib/billing/plans";
-import { isPromoOpenCached } from "@/lib/billing/price";
-
-const minutes = (seconds: number) => Math.round(seconds / 60);
-
-const FREE = [
-  `Har kuni ${minutes(LIMITS.freeDailySeconds)} daqiqa`,
-  "Sardor va Madina ovozi",
-  "Röyxatdan ötmasdan",
-];
-
-const PREMIUM = [
-  `Oyiga ${minutes(LIMITS.premiumMonthlyNaturalSeconds)} daqiqa tabiiy ovoz`,
-  `Sardor va Madina bilan birga jami ${minutes(LIMITS.premiumMonthlyTotalSeconds)} daqiqa`,
-  ...(LIMITS.premiumAfterCapDailySeconds
-    ? [`Tugasa ham kuniga ${minutes(LIMITS.premiumAfterCapDailySeconds)} daqiqa davom etadi`]
-    : []),
-  "Istalgan kompyuterda, Google orqali kiriş bilan",
-];
-
-const PREMIUM_BUTTON = `${BUTTON_DARK} relative md:self-start`;
+import { BUTTON_DARK, BUTTON_SOFT, BUTTON_WHITE, LIGHT } from "@/components/site/styles";
+import { MINUTES_NOTE, getPlanCards } from "@/lib/billing/plan-cards";
+import { PRODUCTS, PROMO, formatUzs } from "@/lib/billing/plans";
 
 const CARD =
-  "flex min-w-0 flex-col gap-[26px] rounded-[30px] p-6 md:rounded-[44px] md:p-[clamp(28px,2.8vw,40px)]";
+  "flex min-w-0 flex-col gap-[26px] rounded-[30px] p-6 md:rounded-[44px] md:p-[clamp(26px,2.3vw,36px)]";
 
-function Features({
-  items,
-  className = "",
-}: {
-  items: string[];
-  className?: string;
-}) {
-  return (
-    <ul className={`flex flex-1 flex-col gap-3 ${className}`}>
-      {items.map((item) => (
-        <li key={item} className="flex gap-3">
-          <Check
-            aria-hidden="true"
-            strokeWidth={3}
-            className="mt-0.5 size-[22px] shrink-0"
-          />
-          {item}
-        </li>
-      ))}
-    </ul>
-  );
-}
+const PRICE =
+  "text-[clamp(40px,12.6vw,50px)] leading-none font-black tracking-[-0.035em] whitespace-nowrap md:text-[clamp(46px,3.7vw,54px)]";
 
 export async function Plans() {
   const buy = buyLink();
-  const promo = await isPromoOpenCached();
+  const { free, premium, pro } = await getPlanCards();
   const year = PRODUCTS.premium_year.priceUzs;
 
   return (
-    <div className="grid gap-3 md:gap-5 xl:grid-cols-[1fr_1.7fr]">
-      <section className={`${CARD} bg-panel max-xl:order-last`}>
-        <h3 className="text-2xl font-extrabold">Bepul</h3>
-        <p className="text-[52px] leading-none font-black tracking-[-0.035em] whitespace-nowrap md:text-[64px]">
-          0 söm
-        </p>
-        <Features items={FREE} />
+    <div className="grid gap-3 md:gap-5 xl:grid-cols-[1fr_1.2fr_1fr]">
+      <section className={`${CARD} bg-panel max-xl:order-1`}>
+        <h3 className="text-2xl font-extrabold">{free.name}</h3>
+        <div>
+          <p className={PRICE}>{formatUzs(free.priceUzs)}</p>
+          <p className="mt-2.5">{free.periodLabel}</p>
+        </div>
+        <Features items={free.features} />
         <InstallButton className={BUTTON_WHITE}>Chrome’ga qöşiş</InstallButton>
       </section>
 
@@ -74,35 +36,65 @@ export async function Plans() {
         <Scene
           name="voice"
           still="voice-premium.webp"
-          className="absolute top-[-20px] right-[-10px] h-[270px] w-[340px] md:top-auto md:right-[-64px] md:bottom-[-26px] md:h-[370px] md:w-[360px]"
+          className="absolute top-[-20px] right-[-10px] h-[270px] w-[340px] md:top-[-6px] md:right-[2px] md:h-[140px] md:w-[180px]"
           stillClassName="object-contain"
         />
         <PremiumPrice
+          features={premium.features}
+          yearlyFeatures={premium.yearlyFeatures ?? premium.features}
           monthly={formatUzs(PRODUCTS.premium_month.priceUzs)}
           yearly={formatUzs(year)}
           yearlyPerMonth={formatUzs(Math.round(year / 12 / 100) * 100)}
           promo={
-            promo
-              ? { price: formatUzs(PROMO.priceUzs), buyers: PROMO.buyers }
+            premium.firstMonthPriceUzs
+              ? { price: formatUzs(premium.firstMonthPriceUzs), buyers: PROMO.buyers }
               : null
           }
         />
-        <Features items={PREMIUM} className="relative md:max-w-[400px]" />
         {buy.viaBot ? (
           <a
             href={buy.href}
             target="_blank"
             rel="noopener noreferrer"
-            className={PREMIUM_BUTTON}
+            className={`${BUTTON_DARK} relative`}
           >
             Telegram orqali oliş
           </a>
         ) : (
-          <InstallButton className={PREMIUM_BUTTON}>
+          <InstallButton className={`${BUTTON_DARK} relative`}>
             Kengaytmada sotib oliş
           </InstallButton>
         )}
       </section>
+
+      <section className={`${CARD} border-2 border-line max-xl:order-2`}>
+        <div className="flex items-center justify-between gap-3">
+          <h3 className="text-2xl font-extrabold">{pro.name}</h3>
+          <p className="-my-1.5 rounded-full bg-panel px-4 py-1.5 text-base font-extrabold text-lime">
+            {pro.badge}
+          </p>
+        </div>
+        <div>
+          <p className={PRICE}>{formatUzs(pro.priceUzs)}</p>
+          <p className="mt-2.5">{pro.periodLabel}</p>
+        </div>
+        <Features items={pro.features} />
+        <p className="rounded-[20px] bg-panel p-4 text-base leading-snug">
+          <strong className="font-extrabold">Nega hali yopiq?</strong>{" "}
+          {pro.unavailableReason}
+        </p>
+        <button
+          type="button"
+          disabled
+          className={`${BUTTON_SOFT} cursor-not-allowed text-body! hover:bg-panel!`}
+        >
+          Hozirça sotuvda emas
+        </button>
+      </section>
+
+      <p className="order-3 mt-2 text-base text-body xl:col-span-3">
+        {MINUTES_NOTE}
+      </p>
     </div>
   );
 }

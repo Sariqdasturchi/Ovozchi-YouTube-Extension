@@ -34,13 +34,21 @@ const EDGE_CACHE_VERSION = "v3";
 // Both natural voices changed on 2026-12-24.
 const NATURAL_CACHE_VERSION = "v3";
 
-export function dubCacheKey(voice: string, originalText: string): string {
+/**
+ * `domain` separates sentences translated with extra term rules (trading), so
+ * those rules can change without touching the cache of every other video.
+ */
+export function dubCacheKey(
+  voice: string,
+  originalText: string,
+  domain = ""
+): string {
   const normalized = originalText.replace(/\s+/g, " ").trim().toLowerCase();
   const version = voice.startsWith("edge")
     ? EDGE_CACHE_VERSION
     : NATURAL_CACHE_VERSION;
   return createHash("sha256")
-    .update(`${version}|${voice}|${normalized}`)
+    .update(`${version}|${voice}|${normalized}${domain ? `|${domain}` : ""}`)
     .digest("hex")
     .slice(0, 40);
 }

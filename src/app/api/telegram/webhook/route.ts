@@ -4,12 +4,13 @@ import { supabaseRpc } from "@/lib/supabase/rest";
 import {
   CURRENT_TERMS,
   LIMITS,
+  NATURAL_BONUS,
   PRODUCTS,
   PROMO,
   isProductId,
   type ProductId,
 } from "@/lib/billing/plans";
-import { isPromoOpen, priceFor, productPrice } from "@/lib/billing/price";
+import { isBonusOpen, isPromoOpen, priceFor, productPrice } from "@/lib/billing/price";
 import { INSTALL_HREF } from "@/lib/constants";
 import {
   formatSum,
@@ -23,8 +24,20 @@ import {
   tg,
   webhookSecret,
 } from "@/lib/telegram/admin-bot";
+import {
+  handleBroadcastCallback,
+  isBroadcastCallback,
+  startBroadcast,
+  takeBroadcastInput,
+} from "@/lib/telegram/broadcast";
+import {
+  handlePaymentsCallback,
+  isPaymentsCallback,
+  sendPaymentsList,
+} from "@/lib/telegram/payments-list";
 import { START_COMPUTER } from "@/lib/telegram/bot-link";
 import { markSeen, statsText } from "@/lib/telegram/bot-stats";
+import { markNoComputer, NO_PC, reminderStatsText } from "@/lib/telegram/reminder";
 
 /**
  * Ovozchi boti (Telegram webhook): kompyuter uchun havola va to'lov.
@@ -39,10 +52,15 @@ import { markSeen, statsText } from "@/lib/telegram/bot-stats";
  *   rasm / fayl (chek)   -> adminga ✅/❌ tugmalari bilan yuboriladi
  * Admin (TELEGRAM_ADMIN_CHAT_ID):
  *   /stat                -> botdagi foydalanuvchilar va havola hisobi
+ *   /tolovlar            -> kim to'lagan, kim to'lamagan (Telegram profili bilan)
+ *   /xabar               -> hammaga xabar: yozish, namuna, tasdiqlab yuborish
  *   ✅ / ❌              -> buyurtma tasdiqlanadi yoki rad etiladi, xaridorga xabar boradi
  *
  * Har so'rovda X-Telegram-Bot-Api-Secret-Token tekshiriladi.
  */
+
+/** /xabar yuborishi javobdan keyin (after) davom etadi. */
+export const maxDuration = 120;
 
 type Chat = { id?: number };
 type PhotoSize = { file_id: string; file_size?: number };
@@ -53,6 +71,7 @@ type Message = {
   from?: { id?: number; username?: string; first_name?: string };
   text?: string;
   caption?: string;
+  media_group_id?: string;
   photo?: PhotoSize[];
   document?: { file_id: string; mime_type?: string; file_name?: string };
 };
@@ -109,21 +128,34 @@ async function sendComputerLink(chatId: number) {
   if (!sent.ok) console.error("[telegram] computer link:", sent.description);
 }
 
+/** Eslatmadagi "Kompyuterim yo'q" tugmasi. */
+async function handleNoComputer(q: CallbackQuery) {
+  const chatId = q.message?.chat?.id ?? q.from?.id;
+  if (chatId != null) await markNoComputer(chatId);
+  await tg("answerCallbackQuery", { callback_query_id: q.id, text: "Rahmat, yozib qöydik." });
+}
+
 const minutes = (seconds: number) => Math.round(seconds / 60);
 
 /** Tarif tugmalari ustidagi shartlar: xaridor nimaga to'layotganini ko'rsin. */
-function tariffTerms(promoOpen: boolean): string {
+function tariffTerms(promoOpen: boolean, bonusOpen: boolean): string {
   const after = LIMITS.premiumAfterCapDailySeconds
     ? ` Tugasa, kuniga ${minutes(LIMITS.premiumAfterCapDailySeconds)} daqiqadan davom etadi.`
     : "";
   const lines = [
     `Premium: oyiga ${minutes(LIMITS.premiumMonthlyNaturalSeconds)} daqiqa tabiiy ovoz, ` +
-      `Sardor va Madina bilan birga jami ${minutes(LIMITS.premiumMonthlyTotalSeconds)} daqiqa.${after}`,
+      `Sardor va Madina bilan birga jami oyiga ${minutes(LIMITS.premiumMonthlyTotalSeconds)} daqiqa.${after}`,
   ];
   if (promoOpen) {
     lines.push(
       `🎁 Birinçi ${PROMO.buyers} xaridorga birinçi oy ${formatSum(PROMO.priceUzs)}, ` +
         `keyingi oylar ${formatSum(PRODUCTS[PROMO.productId].priceUzs)}.`
+    );
+  }
+  if (bonusOpen) {
+    lines.push(
+      `🎙 Birinçi ${NATURAL_BONUS.buyers} xaridorga dastlabki ${NATURAL_BONUS.months} oy tabiiy ovoz ` +
+        `oyiga ${minutes(NATURAL_BONUS.monthlySeconds)} daqiqa.`
     );
   }
   return lines.join("\n");
@@ -134,8 +166,11 @@ async function showTariffs(chatId: number, linkedEmail?: string | null, minutes 
   const order: ProductId[] = minutes
     ? ["pack_30", "pack_100", "premium_month", "premium_year"]
     : SELLABLE;
-  const promoOpen = await isPromoOpen({ chatId });
-  const terms = tariffTerms(promoOpen);
+  const [promoOpen, bonusOpen] = await Promise.all([
+    isPromoOpen({ chatId }),
+    isBonusOpen({ chatId }),
+  ]);
+  const terms = tariffTerms(promoOpen, bonusOpen);
   const rows = order.map((id) => [
     {
       text: `${PRODUCTS[id].title} — ${formatSum(productPrice(id, promoOpen))}`,
@@ -269,6 +304,8 @@ async function handleStart(chatId: number, param: string, isAdmin: boolean) {
       chatId,
       "Ovozchi tölov boti ulangan. Yangi çeklar şu yerga ✅/❌ tugmalari bilan keladi.\n" +
         "Foydalanuvçilar soni: /stat\n" +
+        "Kim tölagan: /tolovlar\n" +
+        "Hammaga xabar yuboriş: /xabar\n" +
         "Xaridor oqimini sinaş uçun: /start buy"
     );
     return;
@@ -430,8 +467,21 @@ export async function POST(request: NextRequest) {
 
   try {
     if (update.callback_query) {
+      const forPayments = isPaymentsCallback(update.callback_query.data);
+      if (forPayments || isBroadcastCallback(update.callback_query.data)) {
+        const chat = update.callback_query.message?.chat?.id;
+        if (String(chat) === config.chatId && forPayments) {
+          await handlePaymentsCallback(update.callback_query, Number(chat));
+        } else if (String(chat) === config.chatId) {
+          await handleBroadcastCallback(update.callback_query, Number(chat), after);
+        } else {
+          await tg("answerCallbackQuery", { callback_query_id: update.callback_query.id, text: "Ruxsat yöq." });
+        }
+        return NextResponse.json({ ok: true });
+      }
       const buy = (update.callback_query.data || "").match(/^buy:(\w+)$/);
-      if (buy) await handleBuyChoice(update.callback_query, buy[1]);
+      if (update.callback_query.data === NO_PC) await handleNoComputer(update.callback_query);
+      else if (buy) await handleBuyChoice(update.callback_query, buy[1]);
       else await handleDecision(update.callback_query, config.chatId);
       return NextResponse.json({ ok: true });
     }
@@ -446,7 +496,13 @@ export async function POST(request: NextRequest) {
     if (!wantsLink) after(() => markSeen(chatId, false));
 
     if (isAdmin && text === "/stat") {
-      await say(chatId, await statsText(config.chatId));
+      await say(chatId, (await statsText(config.chatId)) + (await reminderStatsText()));
+    } else if (isAdmin && text === "/tolovlar") {
+      await sendPaymentsList(chatId);
+    } else if (isAdmin && text === "/xabar") {
+      await startBroadcast(chatId);
+    } else if (isAdmin && !text.startsWith("/") && (await takeBroadcastInput(chatId, msg))) {
+      // Hammaga boradigan xabar yoki uning tugmasi yozildi.
     } else if (wantsLink) {
       await sendComputerLink(chatId);
     } else if (msg.text?.startsWith("/start")) {

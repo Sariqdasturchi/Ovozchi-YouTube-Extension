@@ -5,6 +5,8 @@
 // Plain ESM JavaScript, so scripts/voice-samples.mjs can import it too.
 
 import { EXTRA_PRONUNCIATION } from "./pronunciation-dictionary.mjs";
+import { FIELD_PRONUNCIATION } from "./field-terms.mjs";
+import { TRADING_PRONUNCIATION } from "./trading-terms.mjs";
 
 /**
  * Kalit — kichik harflardagi atama, qiymat — o'zbek ovozi uchun o'qilishi.
@@ -222,7 +224,12 @@ const BASE_PRONUNCIATION = {
  * @type {Record<string, string>}
  */
 export const PRONUNCIATION = Object.fromEntries(
-  Object.entries({ ...EXTRA_PRONUNCIATION, ...BASE_PRONUNCIATION }).filter(
+  Object.entries({
+    ...FIELD_PRONUNCIATION,
+    ...TRADING_PRONUNCIATION,
+    ...EXTRA_PRONUNCIATION,
+    ...BASE_PRONUNCIATION,
+  }).filter(
     ([k]) => !k.endsWith("_")
   )
 );
@@ -263,6 +270,8 @@ const ACRONYM_WORDS = {
   PNG: "pi en ji",
   README: "ridmi",
   CORS: "kors",
+  SIBI: "sibi",
+  BISI: "bisi",
   OAuth: "ou aut",
   DOM: "dom",
   RAM: "ram",
@@ -343,4 +352,46 @@ export function applyPronunciation(text) {
   );
 
   return out;
+}
+
+/**
+ * Model bergan o'qilishlardan ishonchlilarini tanlaydi: so'z manba gapda bor,
+ * bizning lug'atda yo'q va o'qilishi oddiy lotin harflarida bo'lishi kerak.
+ * Aks holda o'zbekcha so'z buzilib o'qilishi mumkin ("gap", "bun").
+ * @param {unknown} raw
+ * @param {string} sourceText
+ * @returns {Record<string, string>}
+ */
+export function pickReadings(raw, sourceText) {
+  /** @type {Record<string, string>} */
+  const picked = {};
+  if (!raw || typeof raw !== "object" || Array.isArray(raw)) return picked;
+  const source = String(sourceText || "").toLowerCase();
+  for (const [key, value] of Object.entries(raw)) {
+    const term = key.trim().toLowerCase();
+    const reading = typeof value === "string" ? value.trim().toLowerCase() : "";
+    if (!/^[a-z][a-z -]{2,39}$/.test(term) || term === "gap") continue;
+    if (!/^[a-z][a-z' -]{1,59}$/.test(reading)) continue;
+    // Bizning lug'at to'liq qoplagan ibora ("buy side liquidity") modelga berilmaydi.
+    if (!/[a-z]/.test(term.replace(TERM_RE, "")) || UZBEK_WORDS.has(term)) continue;
+    if (!new RegExp(`(?<![a-z])${escapeRegex(term)}(?:s|es)?(?![a-z])`).test(source)) continue;
+    picked[term] = reading;
+  }
+  return picked;
+}
+
+/**
+ * @param {string} text
+ * @param {Record<string, string>} readings pickReadings natijasi
+ */
+export function applyReadings(text, readings) {
+  const terms = Object.keys(readings).sort((a, b) => b.length - a.length);
+  if (!terms.length) return text;
+  const re = new RegExp(
+    `(?<![A-Za-z'])(${terms.map(escapeRegex).join("|")})(?:(['-]?)(${SUFFIX}))?(?![A-Za-z'])`,
+    "gi"
+  );
+  return text.replace(re, (_, term, _sep, suffix) =>
+    `${readings[term.toLowerCase()]}${suffix ? suffix.toLowerCase() : ""}`
+  );
 }

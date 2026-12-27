@@ -3,6 +3,8 @@
 @import "shadcn/tailwind.css";
 
 @custom-variant dark (&:is(.dark *));
+/* layout.tsx dagi skript <html> ga qo'yadi */
+@custom-variant android (&:is([data-android] *));
 
 @theme inline {
   --color-background: var(--background);

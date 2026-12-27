@@ -7,8 +7,9 @@ import { Topics } from "@/components/landing/topics";
 import { VoiceStage } from "@/components/landing/voice-stage";
 import { Plans } from "@/components/pricing/plans";
 import { Scene } from "@/components/scene/scene";
+import { AppDownload } from "@/components/site/app-download";
 import { Faq, type FaqItem } from "@/components/site/faq";
-import { InstallButton, PhoneButton } from "@/components/site/install-button";
+import { InstallButton, PhoneButton, TelegramButton } from "@/components/site/install-button";
 import { SiteShell } from "@/components/site/shell";
 import { Steps } from "@/components/site/steps";
 import {
@@ -19,6 +20,7 @@ import {
   WRAP,
 } from "@/components/site/styles";
 import { WhiteBlock } from "@/components/site/white-block";
+import { ANDROID_APP } from "@/lib/android-app";
 import { LIMITS } from "@/lib/billing/plans";
 import {
   CHROME_WEB_STORE_URL,
@@ -39,7 +41,8 @@ const FAQ: FaqItem[] = [
   },
   {
     q: "Telefonda işlaydimi?",
-    a: "Hozirça yöq, mobil ilova tayyorlanmoqda. Hozir kompyuter brauzeridan foydalaning.",
+    a: "Ha, Android telefonlar uçun ilova bor. iPhone uçun ilova hali yöq, hozirça kompyuterda işlatasiz.",
+    link: { href: "/ilova", label: "Android ilova" },
     firstOnMobile: true,
   },
   {
@@ -86,6 +89,15 @@ const MOBILE_STEPS = [
     title: "YouTube’da tugmani bosing",
     text: "Video özbekça ovoz bilan davom etadi.",
   },
+];
+
+const ANDROID_STEPS = [
+  { title: "Ilovani yuklab oling", text: "Rasmiy fayl şu saytda turadi." },
+  {
+    title: "Örnating",
+    text: "Telefon ruxsat söraydi, bu Play Market’dan taşqaridagi ilovalarda odatiy hol.",
+  },
+  { title: "Videoni tanlang", text: "U özbekça ovoz bilan davom etadi." },
 ];
 
 const JSON_LD = {
@@ -181,11 +193,17 @@ export default function HomePage() {
               Chrome’ga bepul qöşiş
             </InstallButton>
             <div className="flex flex-col items-center md:hidden">
-              <p className="mt-3.5 max-w-[320px] text-center text-[15px] leading-[21px] text-balance text-[#e4e4e7]">
+              <p className="mt-3.5 max-w-[320px] text-center text-[15px] leading-[21px] text-balance text-[#e4e4e7] not-android:hidden">
+                Bepul, {ANDROID_APP.size}. Kompyuterda ham işlaydi:
+              </p>
+              <TelegramButton className="min-h-11 gap-2 px-4 text-[15px] font-bold not-android:hidden inline-flex items-center" />
+              <p className="android:hidden mt-3.5 max-w-[320px] text-center text-[15px] leading-[21px] text-balance text-[#e4e4e7]">
                 Ovozchi kompyuterda işlaydi. Havolani Telegram’da olib,
                 kompyuterda oçasiz.
               </p>
-              <CopyLinkButton />
+              <div className="android:hidden">
+                <CopyLinkButton />
+              </div>
             </div>
           </div>
         </div>
@@ -214,7 +232,8 @@ export default function HomePage() {
         >
           <h2 className={SECTION_TITLE}>Örnatiş uç qadam</h2>
           <Steps items={DESKTOP_STEPS} className="max-md:hidden" />
-          <Steps items={MOBILE_STEPS} className="md:hidden" />
+          <Steps items={MOBILE_STEPS} className="android:hidden md:hidden" />
+          <Steps items={ANDROID_STEPS} className="not-android:hidden md:hidden" />
         </section>
       </WhiteBlock>
 
@@ -229,6 +248,14 @@ export default function HomePage() {
           </Link>
         </div>
         <Plans />
+      </section>
+
+      <section id="ilova" className={`${SECTION} scroll-mt-6`}>
+        <h2 className={`${H2} mb-5`}>Android telefonda ham</h2>
+        <p className="mb-7 max-w-[460px] text-body md:mb-10">
+          Ovozchi ilovasi YouTube videolarini telefonda ham özbekça ovozlaştiradi.
+        </p>
+        <AppDownload />
       </section>
 
       <Faq items={FAQ} />
