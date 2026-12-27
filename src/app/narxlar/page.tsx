@@ -93,7 +93,7 @@ function faqItems(bonusOpen: boolean): FaqItem[] {
     },
     {
       q: `Oylik ${natural} daqiqa tabiiy ovoz tugasa nima böladi?`,
-      a: `Dublyaj töxtamaydi, Sardor yoki Madina ovoziga ötadi. Bu oylik jami ${total} daqiqa içida davom etadi.`,
+      a: `Dublyaj töxtamaydi, Sardor yoki Madina ovoziga ötadi. Bu oylik jami ${total} daqiqa içida davom etadi. Yana tabiiy ovoz kerak bölsa, botda qöşimça ${minutes(PRODUCTS.pack_30.extraNaturalSeconds)} yoki ${minutes(PRODUCTS.pack_100.extraNaturalSeconds)} daqiqa sotib olasiz.`,
     },
     {
       q: `Oylik jami ${total} daqiqa tugasa-çi?`,

@@ -1,4 +1,4 @@
-import { LIMITS, NATURAL_BONUS, PRO, PRODUCTS, PROMO } from "@/lib/billing/plans";
+import { LIMITS, NATURAL_BONUS, PRO, PRODUCTS, PROMO, formatUzs } from "@/lib/billing/plans";
 import { isBonusOpenCached, isPromoOpenCached } from "@/lib/billing/price";
 
 /**
@@ -66,6 +66,13 @@ export async function getPlanCards(): Promise<{
   const bonusNote = bonusOpen
     ? `Bonus: birinçi ${NATURAL_BONUS.buyers} xaridorga dastlabki ${NATURAL_BONUS.months} oy oyiga ${minutes(NATURAL_BONUS.monthlySeconds)} daqiqa.`
     : undefined;
+  const packs = [PRODUCTS.pack_30, PRODUCTS.pack_100]
+    .map((p) => `${minutes(p.extraNaturalSeconds)} daqiqa ${formatUzs(p.priceUzs)}`)
+    .join(", ");
+  const packFeature: PlanFeature = {
+    title: "Tabiiy ovoz tugasa: qöşimça daqiqa olasiz",
+    note: `${packs}. Muddati yöq, oy oxirida kuymaydi.`,
+  };
   const afterCapFeature: PlanFeature = {
     title: `${total} daqiqa tugasa: kuniga ${afterCap} daqiqa`,
     note: "Yangi oygaça Sardor yoki Madina ovozida davom etadi.",
@@ -107,6 +114,7 @@ export async function getPlanCards(): Promise<{
       available: true,
       features: [
         { title: `Tabiiy ovoz: oyiga ${natural} daqiqa`, note: bonusNote },
+        packFeature,
         { title: `Jami dublyaj: oyiga ${total} daqiqa`, note: TOTAL_NOTE },
         afterCapFeature,
       ],
@@ -115,6 +123,7 @@ export async function getPlanCards(): Promise<{
           title: `Tabiiy ovoz: oyiga ${natural} daqiqa (${perYear(natural)})`,
           note: bonusNote,
         },
+        packFeature,
         {
           title: `Jami dublyaj: oyiga ${total} daqiqa (${perYear(total)})`,
           note: TOTAL_NOTE,
