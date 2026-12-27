@@ -1,0 +1,18 @@
+# Expo serveriga faqat ilova va u ishlatadigan kengaytma kodi yuboriladi.
+/*
+!/extension
+!/mobile
+/mobile/node_modules
+/mobile/.expo
+/mobile/dist
+/mobile/ios
+/mobile/android
+/mobile/src/injected/generated.ts
+.DS_Store
+.env*
+*.jks
+*.keystore
+*.key
+*.p8
+*.p12
+*.pem
