@@ -30,6 +30,7 @@ import {
   startBroadcast,
   takeBroadcastInput,
 } from "@/lib/telegram/broadcast";
+import { handleReminderCallback, isReminderCallback } from "@/lib/telegram/order-reminder";
 import {
   handlePaymentsCallback,
   isPaymentsCallback,
@@ -52,7 +53,7 @@ import { markNoComputer, NO_PC, reminderStatsText } from "@/lib/telegram/reminde
  *   rasm / fayl (chek)   -> adminga ✅/❌ tugmalari bilan yuboriladi
  * Admin (TELEGRAM_ADMIN_CHAT_ID):
  *   /stat                -> botdagi foydalanuvchilar va havola hisobi
- *   /tolovlar            -> kim to'lagan, kim to'lamagan (Telegram profili bilan)
+ *   /tolovlar            -> kim to'lagan, kim to'lamagan (Telegram profili va eslatma tugmasi)
  *   /xabar               -> hammaga xabar: yozish, namuna, tasdiqlab yuborish
  *   ✅ / ❌              -> buyurtma tasdiqlanadi yoki rad etiladi, xaridorga xabar boradi
  *
@@ -468,10 +469,13 @@ export async function POST(request: NextRequest) {
   try {
     if (update.callback_query) {
       const forPayments = isPaymentsCallback(update.callback_query.data);
-      if (forPayments || isBroadcastCallback(update.callback_query.data)) {
+      const forReminder = isReminderCallback(update.callback_query.data);
+      if (forPayments || forReminder || isBroadcastCallback(update.callback_query.data)) {
         const chat = update.callback_query.message?.chat?.id;
         if (String(chat) === config.chatId && forPayments) {
           await handlePaymentsCallback(update.callback_query, Number(chat));
+        } else if (String(chat) === config.chatId && forReminder) {
+          await handleReminderCallback(update.callback_query, Number(chat));
         } else if (String(chat) === config.chatId) {
           await handleBroadcastCallback(update.callback_query, Number(chat), after);
         } else {
