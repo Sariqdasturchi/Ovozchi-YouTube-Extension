@@ -59,6 +59,24 @@ export async function supabaseSelect<T>(table: string, query: string): Promise<T
   return (await res.json()) as T[];
 }
 
+/** Counts rows without reading them; `filter` is a PostgREST query string. */
+export async function supabaseCount(table: string, filter = ""): Promise<number> {
+  const config = getSupabaseServerConfig();
+  if (!config) throw new Error("Supabase is not configured");
+  const res = await fetch(`${config.url}/rest/v1/${table}?${filter}`, {
+    method: "HEAD",
+    headers: { ...serviceHeaders(config.key), Prefer: "count=exact" },
+    signal: AbortSignal.timeout(REQUEST_TIMEOUT_MS),
+    cache: "no-store",
+  });
+  // "Content-Range: 0-24/383", bo'sh jadvalda "*/0".
+  const total = res.headers.get("content-range")?.split("/")[1];
+  if (!res.ok || !total || !/^\d+$/.test(total)) {
+    throw new Error(`count ${table} failed (${res.status})`);
+  }
+  return Number(total);
+}
+
 /** Inserts one row; returns nothing. */
 export async function supabaseInsert(
   table: string,
