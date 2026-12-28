@@ -37,7 +37,7 @@ function CountCard({
 export async function UserCount() {
   const counts = await userCountsCached();
   if (!counts?.total) return null;
-  const { total, bySource } = counts;
+  const { total, bySource, installed } = counts;
 
   return (
     <section aria-label="Foydalanuvçilar soni" className={`${WRAP} pt-10 md:pt-14`}>
@@ -46,8 +46,8 @@ export async function UserCount() {
           <CountCard
             Icon={Puzzle}
             title="Kengaytma"
-            count={bySource.extension}
-            note="kişi kompyuterda tinglagan"
+            count={installed ?? bySource.extension}
+            note={installed ? "kişi Chrome’ga örnatgan" : "kişi kompyuterda tinglagan"}
             className="bg-panel"
           />
           <CountCard
