@@ -36,8 +36,9 @@ export default function PrivacyPage() {
       <h2>2. Limit va statistika</h2>
       <ul>
         <li>
-          Kengaytma örnatilganda tasodifiy ID yaratiladi. Unga kunlik sarflangan
-          vaqt boğlanadi.
+          Kengaytma yoki ilova örnatilganda tasodifiy ID yaratiladi. Unga kunlik
+          sarflangan vaqt va Ovozchidan kengaytmada yoki ilovada
+          foydalanganingiz boğlanadi.
         </li>
         <li>
           IP manzilingiz bazada oçiq körinişda emas, xeş (qaytarib bölmaydigan
@@ -167,7 +168,8 @@ export default function PrivacyPage() {
           stored without a time limit so the same sentence is not processed
           twice. These records are not linked to a user, device or IP address. A
           random install ID and a hashed IP address are stored with daily usage
-          to apply limits. We also keep anonymous usage counts (video ID, voice,
+          to apply limits. To count our users we also note whether that ID or
+          account uses the extension or the Android app. We also keep anonymous usage counts (video ID, voice,
           number of sentences). To find the most listened videos of the week we
           count listeners per video using a hash that is different for every
           video, so it does not show who listened or what else they watched.

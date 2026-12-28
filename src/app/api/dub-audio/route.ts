@@ -12,6 +12,7 @@ import {
   guardJsonRequest,
   handleRouteError,
 } from "@/lib/api/guard";
+import { recordUserSource } from "@/lib/analytics/user-source";
 import {
   consumeQuota,
   getQuotaStatus,
@@ -125,6 +126,7 @@ export async function POST(request: NextRequest) {
     after(() =>
       consumeQuota(identity, quota, { edgeSec: spentEdge, naturalSec: spentNatural })
     );
+    after(() => recordUserSource(request, identity));
 
     console.log(
       `[ovozchi-dub-audio] audio=${Math.round((audioBase64.length * 3) / 4 / 1024)}KB ` +

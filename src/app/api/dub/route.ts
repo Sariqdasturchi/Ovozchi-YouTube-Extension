@@ -19,6 +19,7 @@ import {
 } from "@/lib/cache/dub-cache";
 import { detectDomain } from "@/lib/dubbing/domains.mjs";
 import { recordDubUsage } from "@/lib/analytics/dub-usage";
+import { recordUserSource } from "@/lib/analytics/user-source";
 import { recordListener } from "@/lib/popular";
 import {
   findHeardLines,
@@ -515,6 +516,7 @@ export async function POST(request: NextRequest) {
     }
 
     if (dubbedSegments.length) {
+      after(() => recordUserSource(request, identity));
       after(() =>
         recordDubUsage({
           videoId,
