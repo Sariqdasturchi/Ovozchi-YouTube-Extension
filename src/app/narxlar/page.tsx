@@ -138,7 +138,7 @@ function faqItems(bonusOpen: boolean): FaqItem[] {
 }
 
 const CELL = "text-left align-top md:border-t md:border-line md:py-6 md:pr-4";
-const PACK_BUTTON = `${BUTTON_SOFT} min-h-[52px]! text-[17px]!`;
+const PACK_BUTTON = `${BUTTON_SOFT} md:justify-self-end min-h-[52px]! text-[17px]!`;
 
 export default async function PricingPage() {
   const { premium } = await getPlanCards();
@@ -161,14 +161,14 @@ export default async function PricingPage() {
         {/* Telefonda qator nomi alohida satrda, tagida uchta ustun. */}
         <table
           role="table"
-          className="w-full border-collapse text-[15px] max-md:block md:text-xl"
+          className="w-full border-collapse text-[15px] max-md:block md:table-fixed md:text-xl"
         >
           <thead role="rowgroup" className="max-md:block">
             <tr role="row" className="max-md:grid max-md:grid-cols-3 max-md:gap-x-3">
               <th
                 role="columnheader"
                 scope="col"
-                className="pb-4 text-left font-semibold text-soft max-md:sr-only"
+                className="pb-4 text-left align-top font-semibold text-soft max-md:sr-only"
               >
                 Imkoniyat
               </th>
@@ -228,12 +228,12 @@ export default async function PricingPage() {
           {packs.map((pack) => (
             <div
               key={pack.id}
-              className="flex flex-wrap items-center justify-between gap-x-9 gap-y-4 border-t border-line py-7"
+              className="flex flex-wrap items-center justify-between gap-x-9 gap-y-4 border-t border-line py-7 md:grid md:grid-cols-4 md:gap-x-0"
             >
               <h3 className="text-[32px] leading-[1.1] font-black tracking-[-0.03em] whitespace-nowrap max-sm:w-full md:text-[44px]">
                 {minutes(pack.extraNaturalSeconds)} daqiqa
               </h3>
-              <p className="text-xl sm:ml-auto md:text-2xl">
+              <p className="text-xl sm:max-md:ml-auto md:col-start-3 md:text-2xl">
                 {formatUzs(pack.priceUzs)}
                 <span className="block text-base text-soft">
                   bir marta, muddatsiz

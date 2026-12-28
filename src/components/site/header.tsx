@@ -11,9 +11,9 @@ export function SiteHeader() {
   return (
     <>
       <header
-        className={`${WRAP} relative z-20 flex h-[76px] shrink-0 items-center justify-between gap-6 md:h-[92px]`}
+        className={`${WRAP} relative z-20 flex h-[76px] shrink-0 items-center justify-between gap-6 md:grid md:h-[92px] md:grid-cols-[1fr_auto_1fr]`}
       >
-        <Link href="/" className="inline-flex min-h-11 items-center gap-3">
+        <Link href="/" className="inline-flex min-h-11 items-center gap-3 justify-self-start">
           <OvozchiLogo size={38} />
           <span className="text-2xl leading-none font-black tracking-[-0.03em] md:text-[27px]">
             Ovozchi
@@ -39,7 +39,7 @@ export function SiteHeader() {
           href={INSTALL_HREF}
           target={IS_STORE_LIVE ? "_blank" : undefined}
           rel={IS_STORE_LIVE ? "noopener noreferrer" : undefined}
-          className={`${BUTTON_WHITE} min-h-12! px-6! text-base! whitespace-nowrap max-md:hidden`}
+          className={`${BUTTON_WHITE} min-h-12! px-6! text-base! justify-self-end whitespace-nowrap max-md:hidden`}
         >
           Chrome’ga qöşiş
         </a>

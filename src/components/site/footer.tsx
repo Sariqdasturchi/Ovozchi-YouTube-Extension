@@ -36,7 +36,7 @@ export function SiteFooter() {
           Chrome’ga bepul qöşiş
         </InstallButton>
 
-        <div className="mt-[60px] flex flex-wrap justify-between gap-x-14 gap-y-7 border-t-2 border-ground pt-7 md:mt-[clamp(64px,7.6vw,110px)]">
+        <div className="mt-[60px] flex flex-wrap justify-between gap-x-14 gap-y-7 border-t-2 border-ground pt-7 xl:grid xl:grid-cols-4 xl:gap-x-8 md:mt-[clamp(64px,7.6vw,110px)]">
           <Column title="Aloqa" id="aloqa">
             <a
               href={CONTACT.telegramUrl}
@@ -78,7 +78,7 @@ export function SiteFooter() {
               Pulni qaytariş
             </Link>
           </Column>
-          <p className="pt-2.5 text-base max-md:w-full">
+          <p className="pt-2.5 text-base max-xl:w-full xl:text-right">
             © 2026 Ovozchi. Özbekistonda yaratilgan.
           </p>
         </div>

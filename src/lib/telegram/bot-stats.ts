@@ -1,3 +1,5 @@
+import { cacheLife } from "next/cache";
+import { telegramConfig } from "@/lib/telegram/admin-bot";
 import { supabaseRpc, supabaseSelect } from "@/lib/supabase/rest";
 
 /** Bot foydalanuvchilari hisobi (supabase/bot-hisobi.sql). */
@@ -87,4 +89,21 @@ export async function statsText(adminChatId: string): Promise<string> {
     "Özingizning çatingiz sanalmaydi." +
     (s.imported ? ` ${s.imported} kişi hisoblagiçdan oldin tölov uçun yozgan.` : "")
   );
+}
+
+/** Bosh sahifa uchun: botdan foydalanganlar soni. Baza o'qilmasa: null. */
+export async function botUsersCached(): Promise<number | null> {
+  "use cache";
+  cacheLife("minutes");
+  const config = telegramConfig();
+  if (!config) return null;
+  try {
+    const { users } = await supabaseRpc<BotStats>("ovozchi_bot_stats", {
+      p_admin: Number(config.chatId),
+    });
+    return users;
+  } catch (err) {
+    console.warn("[bot-stats] users:", err);
+    return null;
+  }
 }
