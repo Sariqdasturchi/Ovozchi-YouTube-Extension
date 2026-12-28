@@ -15,6 +15,7 @@
   const LEVELS = { off: 0, low: 0.15, high: 0.4 };
   let original = settings.original in LEVELS ? settings.original : "low";
   settings.duckingVolume = LEVELS[original];
+  const wantedId = new URLSearchParams(location.search).get("v");
   const pending = new Map();
   const changeListeners = [];
   let seq = 0;
@@ -71,6 +72,85 @@
       onChanged: { addListener: (fn) => changeListeners.push(fn) },
     },
   };
+
+  // --- Subtitr yo'qolmasin ---
+  // Mobil YouTube subtitrni o'zi, ko'pincha content.js ishga tushishidan oldin
+  // yuklaydi va o'sha trekni qayta so'ramaydi. Shuning uchun kelgan subtitr
+  // saqlanadi va content.js so'raganda unga qayta beriladi.
+
+  const captionsByVideo = new Map(); // videoId -> TIMEDTEXT xabari
+  let captionUrl = ""; // pleyerning o'zi so'ragan, imzolangan oxirgi havola
+  let captionTimers = [];
+
+  function captionInfo(url) {
+    try {
+      const parsed = new URL(url, location.origin);
+      if (!parsed.pathname.includes("/api/timedtext")) return null;
+      // "tlang" YouTube'ning mashina tarjimasi: u kerak emas.
+      if (parsed.searchParams.get("tlang")) return null;
+      return { id: parsed.searchParams.get("v"), url: parsed };
+    } catch {
+      return null;
+    }
+  }
+
+  // Hook kechiksa ham pleyer so'ragan havola brauzer jurnalida qoladi.
+  try {
+    new PerformanceObserver((list) => {
+      for (const entry of list.getEntries()) {
+        const info = captionInfo(entry.name);
+        if (info && info.id === wantedId) captionUrl = info.url.href;
+      }
+    }).observe({ type: "resource", buffered: true });
+  } catch {}
+
+  function stopCaptionTimers() {
+    captionTimers.forEach(clearTimeout);
+    captionTimers = [];
+  }
+
+  function refetchCaptions() {
+    const info = captionUrl && captionInfo(captionUrl);
+    if (!info) return;
+    // Javobni page-hook.js ushlaydi va odatdagidek TIMEDTEXT qilib yuboradi.
+    const url = location.origin + info.url.pathname + info.url.search;
+    window.fetch(url, { credentials: "include" }).catch(() => {});
+  }
+
+  function reselectCaptions() {
+    const player = getPlayer();
+    try {
+      const track = player.getOption("captions", "track");
+      if (!track || !track.languageCode) return;
+      player.setOption("captions", "track", {});
+      player.setOption("captions", "track", track);
+    } catch {}
+  }
+
+  window.addEventListener("message", (event) => {
+    if (event.source !== window || !event.data) return;
+    const data = event.data;
+    if (data.source === "ovozchi-hook" && data.type === "TIMEDTEXT" && !data.replayed) {
+      const info = captionInfo(data.url);
+      if (!info || !info.id) return;
+      captionsByVideo.set(info.id, data);
+      stopCaptionTimers();
+    } else if (data.source === "ovozchi-content" && data.type === "LOAD_CAPTIONS") {
+      stopCaptionTimers();
+      const saved = captionsByVideo.get(wantedId);
+      if (saved) {
+        window.postMessage(Object.assign({}, saved, { replayed: true }), location.origin);
+        return;
+      }
+      captionTimers = [
+        setTimeout(refetchCaptions, 1500),
+        setTimeout(reselectCaptions, 3500),
+        setTimeout(refetchCaptions, 7000),
+      ];
+    } else if (data.source === "ovozchi-content" && data.type === "RESTORE_CAPTIONS") {
+      stopCaptionTimers();
+    }
+  });
 
   // --- Faqat video ko'rinadi ---
 
@@ -197,7 +277,6 @@
   const getVideo = () =>
     document.querySelector("video.html5-main-video") || document.querySelector("#movie_player video");
   const isAd = () => Boolean(getPlayer() && getPlayer().classList.contains("ad-showing"));
-  const wantedId = new URLSearchParams(location.search).get("v");
 
   function dubButton() {
     const host = document.getElementById("ovozchi-floating-root");
