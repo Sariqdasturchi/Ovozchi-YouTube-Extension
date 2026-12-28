@@ -77,6 +77,28 @@ export async function supabaseCount(table: string, filter = ""): Promise<number>
   return Number(total);
 }
 
+/** Updates the rows matching `query` (PostgREST query string) and returns them. */
+export async function supabaseUpdate<T>(
+  table: string,
+  query: string,
+  values: Record<string, unknown>
+): Promise<T[]> {
+  const config = getSupabaseServerConfig();
+  if (!config) throw new Error("Supabase is not configured");
+  const res = await fetch(`${config.url}/rest/v1/${table}?${query}`, {
+    method: "PATCH",
+    headers: { ...serviceHeaders(config.key), Prefer: "return=representation" },
+    body: JSON.stringify(values),
+    signal: AbortSignal.timeout(REQUEST_TIMEOUT_MS),
+    cache: "no-store",
+  });
+  if (!res.ok) {
+    const text = await res.text().catch(() => "");
+    throw new Error(`update ${table} failed (${res.status}): ${text.slice(0, 200)}`);
+  }
+  return (await res.json()) as T[];
+}
+
 /** Inserts one row; returns nothing. */
 export async function supabaseInsert(
   table: string,

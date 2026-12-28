@@ -1,6 +1,7 @@
 import { supabaseSelect } from "@/lib/supabase/rest";
 import { formatSum, productTitle, tg } from "@/lib/telegram/admin-bot";
-import { escapeHtml, profileLink } from "@/lib/telegram/buyer-profile";
+import { escapeHtml, profileLink, tashkentTime } from "@/lib/telegram/buyer-profile";
+import { reminderKey } from "@/lib/telegram/order-reminder";
 
 /** Admin /tolovlar: kim to'lagan, kim buyurtma ochib to'lamagan. Profili bosilsa ochiladi. */
 
@@ -11,7 +12,7 @@ type View = "paid" | "pending";
 
 interface Row {
   id: number;
-  user_id: string;
+  user_id: string | null; // hisobini o'chirgan xaridorda bo'sh
   product: string;
   amount_uzs: number;
   created_at: string;
@@ -24,21 +25,8 @@ export type ListCallback = { id: string; data?: string; message?: { message_id: 
 
 export const isPaymentsCallback = (data: string | undefined) => CALLBACK.test(data || "");
 
-function when(iso: string): string {
-  const parts = new Intl.DateTimeFormat("en-GB", {
-    timeZone: "Asia/Tashkent",
-    day: "2-digit",
-    month: "2-digit",
-    year: "numeric",
-    hour: "2-digit",
-    minute: "2-digit",
-  }).formatToParts(new Date(iso));
-  const get = (type: string) => parts.find((p) => p.type === type)?.value;
-  return `${get("day")}.${get("month")}.${get("year")} ${get("hour")}:${get("minute")}`;
-}
-
 async function emailsOf(rows: Row[]): Promise<Map<string, string>> {
-  const ids = [...new Set(rows.map((r) => r.user_id))];
+  const ids = [...new Set(rows.map((r) => r.user_id).filter((id) => id !== null))];
   if (!ids.length) return new Map();
   const found = await supabaseSelect<{ user_id: string; email: string | null }>(
     "profiles",
@@ -48,9 +36,9 @@ async function emailsOf(rows: Row[]): Promise<Map<string, string>> {
 }
 
 async function page(view: View, wanted: number) {
-  const totals = await supabaseSelect<{ amount_uzs: number; user_id: string }>(
+  const totals = await supabaseSelect<{ id: number; amount_uzs: number; user_id: string | null }>(
     "payments",
-    `status=eq.${view}&select=amount_uzs,user_id`
+    `status=eq.${view}&select=id,amount_uzs,user_id`
   );
   const last = Math.max(0, Math.ceil(totals.length / PAGE) - 1);
   const index = Math.min(wanted, last);
@@ -68,17 +56,17 @@ async function page(view: View, wanted: number) {
   const items = rows.map((r, i) => {
     const state =
       view === "paid"
-        ? `✅ ${when(r.paid_at || r.created_at)}`
+        ? `✅ ${tashkentTime(r.paid_at || r.created_at)}`
         : r.claimed_at
           ? "🧾 Çek kelgan, tekşiriş kerak"
-          : `⏳ Çek kelmagan, oçilgan: ${when(r.created_at)}`;
+          : `⏳ Çek kelmagan, oçilgan: ${tashkentTime(r.created_at)}`;
     return (
       `<b>#${r.id}</b> ${profiles[i]}\n` +
       `${escapeHtml(productTitle(r.product))}, ${formatSum(r.amount_uzs)}\n` +
-      `${escapeHtml(emails.get(r.user_id) || "—")}\n${state}`
+      `${escapeHtml((r.user_id && emails.get(r.user_id)) || "—")}\n${state}`
     );
   });
-  const people = new Set(totals.map((t) => t.user_id)).size;
+  const people = new Set(totals.map((t) => t.user_id ?? t.id)).size;
   const sum = totals.reduce((n, t) => n + t.amount_uzs, 0);
   const head =
     view === "paid"
@@ -90,12 +78,16 @@ async function page(view: View, wanted: number) {
     ...(index > 0 ? [key("‹ Yangiroq", view, index - 1)] : []),
     ...(index < last ? [key("Eskiroq ›", view, index + 1)] : []),
   ];
+  const remind =
+    view === "pending" ? rows.filter((r) => !r.claimed_at).map((r) => reminderKey(r.id)) : [];
+  const remindRows = remind.flatMap((_, i) => (i % 2 ? [] : [remind.slice(i, i + 2)]));
   return {
     text: [head, ...(items.length ? items : ["Hozirça yöq."])].join("\n\n"),
     parse_mode: "HTML",
     disable_web_page_preview: true,
     reply_markup: {
       inline_keyboard: [
+        ...remindRows,
         ...(nav.length ? [nav] : []),
         [view === "paid" ? key("Tölamaganlar", "pending", 0) : key("Tölaganlar", "paid", 0)],
       ],
