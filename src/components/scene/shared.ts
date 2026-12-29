@@ -20,19 +20,10 @@ export type SceneName =
   | "mountain"
   | "ball";
 
-/** Ovoz sahnasi har kadrda shu qiymatlarni o'qiydi (React qayta chizmaydi). */
-export interface VoiceState {
-  voice: number;
-  /** 0 dan 1 gacha: yozuvning qancha qismi tinglangan. */
-  progress: number;
-  playing: boolean;
-}
-
 export interface SceneContext {
   canvas: HTMLCanvasElement;
   /** Yaltiroq materiallar uchun studiya yorug'ligi. */
   environment: THREE.Texture;
-  voice?: { current: VoiceState };
 }
 
 export interface Frame {

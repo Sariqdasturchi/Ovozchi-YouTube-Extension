@@ -50,16 +50,25 @@ const DOWNLOADS = "ilova-apk";
 export const countClick = () => count("telegram-tugma");
 export const countDownload = () => count(DOWNLOADS);
 
-/** Ilova yuklab olinishi alohida o'qiladi: SQL funksiyani qayta ishga tushirish shart emas. */
+/**
+ * Ilova saytdan necha marta yuklab olingan. Bot ham, bosh sahifa ham shu sonni
+ * ko'rsatadi. Alohida o'qiladi: SQL funksiyani qayta ishga tushirish shart emas.
+ */
+export async function appDownloads(): Promise<{ total: number; today: number }> {
+  const rows = await supabaseSelect<{ day: string; n: number }>(
+    "site_counts",
+    `name=eq.${DOWNLOADS}&select=day,n`
+  );
+  const today = new Date().toLocaleDateString("en-CA", { timeZone: "Asia/Tashkent" });
+  return {
+    total: rows.reduce((sum, row) => sum + row.n, 0),
+    today: rows.find((row) => row.day === today)?.n ?? 0,
+  };
+}
+
 async function downloadsText(): Promise<string> {
   try {
-    const rows = await supabaseSelect<{ day: string; n: number }>(
-      "site_counts",
-      `name=eq.${DOWNLOADS}&select=day,n`
-    );
-    const today = new Date().toLocaleDateString("en-CA", { timeZone: "Asia/Tashkent" });
-    const total = rows.reduce((sum, row) => sum + row.n, 0);
-    const now = rows.find((row) => row.day === today)?.n;
+    const { total, today: now } = await appDownloads();
     return `${total}${now ? ` (bugun +${now})` : ""}`;
   } catch (err) {
     console.error("[bot-stats] downloads:", err);

@@ -1,7 +1,7 @@
 "use client";
 
 import { useEffect, useRef, useState } from "react";
-import type { SceneName, VoiceState } from "./shared";
+import type { SceneName } from "./shared";
 
 /**
  * 3D sahna o'rni. Avval tayyor rasm ko'rinadi. Sahifa to'liq yuklanib,
@@ -73,7 +73,6 @@ export function Scene({
   stillMobile,
   alt = "",
   eager = false,
-  voice,
   className = "absolute inset-0",
   stillClassName = "object-cover",
   interactive = false,
@@ -84,7 +83,6 @@ export function Scene({
   stillMobile?: string;
   alt?: string;
   eager?: boolean;
-  voice?: { current: VoiceState };
   className?: string;
   stillClassName?: string;
   /** Sahnani sichqoncha yoki barmoq bilan aylantirish mumkin. */
@@ -105,7 +103,6 @@ export function Scene({
         const { mountScene } = await import("./engine");
         if (controller.signal.aborted) return;
         await mountScene(canvas, name, {
-          voice,
           onFirstFrame: () => setLive(true),
           onGiveUp: () => {
             capable = false;
@@ -132,7 +129,7 @@ export function Scene({
       observer.disconnect();
       controller.abort();
     };
-  }, [name, voice]);
+  }, [name]);
 
   return (
     <div className={className}>

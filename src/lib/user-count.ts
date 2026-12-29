@@ -2,6 +2,7 @@ import { cacheLife } from "next/cache";
 import { storeUsers } from "@/lib/chrome-store";
 import { getSupabaseServerConfig, supabaseCount } from "@/lib/supabase/rest";
 import { telegramConfig } from "@/lib/telegram/admin-bot";
+import { appDownloads } from "@/lib/telegram/bot-stats";
 
 export interface UserCounts {
   /** Botdagilar + ro'yxatdan o'tganlar. */
@@ -10,6 +11,8 @@ export interface UserCounts {
   bySource: { extension: number; app: number } | null;
   /** Kengaytmani o'rnatganlar, Chrome do'konidagi son; o'qilmasa: null. */
   installed: number | null;
+  /** Ilova saytdan necha marta yuklab olingan (botdagi /stat bilan bir son); o'qilmasa: null. */
+  downloads: number | null;
 }
 
 /**
@@ -25,16 +28,26 @@ export async function userCountsCached(): Promise<UserCounts | null> {
   // Egasining chati sanalmaydi, shuning uchun uning bog'lanishi ham ayrilmaydi.
   const notAdmin = `chat_id=neq.${encodeURIComponent(admin)}`;
   try {
-    const [bot, registered, linked, bySource, installed] = await Promise.all([
+    const [bot, registered, linked, bySource, installed, downloads] = await Promise.all([
       supabaseCount("bot_users", notAdmin),
       supabaseCount("profiles"),
       supabaseCount("tg_links", notAdmin),
       countBySource(),
       storeUsers(),
+      countDownloads(),
     ]);
-    return { total: bot + registered - linked, bySource, installed };
+    return { total: bot + registered - linked, bySource, installed, downloads };
   } catch (err) {
     console.warn("[user-count]", err);
+    return null;
+  }
+}
+
+async function countDownloads(): Promise<number | null> {
+  try {
+    return (await appDownloads()).total;
+  } catch (err) {
+    console.warn("[user-count] downloads:", err);
     return null;
   }
 }

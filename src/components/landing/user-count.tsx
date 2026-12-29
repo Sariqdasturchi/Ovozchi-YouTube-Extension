@@ -37,7 +37,7 @@ function CountCard({
 export async function UserCount() {
   const counts = await userCountsCached();
   if (!counts?.total) return null;
-  const { total, bySource, installed } = counts;
+  const { total, bySource, installed, downloads } = counts;
 
   return (
     <section aria-label="Foydalanuvçilar soni" className={`${WRAP} pt-10 md:pt-14`}>
@@ -53,13 +53,13 @@ export async function UserCount() {
           <CountCard
             Icon={Smartphone}
             title="Ilova"
-            count={bySource.app}
-            note="kişi telefonda tinglagan"
+            count={downloads || bySource.app}
+            note={downloads ? "marta telefonga yuklab olingan" : "kişi telefonda tinglagan"}
             className="bg-panel"
           />
           <CountCard
             Icon={UsersRound}
-            title="Jami"
+            title="Foydalanuvçilar"
             count={total}
             note="kişi botga kirgan va röyxatdan ötgan"
             className={`${LIGHT} bg-lime max-md:col-span-2`}
