@@ -605,6 +605,8 @@
   // Set after a seek into an unbuffered part: the video waits for dubbing.
   let seekBuffering = null; // { until: number } | null
   const SEEK_BUFFER_MAX_MS = 15000;
+  // Scrubbing makes many seeks in a row: ask only for the place it stops at.
+  const SEEK_SETTLE_MS = 500;
 
   function finishSeekBuffering(video, btn) {
     if (!seekBuffering) return;
@@ -669,6 +671,8 @@
         fromTime - now <= LOOKAHEAD_SECONDS
       ) {
         const epoch = timelineEpoch;
+        const run = runId;
+        const voice = selectedVoice;
         isFetchingAhead = true;
         const result = await fetchDubBatch(
           videoId,
@@ -676,7 +680,14 @@
           fromTime,
           seekBuffering ? INITIAL_BATCH_SEGMENTS : LOOKAHEAD_BATCH_SEGMENTS
         );
-        if (epoch !== timelineEpoch) return; // user seeked meanwhile
+        if (epoch !== timelineEpoch) {
+          // The user seeked meanwhile. The batch is paid for: keep it, so that
+          // going back does not wait. After a voice change it is of no use.
+          if (isActive && run === runId && voice === selectedVoice && result.ok) {
+            mergeTimelineSegments(result.data?.segments || []);
+          }
+          return;
+        }
         isFetchingAhead = false;
 
         if (!isActive || activeMode !== "timelock") return;
@@ -773,6 +784,7 @@
     }
 
     fetchedUpToTime = targetTime;
+    nextLookaheadAt = Date.now() + SEEK_SETTLE_MS;
     pauseForBuffering(video);
     seekBuffering = { until: Date.now() + SEEK_BUFFER_MAX_MS };
     setButtonState(btn, "Tayyorlanmoqda...", "loading");

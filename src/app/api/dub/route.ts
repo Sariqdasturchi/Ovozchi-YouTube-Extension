@@ -15,6 +15,7 @@ import {
 } from "@/lib/dubbing/tts";
 import {
   dubPersonKey,
+  dubSpeechKey,
   dubWindowKeys,
   getDubCacheStore,
   legacyDubKey,
@@ -60,6 +61,51 @@ const MAX_TITLE_LENGTH = 200;
 const MAX_VIDEO_SECONDS = 12 * 60 * 60;
 /** Dubbed speech may run this far into the pause after its sentence. */
 const MAX_PAUSE_USE_SECONDS = 1;
+
+/**
+ * Sentences being made right now by this server. A second identical request
+ * (a client that timed out and asks again, or two viewers of a new video) waits
+ * for the first one instead of paying for the same work twice.
+ */
+const inProgress = new Map<string, Promise<ProducedSegments>>();
+
+/**
+ * Sentences a person is getting right now. Another request of the same person
+ * for the same sentence (retry after a timeout, a seek back) waits until the
+ * first is stored, so it is neither made nor charged a second time.
+ */
+const personLines = new Map<string, Promise<void>>();
+const PERSON_WAIT_MS = 15_000;
+
+/** Waits for earlier requests with these lines. Returns the "stored" signal. */
+async function takeTurn(lines: string[]): Promise<() => void> {
+  const earlier = new Set(lines.flatMap((line) => personLines.get(line) ?? []));
+  let finish = () => {};
+  const mine = new Promise<void>((resolve) => (finish = resolve));
+  for (const line of lines) personLines.set(line, mine);
+  void mine.then(() => {
+    for (const line of lines) {
+      if (personLines.get(line) === mine) personLines.delete(line);
+    }
+  });
+  if (earlier.size) {
+    let timer: ReturnType<typeof setTimeout> | undefined;
+    await Promise.race([
+      Promise.all(earlier),
+      new Promise((resolve) => (timer = setTimeout(resolve, PERSON_WAIT_MS))),
+    ]);
+    clearTimeout(timer);
+  }
+  return finish;
+}
+
+interface ProducedSegments {
+  results: PromiseSettledResult<{ key: string; speechKey: string; value: CachedDub }>[];
+  translateMs: number;
+  ttsMs: number;
+  /** Sentences whose natural audio was already stored. */
+  reused: number;
+}
 
 interface DubRequestBody {
   videoId?: string;
@@ -256,6 +302,7 @@ async function resolveServerCaptions(
 export async function POST(request: NextRequest) {
   const t0 = Date.now();
   let refund: (() => Promise<void>) | null = null;
+  let endTurn = () => {};
   try {
     const body = await guardJsonRequest<DubRequestBody>(request, {
       routeKey: "dub",
@@ -334,6 +381,12 @@ export async function POST(request: NextRequest) {
         { headers: corsHeaders(request) }
       );
     }
+
+    endTurn = await takeTurn(
+      upcoming.map((seg) =>
+        [identity.subject, videoId, requestedVoice, seg.text].join("|")
+      )
+    );
 
     // Replaying a sentence this person already heard in the same voice is free,
     // also when the minutes for that voice are used up.
@@ -456,9 +509,11 @@ export async function POST(request: NextRequest) {
     let translateMs = 0;
     let ttsMs = 0;
     let failedCount = 0;
+    let reusedCount = 0;
     const toCache = new Map<string, CachedDub>();
+    const speechCopies = new Map<string, CachedDub>();
 
-    if (missing.length) {
+    const produce = async (): Promise<ProducedSegments> => {
       const tTranslate = Date.now();
       // Cached neighbours in this window are context too, so each sentence is
       // translated with the speech around it.
@@ -475,31 +530,59 @@ export async function POST(request: NextRequest) {
           .join(" ")
           .slice(0, 400),
       });
-      translateMs = Date.now() - tTranslate;
+      const translateMs = Date.now() - tTranslate;
 
       const tTts = Date.now();
+      // The natural voice is paid per character: never buy the same text twice.
+      const speechKeys = translated.map((seg) =>
+        dubSpeechKey(voice, seg.textUz, seg.readings)
+      );
+      const spoken =
+        voice === edgeVoice
+          ? new Map<string, CachedDub>()
+          : await readCache([...new Set(speechKeys)]);
       // One failed TTS call must not fail the whole batch.
       const results = await Promise.allSettled(
-        translated.map(async (seg) => {
-          const { audioDataUrl, provider } = await synthesizeUzbekSpeech(
-            seg.textUz,
-            voice,
-            (seg.slotEnd ?? seg.end) - seg.start,
-            seg.readings
-          );
+        translated.map(async (seg, i) => {
+          const { audioDataUrl, provider, audioPath } =
+            spoken.get(speechKeys[i]) ?? {
+              ...(await synthesizeUzbekSpeech(
+                seg.textUz,
+                voice,
+                (seg.slotEnd ?? seg.end) - seg.start,
+                seg.readings
+              )),
+              audioPath: undefined,
+            };
           return {
             key: keyOf(seg),
+            speechKey: speechKeys[i],
             value: {
               textUz: seg.textUz,
               audioDataUrl,
               provider,
+              audioPath,
               voice,
               originalText: seg.text,
             } as CachedDub,
           };
         })
       );
-      ttsMs = Date.now() - tTts;
+      return { results, translateMs, ttsMs: Date.now() - tTts, reused: spoken.size };
+    };
+
+    if (missing.length) {
+      const job = missing.map(keyOf).join();
+      const running = inProgress.get(job);
+      const work = running ?? produce();
+      if (!running) {
+        inProgress.set(job, work);
+        const done = () => inProgress.delete(job);
+        work.then(done, done);
+      }
+      const { results, ...made } = await work;
+      ({ translateMs, ttsMs } = made);
+      reusedCount = running ? results.length : made.reused;
 
       // Fallback audio (e.g. Edge used because the natural voice failed) is
       // returned to the user but not cached, so the real voice is tried again.
@@ -507,7 +590,11 @@ export async function POST(request: NextRequest) {
         if (r.status !== "fulfilled") continue;
         freshByKey.set(r.value.key, r.value.value);
         if (isNaturalProvider(r.value.value.provider) === (voice !== edgeVoice)) {
-          toCache.set(r.value.key, r.value.value);
+          // The request that made them also stores them.
+          if (!running) {
+            toCache.set(r.value.key, r.value.value);
+            if (voice !== edgeVoice) speechCopies.set(r.value.speechKey, r.value.value);
+          }
         }
       }
       const failed = results.filter((r) => r.status === "rejected");
@@ -519,7 +606,7 @@ export async function POST(request: NextRequest) {
         );
       }
 
-      if (!freshByKey.size && !cachedByKey.size && translated.length) {
+      if (!freshByKey.size && !cachedByKey.size && results.length) {
         throw new ApiError(
           "TTS_FAILED",
           "Ovoz yaratiş vaqtinça işlamayapti. Birozdan keyin qayta urinib köring.",
@@ -528,23 +615,24 @@ export async function POST(request: NextRequest) {
       }
     }
 
+    // Fallback audio in the wrong voice is not kept.
+    const naturalOrEdge = (dub?: CachedDub) =>
+      dub && isNaturalProvider(dub.provider) === (voice !== edgeVoice) ? dub : undefined;
     const ownCopies = new Map<string, CachedDub>();
     keys.forEach((key, i) => {
-      const hit = toCache.get(key) ?? cachedByKey.get(key);
+      const hit = toCache.get(key) ?? cachedByKey.get(key) ?? naturalOrEdge(freshByKey.get(key));
       if (hit && !fromPerson.has(key)) ownCopies.set(personKeys[i], hit);
     });
-    if (ownCopies.size) {
-      // Save after the response is sent, so users do not wait for uploads. The
-      // own copies come second: they point to the audio uploaded first.
-      after(async () => {
-        try {
-          if (toCache.size) await cacheStore.setMany(toCache);
-          await cacheStore.setMany(ownCopies);
-        } catch (err) {
-          console.warn("[ovozchi-dub] cache write failed:", err);
-        }
-      });
-    }
+    const storeCopies = async () => {
+      if (!ownCopies.size) return;
+      // The own copies come second: they point to the audio uploaded first.
+      try {
+        if (toCache.size) await cacheStore.setMany(toCache);
+        await cacheStore.setMany(new Map([...speechCopies, ...ownCopies]));
+      } catch (err) {
+        console.warn("[ovozchi-dub] cache write failed:", err);
+      }
+    };
 
     const dubByKey = (key: string) => cachedByKey.get(key) ?? freshByKey.get(key);
     const dubbedSegments: DubSegmentResponse[] = upcoming.flatMap((seg, i) => {
@@ -589,9 +677,17 @@ export async function POST(request: NextRequest) {
       })
     );
 
-    if (newlyHeard.length) {
-      after(() => rememberHeardLines(videoId, identity.subject, newlyHeard));
-    }
+    // Save after the response is sent, so users do not wait for uploads.
+    after(async () => {
+      try {
+        await Promise.all([
+          storeCopies(),
+          rememberHeardLines(videoId, identity.subject, newlyHeard),
+        ]);
+      } finally {
+        endTurn();
+      }
+    });
 
     if (dubbedSegments.length) {
       after(() => recordUserSource(request, identity));
@@ -616,7 +712,7 @@ export async function POST(request: NextRequest) {
 
     console.log(
       `[ovozchi-dub] ${videoId} t=${currentTime.toFixed(1)} source=${source} segs=${upcoming.length} ` +
-        `cached=${upcoming.length - missing.length} failed=${failedCount} ` +
+        `cached=${upcoming.length - missing.length} reused=${reusedCount} failed=${failedCount} ` +
         `translate=${translateMs}ms tts=${ttsMs}ms total=${Date.now() - t0}ms`
     );
 
@@ -637,6 +733,7 @@ export async function POST(request: NextRequest) {
       { headers: corsHeaders(request) }
     );
   } catch (err) {
+    endTurn();
     if (refund) after(refund);
     return handleRouteError(request, err);
   }

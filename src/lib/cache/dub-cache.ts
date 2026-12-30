@@ -95,6 +95,31 @@ export function dubPersonKey(
 }
 
 /**
+ * A natural voice reading of one exact Uzbek text. The audio depends on nothing
+ * else, so it is safe to share with everyone: a fake title or fake captions can
+ * change which text is read, never how a text sounds. Only our own server
+ * writes these entries, after making the audio itself.
+ */
+export function dubSpeechKey(
+  voice: string,
+  textUz: string,
+  readings: Record<string, string> = {}
+): string {
+  return createHash("sha256")
+    .update(
+      JSON.stringify([
+        "speech",
+        versionOf(voice),
+        voice,
+        textUz.trim(),
+        Object.entries(readings).sort(([a], [b]) => (a < b ? -1 : 1)),
+      ])
+    )
+    .digest("hex")
+    .slice(0, 40);
+}
+
+/**
  * Key used before 2026-12-30. It did not cover the title and the neighbours,
  * so anyone could have filled the entry: read it only for a sentence this
  * person has already heard, never for a first hearing, and never write it.
