@@ -75,6 +75,10 @@ const INITIAL: PageState = {
   problem: "",
 };
 
+// Yangi örnatilgan ilovada YouTube sahifasi 3 MB: sekin internetda 25 soniyada
+// yuklanib ulgurmaydi. Internet umuman yöq bölsa, onError darhol xabar beradi.
+const START_WAIT_MS = 70000;
+
 const ORIGINAL_NAMES = { off: "öçiq", low: "past", high: "baland" } as const;
 
 type Trouble = "limit" | "internet" | "subtitr" | "video" | "server";
@@ -231,7 +235,7 @@ function Player({ id, title: givenTitle, note }: { id: string; title: string; no
     const timer = setTimeout(() => {
       reportFailure({ code: "START_TIMEOUT", videoId: id });
       fail("internet");
-    }, 25000);
+    }, START_WAIT_MS);
     return () => clearTimeout(timer);
   }, [page.started, page.ad, page.problem, trouble, gate, attempt, fail, id]);
 
@@ -272,7 +276,8 @@ function Player({ id, title: givenTitle, note }: { id: string; title: string; no
       lastCode.current = null;
       if (code && code !== "LIMIT_REACHED") reportFailure({ code, videoId: id, detail: next.diag });
       if (code === "LIMIT_REACHED") fail("limit");
-      else if (code === "NO_SUBTITLES") fail("subtitr");
+      // Videoda subtitr bor, lekin yetib kelmadi: aybi videoda emas, internetda.
+      else if (code === "NO_SUBTITLES") fail(/tracks=[1-9]/.test(next.diag ?? "") ? "internet" : "subtitr");
       else if (code === "NETWORK_ERROR" || code === "TIMEOUT") fail("internet");
       else if (code) fail("server");
       // Kod yöq: "Bu joydan keyin nutq topilmadi" — video asl ovozda davom etadi.
@@ -658,8 +663,8 @@ function Player({ id, title: givenTitle, note }: { id: string; title: string; no
       {trouble === "internet" && (
         <Message
           picture="internet"
-          title="Internet yöq"
-          text="Ulaniş tiklangaç, davom etamiz"
+          title="Internet sekin yoki yöq"
+          text="Ulanişni tekşirib, qayta urinib köring"
           main="Qayta urinib köriş"
           onMain={retry}
           onBack={leave}

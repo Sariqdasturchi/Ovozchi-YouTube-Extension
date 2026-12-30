@@ -178,6 +178,10 @@ export async function handleExtensionMessage(
 ): Promise<ApiResult<unknown>> {
   if (message?.type === "OVOZCHI_REQUEST_DUB") {
     const payload = { ...message, type: undefined };
+    const result = await postJson("/api/dub", payload, 28000);
+    // Mobil aloqa bir lahza uzilsa, dublyaj şu bilan töxtab qolmasin.
+    if (result.code !== "NETWORK_ERROR") return result;
+    await new Promise((resolve) => setTimeout(resolve, 1500));
     return postJson("/api/dub", payload, 28000);
   }
   return {

@@ -127,6 +127,22 @@
     } catch {}
   }
 
+  // Sekin internetda YouTube'ning subtitr moduli 10 soniyadan uzoq yuklanadi.
+  // Pleyer subtitrni so'ramaguncha 45 soniya, so'ragandan keyin yana 12 soniya
+  // kutamiz. Subtitri umuman yo'q videoda page-hook.js darhol xabar beradi.
+  window.__ovozchiCaptionDeadline = (done) => {
+    const began = Date.now();
+    let askedAt = 0;
+    const timer = setInterval(() => {
+      const now = Date.now();
+      if (captionUrl && !askedAt) askedAt = now;
+      if (now - began < 45000 && !(askedAt && now - askedAt > 12000)) return;
+      clearInterval(timer);
+      done();
+    }, 500);
+    return timer; // content.js uni clearTimeout bilan to'xtatadi: raqamlar umumiy
+  };
+
   window.addEventListener("message", (event) => {
     if (event.source !== window || !event.data) return;
     const data = event.data;
@@ -146,6 +162,10 @@
         setTimeout(refetchCaptions, 1500),
         setTimeout(reselectCaptions, 3500),
         setTimeout(refetchCaptions, 7000),
+        ...[13000, 21000, 29000, 37000].flatMap((at) => [
+          setTimeout(reselectCaptions, at),
+          setTimeout(refetchCaptions, at + 3000),
+        ]),
       ];
     } else if (data.source === "ovozchi-content" && data.type === "RESTORE_CAPTIONS") {
       stopCaptionTimers();
@@ -159,13 +179,13 @@
     body { visibility: hidden !important; }
     body *:not(#player-container-id):not(#player-container-id *) { visibility: hidden !important; }
     #player-container-id {
-      visibility: visible !important; position: fixed !important; inset: 0 !important;
+      visibility: visible !important; position: fixed !important; top: 0 !important; left: 0 !important;
       width: 100vw !important; height: 100vh !important; max-width: none !important;
       margin: 0 !important; padding: 0 !important; transform: none !important;
       z-index: 2147483000 !important; background: #000 !important;
     }
     #player-container-id #player, #player-container-id #movie_player {
-      position: absolute !important; inset: 0 !important; width: 100% !important;
+      position: absolute !important; top: 0 !important; left: 0 !important; width: 100% !important;
       height: 100% !important; padding: 0 !important; margin: 0 !important; border-radius: 0 !important;
     }
     #player-container-id video { object-fit: contain !important; }
