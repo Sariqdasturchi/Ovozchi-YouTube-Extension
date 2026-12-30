@@ -14,7 +14,7 @@ const URL = "https://generativelanguage.googleapis.com/v1beta/interactions";
 const MODEL = "gemini-3.8-flash-lite-tts";
 const STYLE =
   "calm, natural documentary narrator, lively pace, native Uzbek pronunciation";
-const DEFAULT_VOICES = { male: "Charon", female: "Sulafat" };
+const DEFAULT_VOICES = { male: "Charon", female: "Vindemiatrix" };
 const TIMEOUT_MS = 25_000;
 const MINUTE_LIMIT_PAUSE_MS = 60 * 1000;
 const DAY_LIMIT_PAUSE_MS = 30 * 60 * 1000;
