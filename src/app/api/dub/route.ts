@@ -16,6 +16,7 @@ import {
   dubPersonKey,
   dubWindowKeys,
   getDubCacheStore,
+  legacyDubKey,
   type CachedDub,
 } from "@/lib/cache/dub-cache";
 import { detectDomain } from "@/lib/dubbing/domains.mjs";
@@ -434,6 +435,16 @@ export async function POST(request: NextRequest) {
         if (!hit) continue;
         cachedByKey.set(keys[i], hit);
         fromPerson.add(keys[i]);
+      }
+      // Heard before the keys changed: the own copy is made from the old entry.
+      const older = again.filter((i) => !cachedByKey.has(keys[i]));
+      if (older.length) {
+        const legacyKey = (i: number) => legacyDubKey(voice, upcoming[i].text, domains[i]);
+        const old = await readCache(older.map(legacyKey));
+        for (const i of older) {
+          const hit = old.get(legacyKey(i));
+          if (hit) cachedByKey.set(keys[i], hit);
+        }
       }
     }
     const keyOf = (seg: CaptionSegment) =>

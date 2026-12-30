@@ -89,6 +89,19 @@ export function dubPersonKey(
     .slice(0, 40);
 }
 
+/**
+ * Key used before 2026-12-30. It did not cover the title and the neighbours,
+ * so anyone could have filled the entry: read it only for a sentence this
+ * person has already heard, never for a first hearing, and never write it.
+ */
+export function legacyDubKey(voice: string, originalText: string, domain = ""): string {
+  const text = originalText.replace(/\s+/g, " ").trim().toLowerCase();
+  return createHash("sha256")
+    .update(`v3|${voice}|${text}${domain ? `|${domain}` : ""}`)
+    .digest("hex")
+    .slice(0, 40);
+}
+
 class MemoryDubCacheStore implements DubCacheStore {
   private readonly entries = new Map<string, CachedDub>();
 
