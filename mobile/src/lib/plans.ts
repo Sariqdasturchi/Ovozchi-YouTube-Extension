@@ -48,7 +48,7 @@ const BUNDLED: Plan[] = [
   {
     id: "premium",
     name: "Premium",
-    priceUzs: 79_000,
+    priceUzs: 99_000,
     periodLabel: "oyiga",
     naturalMinPerMonth: 60,
     totalMinPerMonth: 500,

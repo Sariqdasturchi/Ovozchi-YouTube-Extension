@@ -18,6 +18,6 @@ export const LINKS = {
  * Odatda limitlar /api/me dan, narxlar /api/billing/checkout dan olinadi.
  */
 export const DEFAULTS = {
-  monthPriceUzs: 79_000,
-  yearPriceUzs: 790_000,
+  monthPriceUzs: 99_000,
+  yearPriceUzs: 990_000,
 } as const;
