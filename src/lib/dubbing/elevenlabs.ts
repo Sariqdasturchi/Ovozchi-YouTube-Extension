@@ -19,7 +19,7 @@ const BUSY_RETRIES_MS = [700, 1800];
 
 const DEFAULT_VOICE_IDS = {
   male: "cfWx14ZbaEUT4BjIA5tH", // Mirjalol
-  female: "be8NaFhayAGetAu9Itv2", // Laylo
+  female: "Znb7CeSYbTJwksl1vVJz", // Guli
 };
 
 let disabledUntil = 0;
