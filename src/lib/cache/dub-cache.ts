@@ -1,4 +1,5 @@
 import { createHash, createHmac } from "node:crypto";
+import { elevenLabsCacheTag, isElevenLabsConfigured } from "@/lib/dubbing/elevenlabs";
 import type { TtsProvider } from "@/lib/dubbing/tts";
 
 /**
@@ -39,8 +40,12 @@ export interface DubCacheStore {
 const EDGE_CACHE_VERSION = "v4";
 const NATURAL_CACHE_VERSION = "v4";
 
-const versionOf = (voice: string) =>
-  voice.startsWith("edge") ? EDGE_CACHE_VERSION : NATURAL_CACHE_VERSION;
+function versionOf(voice: string): string {
+  if (voice.startsWith("edge")) return EDGE_CACHE_VERSION;
+  return isElevenLabsConfigured()
+    ? `${NATURAL_CACHE_VERSION}|${elevenLabsCacheTag(voice.endsWith("female") ? "female" : "male")}`
+    : NATURAL_CACHE_VERSION;
+}
 
 /** Everything from the request that reaches the translation or the voice. */
 export interface DubWindow {

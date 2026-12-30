@@ -207,6 +207,13 @@ NEXT_PUBLIC_SITE_URL=http://localhost:3000
 NEXT_PUBLIC_CHROME_STORE_URL=
 
 
+# Ixtiyoriy — ElevenLabs: Premium'ning tabiiy ovozi. Kalit bo'lsa, VoiceLab ishlatilmaydi
+ELEVENLABS_API_KEY=
+ELEVENLABS_MODEL_ID=eleven_v4_turbo
+# Boshqa ovoz uchun voice_id (bo'sh bo'lsa Mirjalol va Guli)
+ELEVENLABS_VOICE_MALE=
+ELEVENLABS_VOICE_FEMALE=
+
 # Ixtiyoriy — VoiceLab (o'zbekcha tabiiy ovozlar), https://docs.voicelab.uz
 VOICELAB_API_KEY=
 VOICELAB_MODEL_ID=

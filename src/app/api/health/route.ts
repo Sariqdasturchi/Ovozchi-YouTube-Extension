@@ -1,6 +1,7 @@
 import { NextRequest, NextResponse } from "next/server";
 import { corsHeaders } from "@/lib/api/guard";
-import { isVoiceLabAvailable } from "@/lib/dubbing/tts";
+import { isElevenLabsConfigured } from "@/lib/dubbing/elevenlabs";
+import { isNaturalVoiceAvailable } from "@/lib/dubbing/tts";
 import { isPersistentCacheEnabled } from "@/lib/cache/dub-cache";
 
 export async function OPTIONS(request: NextRequest) {
@@ -17,11 +18,12 @@ export async function GET(request: NextRequest) {
       status: "ok",
       version: "1.0.0",
       persistentCache: isPersistentCacheEnabled(),
+      naturalVoice: isElevenLabsConfigured() ? "elevenlabs" : "voicelab",
       voices: {
         "edge-male": true,
         "edge-female": true,
-        "voicelab-male": isVoiceLabAvailable(),
-        "voicelab-female": isVoiceLabAvailable(),
+        "voicelab-male": isNaturalVoiceAvailable(),
+        "voicelab-female": isNaturalVoiceAvailable(),
       },
     },
     { headers: corsHeaders(request, "GET, OPTIONS") }

@@ -14,7 +14,7 @@ export const LIMITS = {
   freeMonthlySeconds: 150 * 60,
   /** Bitta IP uchun kuniga (bepul foydalanuvchilar, umumiy NAT hisobga olingan). */
   ipDailySeconds: 120 * 60,
-  /** Premium: oyiga tabiiy (VoiceLab) ovoz. */
+  /** Premium: oyiga tabiiy ovoz. */
   premiumMonthlyNaturalSeconds: 60 * 60,
   /** Premium: oyiga jami (tabiiy + Edge), tugasa to'xtaydi. Paket daqiqalari bunga kirmaydi. */
   premiumMonthlyTotalSeconds: 500 * 60,
