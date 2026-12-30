@@ -34,8 +34,8 @@ const translateAll = (_req, res, body) =>
 
 let video = 0;
 /** One request for `n` sentences of 5 seconds, of a video nobody dubbed yet. */
-async function dub(n, headers = {}, post = POST) {
-  const id = `vid${String(++video).padStart(8, "0")}`;
+async function dub(n, headers = {}, post = POST, prefix = "vid") {
+  const id = `${prefix}${String(++video).padStart(8, "0")}`;
   const { NextRequest } = await import("next/dist/server/web/spec-extension/request.js");
   const started = Date.now();
   const res = await post(
@@ -197,4 +197,12 @@ test("kirish xizmati uzilsa, Premium odam bepulga aylanib qolmaydi", async () =>
     delete process.env.SUPABASE_SERVICE_ROLE_KEY;
     supabase.close();
   }
+});
+
+test("boshqa saytdagi dars subtitri bilan ovozlanadi, subtitrsiz yoki notanish sayt rad etiladi", async () => {
+  const ok = await dub(2, {}, POST, "udemy:");
+  assert.equal(ok.status, 200);
+  assert.equal(ok.data.segments.length, 2);
+  assert.equal((await dub(0, {}, POST, "udemy:")).data.code, "NO_CAPTIONS");
+  assert.equal((await dub(2, {}, POST, "boshqa:")).status, 400);
 });

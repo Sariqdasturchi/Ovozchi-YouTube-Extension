@@ -1,5 +1,7 @@
 (() => {
   const CONTAINER_ID = "ovozchi-floating-root";
+  // Set by sites.js on the other video sites; null on YouTube.
+  const site = globalThis.__ovozchiSite || null;
 
   // Silence-based VAD chunking boundaries (fallback mode only)
   const MIN_CHUNK_MS = 3500;
@@ -109,11 +111,13 @@
   }
 
   function getVideoId() {
+    if (site) return site.videoId();
     const params = new URLSearchParams(window.location.search);
     return params.get("v");
   }
 
   function getVideoTitle() {
+    if (site) return site.title();
     const heading = document.querySelector(
       "h1.ytd-watch-metadata yt-formatted-string"
     );
@@ -121,20 +125,25 @@
   }
 
   function getVideoElement() {
+    if (site) return site.video();
     return document.querySelector("video.html5-main-video");
   }
 
   function getPlayerElement() {
+    if (site) return site.player();
     return document.querySelector(".html5-video-player");
   }
 
   function isAdPlaying() {
+    if (site) return false;
     const player = getPlayerElement();
     return Boolean(player && player.classList.contains("ad-showing"));
   }
 
   function ensureAudioGraph(video) {
-    if (!video) return false;
+    // Elsewhere the video may come from another host or be protected: Web Audio
+    // would then make it silent. Its own volume is lowered instead.
+    if (!video || site) return false;
 
     let graph = audioGraphs.get(video);
     if (!graph) {
@@ -259,6 +268,7 @@
     .ytp-fullscreen > #${CONTAINER_ID} { top: 72px !important; }
     /* Hides together with the player controls, except when it has news. */
     .ytp-autohide > #${CONTAINER_ID}[data-quiet]:not(:focus-within) { opacity: 0; }
+    #${CONTAINER_ID}[data-quiet][data-still]:not(:focus-within) { opacity: 0; }
   `;
 
   const BUTTON_CSS = `
@@ -1237,6 +1247,13 @@
     }, []);
   }
 
+  function cleanSiteCaptions(lines) {
+    return lines
+      .map((line) => ({ ...line, text: cleanCaptionText(line.text) }))
+      .filter((line) => line.text)
+      .sort((a, b) => a.start - b.start);
+  }
+
   /** Parses a timedtext body in json3 or srv3/XML format. */
   function parseTimedText(body) {
     const raw = [];
@@ -1308,6 +1325,7 @@
    * asking the player to load a track; falls back to a direct fetch.
    */
   async function getCaptionsForVideo(videoId) {
+    if (site) return mergeRawCaptions(cleanSiteCaptions(await site.captions()));
     const known = playerCaptions.get(videoId);
     if (known && known.length) return known;
 
@@ -1454,6 +1472,12 @@
     const captions = await getCaptionsForVideo(videoId);
     if (isCancelled()) return;
     cachedBrowserCaptions = captions;
+    if (site && !captions.length) {
+      // The server can look for subtitles only on YouTube.
+      stopAllDubbing(video, null);
+      showError(btn, "Bu videoda subtitr topilmadi");
+      return;
+    }
     // A short failure must not cancel the start: the same request is sent again,
     // so a repeat of work the server has already done costs nothing.
     const fromTime = video.currentTime;
@@ -1508,7 +1532,7 @@
     }
 
     // Live audio fallback only when the server could not get any text.
-    if (result.code === "NO_CAPTIONS") {
+    if (result.code === "NO_CAPTIONS" && !site) {
       rememberFirstUse();
       resumeAfterBuffering(video);
       startLiveAudioListening(video, btn);
@@ -1627,6 +1651,7 @@
     const video = getVideoElement();
     if (!player || !video) return;
 
+    boundVideo = video;
     attachVideoSyncListeners(video);
 
     if (existing) return;
@@ -1662,6 +1687,9 @@
     const hostStyle = document.createElement("style");
     hostStyle.textContent = HOST_CSS;
     host.appendChild(hostStyle);
+    if (site && getComputedStyle(player).position === "static") {
+      player.style.position = "relative";
+    }
     player.appendChild(host);
     currentButton = btn;
     setButtonState(btn, "Ovozchi", "idle");
@@ -1672,14 +1700,50 @@
     if (lookaheadFailures > 0) nextLookaheadAt = 0;
   });
 
-  window.addEventListener("yt-navigate-finish", () => {
-    const video = getVideoElement();
+  let boundVideo = null;
+
+  function onNavigate() {
+    const video = boundVideo || getVideoElement();
     stopAllDubbing(video, null, { resume: false });
     cachedBrowserCaptions = [];
     const existing = document.getElementById(CONTAINER_ID);
     if (existing) existing.remove();
     setTimeout(ensureFloatingButton, 400);
-  });
+  }
+
+  window.addEventListener("yt-navigate-finish", onNavigate);
+
+  if (site) {
+    // These sites change the lesson without loading a new page.
+    let shownId = getVideoId();
+    setInterval(() => {
+      const id = getVideoId();
+      const replaced = isActive && boundVideo && !boundVideo.isConnected;
+      if (id === shownId && !replaced) return;
+      shownId = id;
+      onNavigate();
+    }, 500);
+
+    // Only what is inside the full screen element can be seen.
+    document.addEventListener("fullscreenchange", () => {
+      const host = document.getElementById(CONTAINER_ID);
+      const player = getPlayerElement();
+      if (host && player && host.parentElement !== player) player.appendChild(host);
+    });
+
+    // The button leaves the picture when the mouse rests, like the controls.
+    let stillTimer = null;
+    document.addEventListener("mousemove", () => {
+      const host = document.getElementById(CONTAINER_ID);
+      if (!host) return;
+      host.removeAttribute("data-still");
+      clearTimeout(stillTimer);
+      stillTimer = setTimeout(() => host.setAttribute("data-still", ""), 3000);
+    }, { passive: true });
+
+    // Players remember the volume: do not leave them with the lowered one.
+    window.addEventListener("pagehide", () => applyAudioDucking(boundVideo, false));
+  }
 
   const bodyObserver = new MutationObserver(() => {
     if (getVideoId() && !document.getElementById(CONTAINER_ID)) {

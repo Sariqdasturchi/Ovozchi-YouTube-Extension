@@ -23,6 +23,51 @@ async function getInstallId() {
 
 chrome.runtime.onInstalled.addListener(() => {
   getInstallId().catch(() => {});
+  syncSites().catch(() => {});
+});
+
+// --- Other video sites: each one works after the viewer allows it in the popup ---
+
+const OPTIONAL_SITES = chrome.runtime.getManifest().optional_host_permissions || [];
+
+async function allowedSites() {
+  const { origins = [] } = await chrome.permissions.getAll();
+  return OPTIONAL_SITES.filter((site) => origins.includes(site));
+}
+
+let siteSync = Promise.resolve();
+
+/** Runs our scripts on exactly the sites that are allowed now. */
+function syncSites() {
+  siteSync = siteSync.catch(() => {}).then(async () => {
+    const matches = await allowedSites();
+    const old = await chrome.scripting.getRegisteredContentScripts();
+    if (old.length) await chrome.scripting.unregisterContentScripts();
+    if (!matches.length) return;
+    await chrome.scripting.registerContentScripts([
+      {
+        id: "sites-hook",
+        matches,
+        js: ["vtt-hook.js"],
+        runAt: "document_start",
+        world: "MAIN",
+      },
+      { id: "sites", matches, js: ["sites.js", "content.js"], runAt: "document_idle" },
+    ]);
+  });
+  return siteSync;
+}
+
+// The popup may close while Chrome asks for permission, so the rest is here.
+chrome.permissions.onAdded.addListener(async ({ origins = [] }) => {
+  const added = OPTIONAL_SITES.filter((site) => origins.includes(site));
+  if (!added.length) return;
+  await syncSites();
+  const tabs = await chrome.tabs.query({ active: true, lastFocusedWindow: true, url: added });
+  for (const tab of tabs) chrome.tabs.reload(tab.id);
+});
+chrome.permissions.onRemoved.addListener(() => {
+  syncSites().catch(() => {});
 });
 
 // --- Google sign-in (Supabase Auth), needed for Premium ---

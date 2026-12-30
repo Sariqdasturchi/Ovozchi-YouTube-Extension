@@ -140,6 +140,9 @@ interface DubSegmentResponse {
   provider: TtsProvider;
 }
 
+/** Lessons on other sites, as named by extension/sites.js. */
+const OTHER_SITE_ID_RE = /^(?:coursera|udemy|ted|vimeo):[\w-]{1,100}$/;
+
 type CaptionSource = "captions" | "groq-whisper" | "client-captions";
 
 // Server-side caption cache. Only trusted sources (YouTube via our server,
@@ -318,8 +321,9 @@ export async function POST(request: NextRequest) {
     });
 
     const videoId = typeof body.videoId === "string" ? body.videoId.trim() : "";
-    if (!/^[a-zA-Z0-9_-]{11}$/.test(videoId)) {
-      throw new ApiError("BAD_REQUEST", "Notöğri YouTube videoId yuborildi.", 400);
+    const onYouTube = /^[a-zA-Z0-9_-]{11}$/.test(videoId);
+    if (!onYouTube && !OTHER_SITE_ID_RE.test(videoId)) {
+      throw new ApiError("BAD_REQUEST", "Notöğri videoId yuborildi.", 400);
     }
 
     const videoTitle = String(body.videoTitle || "")
@@ -343,6 +347,10 @@ export async function POST(request: NextRequest) {
       isNaturalVoiceAvailable()
     );
     const clientCaptions = parseClientCaptions(body.captions);
+    // Subtitles of other sites can be read only in the viewer's browser.
+    if (!onYouTube && !clientCaptions) {
+      throw new ApiError("NO_CAPTIONS", "Bu videoda subtitr topilmadi.", 422);
+    }
     // Without minutes only sentences heard before can play; do not transcribe
     // a video just to find that out.
     if (!allowedVoice && !clientCaptions) {
