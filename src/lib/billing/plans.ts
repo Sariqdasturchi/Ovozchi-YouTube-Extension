@@ -15,7 +15,7 @@ export const LIMITS = {
   /** Bitta IP uchun kuniga (bepul foydalanuvchilar, umumiy NAT hisobga olingan). */
   ipDailySeconds: 120 * 60,
   /** Premium: oyiga tabiiy ovoz. */
-  premiumMonthlyNaturalSeconds: 300 * 60,
+  premiumMonthlyNaturalSeconds: 180 * 60,
   /** Premium: oyiga jami (tabiiy + Edge), tugasa to'xtaydi. Paket daqiqalari bunga kirmaydi. */
   premiumMonthlyTotalSeconds: 500 * 60,
   /** Faqat eski xaridorlarga (terms 2): 500 tugagach kuniga Edge, to'langan muddat tugaguncha. */
@@ -61,7 +61,7 @@ export const PRODUCTS: Record<ProductId, Product> = {
   pack_30: {
     id: "pack_30",
     title: "Qöşimça 30 daqiqa",
-    priceUzs: 15_000,
+    priceUzs: 20_000,
     premiumMonths: 0,
     extraNaturalSeconds: 30 * 60,
     requiresPremium: true,
@@ -69,7 +69,7 @@ export const PRODUCTS: Record<ProductId, Product> = {
   pack_100: {
     id: "pack_100",
     title: "Qöşimça 100 daqiqa",
-    priceUzs: 39_000,
+    priceUzs: 59_000,
     premiumMonths: 0,
     extraNaturalSeconds: 100 * 60,
     requiresPremium: true,

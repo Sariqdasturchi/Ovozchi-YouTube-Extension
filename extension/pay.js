@@ -8,7 +8,7 @@ const providerButtons = [...document.querySelectorAll(".provider")];
 const manualEl = document.getElementById("manual");
 
 const NOTES = {
-  premium_month: "Har oy 300 daqiqa tabiiy ovoz",
+  premium_month: "Har oy 180 daqiqa tabiiy ovoz",
   premium_year: "12 oy, 2 oyi sovğa",
   pack_30: "Muddatsiz: oy oxirida kuymaydi. Faqat Premium uçun",
   pack_100: "Muddatsiz: oy oxirida kuymaydi. Faqat Premium uçun",

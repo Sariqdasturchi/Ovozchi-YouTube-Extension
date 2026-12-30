@@ -50,11 +50,11 @@ const BUNDLED: Plan[] = [
     name: "Premium",
     priceUzs: 99_000,
     periodLabel: "oyiga",
-    naturalMinPerMonth: 300,
+    naturalMinPerMonth: 180,
     totalMinPerMonth: 500,
     available: true,
     features: [
-      { title: "Tabiiy ovoz: oyiga 300 daqiqa", note: "Taxminan 10 ta yarim soatlik video." },
+      { title: "Tabiiy ovoz: oyiga 180 daqiqa", note: "Taxminan 6 ta yarim soatlik video." },
       { title: "Jami dublyaj: oyiga 500 daqiqa", note: `${WITHIN} Tugasa, dublyaj yangi oygaça töxtaydi.` },
     ],
   },

@@ -143,9 +143,9 @@ Narx va limitlar bitta joyda: `src/lib/billing/plans.ts`.
 | Tarif | Narx | Nima beradi |
 | --- | --- | --- |
 | Bepul | 0 so‘m | Edge ovozi, kuniga 15 daqiqa, kalendar oyiga jami 150 daqiqa. Kirish shart emas: kengaytmaning anonim ID si va IP (kuniga 120 daqiqa) bo‘yicha hisoblanadi |
-| Premium | 99 000 so‘m/oy, 990 000 so‘m/yil. Birinchi 100 xaridorga birinchi oy 79 000 so‘m | Oyiga 300 daqiqa tabiiy ovoz, Edge bilan birga jami 500 daqiqa, keyin yangi oygacha to‘xtaydi (`supabase/oylik-chegara.sql` dan oldin to‘laganlarda muddati tugaguncha kuniga 30 daqiqa Edge). 2026-12-24 gacha to‘laganlar muddati tugaguncha eski shartda (kuniga 300 daqiqa). Google orqali kirish |
+| Premium | 99 000 so‘m/oy, 990 000 so‘m/yil. Birinchi 100 xaridorga birinchi oy 79 000 so‘m | Oyiga 180 daqiqa tabiiy ovoz, Edge bilan birga jami 500 daqiqa, keyin yangi oygacha to‘xtaydi (`supabase/oylik-chegara.sql` dan oldin to‘laganlarda muddati tugaguncha kuniga 30 daqiqa Edge). 2026-12-24 gacha to‘laganlar muddati tugaguncha eski shartda (kuniga 300 daqiqa). Google orqali kirish |
 | Pro | 149 000 so‘m/oy | Hali sotilmaydi, faqat kartada ko‘rinadi. Premiumdagi hamma narsa va o‘z ovozi bilan dublyaj, daqiqalari hali belgilanmagan |
-| Paketlar | 30 daq — 15 000, 100 daq — 39 000 so‘m | Faqat Premium uchun, muddatsiz (oy oxirida kuymaydi) |
+| Paketlar | 30 daq — 20 000, 100 daq — 59 000 so‘m | Faqat Premium uchun, muddatsiz (oy oxirida kuymaydi) |
 
 Sozlash:
 1. Supabase SQL Editor’da `supabase/billing.sql` ni ishga tushiring.
