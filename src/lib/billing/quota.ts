@@ -36,6 +36,8 @@ export interface QuotaStatus {
   /** The database could not be read: dubbing goes on, but with Edge voices only. */
   degraded?: boolean;
   plan: Plan;
+  /** Pro has plan "premium" too, because released clients know only that name. */
+  tier?: "free" | "premium" | "pro";
   signedIn: boolean;
   email: string | null;
   premiumUntil: string | null;
@@ -103,6 +105,8 @@ interface StatusRow {
   /** Both undefined until supabase/oylik-chegara.sql has been run. */
   after_cap_until?: string | null;
   free_month_seconds?: number;
+  /** Undefined until supabase/pro.sql has been run. */
+  pro_until?: string | null;
   natural_period_start: string | null;
   natural_used_seconds: number;
   extra_seconds: number;
@@ -155,16 +159,21 @@ function statusFromRow(identity: Identity, row: StatusRow): QuotaStatus {
     new Date(row.premium_until as string).getTime() > Date.now();
 
   if (premium) {
+    const pro = Boolean(row.pro_until) && new Date(row.pro_until as string).getTime() > Date.now();
+    const totalLimit = pro ? LIMITS.proMonthlyTotalSeconds : LIMITS.premiumMonthlyTotalSeconds;
     // Premium bought before the monthly total keeps its daily limit until the
     // paid period ends (also when the database has no monthly counter yet).
     const legacy =
       row.month_used_seconds === undefined ||
-      (Boolean(row.legacy_until) &&
+      (!pro &&
+        Boolean(row.legacy_until) &&
         new Date(row.legacy_until as string).getTime() > Date.now());
     const totalLeft = legacy
       ? Number.MAX_SAFE_INTEGER
-      : Math.max(0, LIMITS.premiumMonthlyTotalSeconds - (row.month_used_seconds ?? 0));
-    const naturalLimit = LIMITS.premiumMonthlyNaturalSeconds;
+      : Math.max(0, totalLimit - (row.month_used_seconds ?? 0));
+    const naturalLimit = pro
+      ? LIMITS.proMonthlyNaturalSeconds
+      : LIMITS.premiumMonthlyNaturalSeconds;
     const monthlyLeft = Math.min(
       totalLeft,
       Math.max(0, naturalLimit - row.natural_used_seconds)
@@ -174,7 +183,8 @@ function statusFromRow(identity: Identity, row: StatusRow): QuotaStatus {
     // with a small daily allowance keep that until their paid period ends.
     const goesOn =
       row.after_cap_until === undefined ||
-      (Boolean(row.after_cap_until) &&
+      (!pro &&
+        Boolean(row.after_cap_until) &&
         new Date(row.after_cap_until as string).getTime() > Date.now());
     const edge = legacy
       ? {
@@ -185,7 +195,7 @@ function statusFromRow(identity: Identity, row: StatusRow): QuotaStatus {
       : totalLeft > 0 || !goesOn
         ? {
             left: totalLeft,
-            limit: LIMITS.premiumMonthlyTotalSeconds,
+            limit: totalLimit,
             period: "month" as const,
           }
         : {
@@ -196,6 +206,7 @@ function statusFromRow(identity: Identity, row: StatusRow): QuotaStatus {
     return {
       enforced: true,
       plan: "premium",
+      ...(row.pro_until !== undefined && { tier: pro ? ("pro" as const) : ("premium" as const) }),
       signedIn: true,
       email: identity.email,
       premiumUntil: row.premium_until,
@@ -223,6 +234,7 @@ function statusFromRow(identity: Identity, row: StatusRow): QuotaStatus {
   return {
     enforced: true,
     plan: "free",
+    ...(row.pro_until !== undefined && { tier: "free" as const }),
     signedIn: Boolean(identity.userId),
     email: identity.email,
     premiumUntil: row.premium_until,

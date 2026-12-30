@@ -5,7 +5,7 @@ import { Features } from "@/components/pricing/features";
 import { PRICE, PremiumPrice } from "@/components/pricing/premium-price";
 import { Scene } from "@/components/scene/scene";
 import { InstallButton } from "@/components/site/install-button";
-import { BUTTON_DARK, BUTTON_SOFT, BUTTON_WHITE, LIGHT } from "@/components/site/styles";
+import { BUTTON_DARK, BUTTON_WHITE, LIGHT } from "@/components/site/styles";
 import { getPlanCards } from "@/lib/billing/plan-cards";
 import { PRODUCTS, PROMO, formatUzs } from "@/lib/billing/plans";
 
@@ -90,28 +90,23 @@ export async function Plans() {
       </section>
 
       <section className={`${CARD} inset-ring-2 inset-ring-line max-xl:order-2`}>
-        <div className="flex items-center justify-between gap-3">
-          <h3 className="text-2xl font-extrabold">{pro.name}</h3>
-          <p className="-my-1.5 rounded-full bg-panel px-4 py-1.5 text-base font-extrabold text-lime">
-            {pro.badge}
-          </p>
-        </div>
+        <h3 className="text-2xl font-extrabold">{pro.name}</h3>
         <div>
           <p className={PRICE}>{formatUzs(pro.priceUzs)}</p>
           <p className="mt-2.5">{pro.periodLabel}</p>
         </div>
         <Features items={pro.features} />
         <p className={`${NOTE} bg-panel`}>
-          <strong className="font-extrabold">Nega hali yopiq?</strong>{" "}
-          {pro.unavailableReason}
+          <strong className="font-extrabold">Öz ovozingiz bilan dublyaj</strong> tez orada
+          Proga qöşiladi.
         </p>
-        <button
-          type="button"
-          disabled
-          className={`${BUTTON_SOFT} cursor-not-allowed text-body! hover:bg-panel!`}
-        >
-          Hozirça sotuvda emas
-        </button>
+        {buy.viaBot ? (
+          <a href={buy.href} target="_blank" rel="noopener noreferrer" className={BUTTON_WHITE}>
+            Telegram orqali oliş
+          </a>
+        ) : (
+          <InstallButton className={BUTTON_WHITE}>Kengaytmada sotib oliş</InstallButton>
+        )}
       </section>
 
       <ul className="order-3 grid gap-5 rounded-[30px] bg-panel p-6 md:grid-cols-2 md:gap-8 md:rounded-[36px] md:px-[clamp(26px,2.3vw,36px)] md:py-7 xl:col-span-3">

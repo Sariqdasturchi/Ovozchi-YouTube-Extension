@@ -18,6 +18,9 @@ export const LIMITS = {
   premiumMonthlyNaturalSeconds: 180 * 60,
   /** Premium: oyiga jami (tabiiy + Edge), tugasa to'xtaydi. Paket daqiqalari bunga kirmaydi. */
   premiumMonthlyTotalSeconds: 500 * 60,
+  /** Pro: oyiga tabiiy ovoz va jami. */
+  proMonthlyNaturalSeconds: 360 * 60,
+  proMonthlyTotalSeconds: 800 * 60,
   /** Faqat eski xaridorlarga (terms 2): 500 tugagach kuniga Edge, to'langan muddat tugaguncha. */
   premiumAfterCapDailySeconds: 30 * 60,
   /** 2026-12-24 gacha sotilgan Premium: Edge kuniga, to'langan muddat tugaguncha. */
@@ -27,7 +30,7 @@ export const LIMITS = {
 /** Yangi buyurtmalar sharti (payments.terms): 3 = 500 daqiqadan keyin to'xtaydi (supabase/oylik-chegara.sql). */
 export const CURRENT_TERMS = 3;
 
-export type ProductId = "premium_month" | "premium_year" | "pack_30" | "pack_100";
+export type ProductId = "premium_month" | "premium_year" | "pro_month" | "pack_30" | "pack_100";
 
 export interface Product {
   id: ProductId;
@@ -58,6 +61,15 @@ export const PRODUCTS: Record<ProductId, Product> = {
     extraNaturalSeconds: 0,
     requiresPremium: false,
   },
+  // Bazada Pro muddatini shu id beradi: supabase/pro.sql.
+  pro_month: {
+    id: "pro_month",
+    title: "Pro — 1 oy",
+    priceUzs: 199_000,
+    premiumMonths: 1,
+    extraNaturalSeconds: 0,
+    requiresPremium: false,
+  },
   pack_30: {
     id: "pack_30",
     title: "Qöşimça 30 daqiqa",
@@ -82,9 +94,6 @@ export const PROMO = {
   priceUzs: 79_000,
   buyers: 100,
 } as const satisfies { productId: ProductId; priceUzs: number; buyers: number };
-
-/** Pro hali sotilmaydi: faqat kartada ko'rinadi. Daqiqalari sotuv ochilganda belgilanadi. */
-export const PRO = { priceUzs: 149_000 } as const;
 
 export function isProductId(value: unknown): value is ProductId {
   return typeof value === "string" && Object.hasOwn(PRODUCTS, value);

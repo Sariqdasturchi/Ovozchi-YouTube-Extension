@@ -101,6 +101,8 @@ function postJson<D>(path: string, payload: unknown, timeoutMs: number) {
 export interface Me {
   enforced: boolean;
   plan: "free" | "premium" | "pro";
+  /** Pro'da `plan` ham "premium" bölib keladi. */
+  tier?: "free" | "premium" | "pro";
   signedIn: boolean;
   email: string | null;
   premiumUntil: string | null;

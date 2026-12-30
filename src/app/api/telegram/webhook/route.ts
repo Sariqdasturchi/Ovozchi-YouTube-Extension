@@ -102,7 +102,13 @@ function say(chatId: number, text: string) {
   return tg("sendMessage", { chat_id: chatId, text, disable_web_page_preview: true });
 }
 
-const SELLABLE: ProductId[] = ["premium_month", "premium_year", "pack_30", "pack_100"];
+const SELLABLE: ProductId[] = [
+  "premium_month",
+  "premium_year",
+  "pro_month",
+  "pack_30",
+  "pack_100",
+];
 const EMAIL_RE = /^[^\s@]{1,64}@[^\s@]{1,190}\.[a-z]{2,}$/i;
 
 function installHint(): string {
@@ -141,6 +147,7 @@ function tariffTerms(promoOpen: boolean): string {
   const lines = [
     `Premium: oyiga ${minutes(LIMITS.premiumMonthlyNaturalSeconds)} daqiqa tabiiy ovoz, ` +
       `Sardor va Madina bilan birga jami oyiga ${minutes(LIMITS.premiumMonthlyTotalSeconds)} daqiqa. Tugasa, yangi oygaça töxtaydi.`,
+    `Pro: oyiga ${minutes(LIMITS.proMonthlyNaturalSeconds)} daqiqa tabiiy ovoz, jami ${minutes(LIMITS.proMonthlyTotalSeconds)} daqiqa.`,
   ];
   if (promoOpen) {
     lines.push(
@@ -154,7 +161,7 @@ function tariffTerms(promoOpen: boolean): string {
 async function showTariffs(chatId: number, linkedEmail?: string | null, minutes = false) {
   // Premium foydalanuvchi "Daqiqa olish"dan kelsa: avval paketlar, keyin uzaytirish.
   const order: ProductId[] = minutes
-    ? ["pack_30", "pack_100", "premium_month", "premium_year"]
+    ? ["pack_30", "pack_100", "premium_month", "premium_year", "pro_month"]
     : SELLABLE;
   const promoOpen = await isPromoOpen({ chatId });
   const terms = tariffTerms(promoOpen);
@@ -169,7 +176,7 @@ async function showTariffs(chatId: number, linkedEmail?: string | null, minutes 
     text: minutes
       ? `✅ Ovozchi hisobingiz: ${linkedEmail || "ulandi"}\n\n` +
         "Qöşimça daqiqa paketini tanlang. Paket daqiqalarining muddati yöq, oy oxirida kuyib ketmaydi.\n" +
-        "Obunani uzaytiriş uçun pastdagi Premium tugmalarini tanlang.\n\n" +
+        "Obunani uzaytiriş uçun pastdagi Premium yoki Pro tugmasini tanlang.\n\n" +
         terms
       : linkedEmail
       ? `✅ Ovozchi hisobingiz ulandi: ${linkedEmail}\n\n` +
@@ -372,7 +379,7 @@ async function handleDecision(q: CallbackQuery, adminChatId: string) {
 
   if (q.message) {
     const mark =
-      action === "confirm" ? "\n\n✅ Tasdiqlandi, Premium berildi." : "\n\n❌ Rad etildi.";
+      action === "confirm" ? "\n\n✅ Tasdiqlandi, tarif berildi." : "\n\n❌ Rad etildi.";
     const base = (q.message.caption ?? q.message.text ?? "").slice(0, 900);
     const edit = {
       chat_id: q.message.chat?.id,

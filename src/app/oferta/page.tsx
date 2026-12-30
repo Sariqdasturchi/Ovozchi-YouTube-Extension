@@ -56,6 +56,13 @@ export default function OfferPage() {
           tugaguniça saqlanadi.
         </li>
         <li>
+          <strong>Pro:</strong> <Price id="pro_month" /> oyiga. Oyiga{" "}
+          {minutes(LIMITS.proMonthlyNaturalSeconds)} daqiqa tabiiy ovoz, Sardor
+          va Madina ovozi bilan birga jami {minutes(LIMITS.proMonthlyTotalSeconds)}{" "}
+          daqiqa. Premium vaqtida olinsa, Pro darhol boşlanadi, Premiumning
+          qolgan kunlari undan keyin davom etadi.
+        </li>
+        <li>
           <strong>Aksiya:</strong> oylik Premiumni birinçi {PROMO.buyers}{" "}
           xaridor birinçi oy uçun{" "}
           <span className="whitespace-nowrap">{formatUzs(PROMO.priceUzs)}</span>
@@ -64,8 +71,8 @@ export default function OfferPage() {
         <li>
           <strong>Qöşimça paketlar:</strong> 30 daqiqa{" "}
           <Price id="pack_30" />, 100 daqiqa{" "}
-          <Price id="pack_100" />. Muddati yöq, Premium faol
-          paytda işlatiladi.
+          <Price id="pack_100" />. Muddati yöq, Premium yoki Pro
+          faol paytda işlatiladi.
         </li>
       </ul>
       <p>

@@ -194,7 +194,7 @@ function renderAccount(res) {
   const premium = me.plan === "premium";
 
   planBadge.hidden = false;
-  planBadge.textContent = premium ? "Premium" : "Bepul";
+  planBadge.textContent = me.tier === "pro" ? "Pro" : premium ? "Premium" : "Bepul";
   planBadge.classList.toggle("premium", premium);
 
   if (!me.enforced) {

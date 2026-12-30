@@ -69,14 +69,16 @@ const BUNDLED: Plan[] = [
   {
     id: "pro",
     name: "Pro",
-    priceUzs: 149_000,
+    priceUzs: 199_000,
     periodLabel: "oyiga",
-    badge: "Tez orada",
+    naturalMinPerMonth: 360,
+    totalMinPerMonth: 800,
+    badge: "Saytda",
     available: false,
-    unavailableReason: "Öz ovozingiz bilan dublyaj imkoniyatini tayyorlayapmiz. U bitgaç, Pro sotuvga çiqadi.",
+    unavailableReason: "Ilovada hali sotilmaydi. Uni ovozchi.uz/narxlar sahifasidan olasiz.",
     features: [
-      { title: "Premiumdagi hamma narsa" },
-      { title: "Öz ovozingiz bilan dublyaj", note: "Videolar sizning ovozingizda özbekça gapiradi." },
+      { title: "Tabiiy ovoz: oyiga 360 daqiqa", note: "Taxminan 12 ta yarim soatlik video." },
+      { title: "Jami dublyaj: oyiga 800 daqiqa", note: `${WITHIN} Tugasa, dublyaj yangi oygaça töxtaydi.` },
     ],
   },
 ];

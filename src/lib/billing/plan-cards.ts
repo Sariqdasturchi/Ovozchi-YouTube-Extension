@@ -1,4 +1,4 @@
-import { LIMITS, PRO, PRODUCTS, PROMO, formatUzs } from "@/lib/billing/plans";
+import { LIMITS, PRODUCTS, PROMO, formatUzs } from "@/lib/billing/plans";
 import { isPromoOpenCached } from "@/lib/billing/price";
 
 /**
@@ -22,9 +22,8 @@ export interface PlanCard {
   firstMonthPriceUzs?: number;
   firstMonthNote?: string;
   yearlyPriceUzs?: number;
-  /** Pro: daqiqalari hali belgilanmagan. */
-  naturalMinPerMonth?: number;
-  totalMinPerMonth?: number;
+  naturalMinPerMonth: number;
+  totalMinPerMonth: number;
   minPerDay?: number;
   available: boolean;
   badge?: string;
@@ -57,7 +56,11 @@ export async function getPlanCards(): Promise<{
   const natural = minutes(LIMITS.premiumMonthlyNaturalSeconds);
   const total = minutes(LIMITS.premiumMonthlyTotalSeconds);
 
-  const naturalNote = `Taxminan ${Math.round(natural / 30)} ta yarim soatlik video.`;
+  const proNatural = minutes(LIMITS.proMonthlyNaturalSeconds);
+  const proTotal = minutes(LIMITS.proMonthlyTotalSeconds);
+
+  const videos = (min: number) => `Taxminan ${Math.round(min / 30)} ta yarim soatlik video.`;
+  const naturalNote = videos(natural);
   const packs = [PRODUCTS.pack_30, PRODUCTS.pack_100]
     .map((p) => `${minutes(p.extraNaturalSeconds)} daqiqa ${formatUzs(p.priceUzs)}`)
     .join(", ");
@@ -122,18 +125,15 @@ export async function getPlanCards(): Promise<{
     pro: {
       id: "pro",
       name: "Pro",
-      priceUzs: PRO.priceUzs,
+      priceUzs: PRODUCTS.pro_month.priceUzs,
       periodLabel: "oyiga",
-      available: false,
-      badge: "Tez orada",
-      unavailableReason:
-        "Öz ovozingiz bilan dublyaj imkoniyatini tayyorlayapmiz. U bitgaç, Pro sotuvga çiqadi.",
+      naturalMinPerMonth: proNatural,
+      totalMinPerMonth: proTotal,
+      available: true,
       features: [
-        { title: "Premiumdagi hamma narsa" },
-        {
-          title: "Öz ovozingiz bilan dublyaj",
-          note: "Videolar sizning ovozingizda özbekça gapiradi.",
-        },
+        { title: `Tabiiy ovoz: oyiga ${proNatural} daqiqa`, note: videos(proNatural) },
+        packFeature,
+        { title: `Jami dublyaj: oyiga ${proTotal} daqiqa`, note: TOTAL_NOTE },
       ],
     },
   };

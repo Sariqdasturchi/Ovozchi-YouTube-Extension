@@ -35,7 +35,7 @@ export default function Profile() {
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState("");
   const premium = isPaid(me);
-  const planName = me?.plan === "pro" ? "Pro" : "Premium";
+  const planName = me?.plan === "pro" || me?.tier === "pro" ? "Pro" : "Premium";
   const left = minutesLeft(me);
   const limit = me?.edgeDailyLimitSec || 1;
   const share = left === null || !me ? 1 : Math.min(1, (me.edgeRemainingTodaySec ?? 0) / limit);

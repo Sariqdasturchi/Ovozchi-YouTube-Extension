@@ -7,7 +7,7 @@ import { Steps } from "@/components/site/steps";
 import { InstallButton } from "@/components/site/install-button";
 import { BUTTON_SOFT, H1, H2, SECTION, WRAP } from "@/components/site/styles";
 import { WhiteBlock } from "@/components/site/white-block";
-import { LIMITS, PRO, PRODUCTS, formatUzs } from "@/lib/billing/plans";
+import { LIMITS, PRODUCTS, formatUzs } from "@/lib/billing/plans";
 import { REFUND_RULE } from "@/lib/billing/refund";
 
 const minutes = (seconds: number) => Math.round(seconds / 60);
@@ -15,7 +15,7 @@ const minutes = (seconds: number) => Math.round(seconds / 60);
 export const metadata: Metadata = {
   title: "Narxlar",
   description:
-    `Ovozchi tariflari: kuniga ${minutes(LIMITS.freeDailySeconds)}, oyiga ${minutes(LIMITS.freeMonthlySeconds)} daqiqa bepul, Premium obunada oyiga ${minutes(LIMITS.premiumMonthlyNaturalSeconds)} daqiqa tabiiy özbek ovozi va qöşimça daqiqa paketlari. Pro tez orada.`,
+    `Ovozchi tariflari: kuniga ${minutes(LIMITS.freeDailySeconds)}, oyiga ${minutes(LIMITS.freeMonthlySeconds)} daqiqa bepul, Premium obunada oyiga ${minutes(LIMITS.premiumMonthlyNaturalSeconds)} daqiqa tabiiy özbek ovozi va qöşimça daqiqa paketlari. Köp köradiganlarga Pro: oyiga ${minutes(LIMITS.proMonthlyNaturalSeconds)} daqiqa.`,
   alternates: { canonical: "/narxlar" },
 };
 
@@ -23,6 +23,8 @@ const freeDaily = minutes(LIMITS.freeDailySeconds);
 const freeMonthly = minutes(LIMITS.freeMonthlySeconds);
 const natural = minutes(LIMITS.premiumMonthlyNaturalSeconds);
 const total = minutes(LIMITS.premiumMonthlyTotalSeconds);
+const proNatural = minutes(LIMITS.proMonthlyNaturalSeconds);
+const proTotal = minutes(LIMITS.proMonthlyTotalSeconds);
 
 // Ustunlar: Bepul, Premium, Pro. Har bir daqiqa yonida muddati turadi.
 const COMPARISON: { label: string; cells: [string, string, string] }[] = [
@@ -31,7 +33,7 @@ const COMPARISON: { label: string; cells: [string, string, string] }[] = [
     cells: [
       formatUzs(0),
       `Oyiga ${formatUzs(PRODUCTS.premium_month.priceUzs)}`,
-      `Oyiga ${formatUzs(PRO.priceUzs)}`,
+      `Oyiga ${formatUzs(PRODUCTS.pro_month.priceUzs)}`,
     ],
   },
   {
@@ -39,7 +41,7 @@ const COMPARISON: { label: string; cells: [string, string, string] }[] = [
     cells: [
       "Yöq",
       `Oyiga ${natural} daqiqa`,
-      "Oçilganda e’lon qilinadi",
+      `Oyiga ${proNatural} daqiqa`,
     ],
   },
   {
@@ -47,7 +49,7 @@ const COMPARISON: { label: string; cells: [string, string, string] }[] = [
     cells: [
       `Kuniga ${freeDaily}, oyiga ${freeMonthly} daqiqa`,
       `Oyiga ${total} daqiqa`,
-      "Oçilganda e’lon qilinadi",
+      `Oyiga ${proTotal} daqiqa`,
     ],
   },
   { label: "Sardor va Madina ovozi", cells: ["Bor", "Bor", "Bor"] },
@@ -110,8 +112,12 @@ function faqItems(): FaqItem[] {
       a: `Yöq, daqiqalar har oy bir xil beriladi: ${natural} daqiqa tabiiy ovoz, jami ${total} daqiqa. Yillikning foydasi narxda: 12 oy uçun 10 oylik pul tölaysiz.`,
     },
     {
-      q: "Pro qaçon oçiladi?",
-      a: "Aniq sana hali yöq. Öz ovozingiz bilan dublyaj imkoniyati tayyor bölgaç, Pro sotuvga çiqadi. Hozirça uni sotib olib bölmaydi.",
+      q: "Pro kimga kerak?",
+      a: `Videolarni deyarli har kuni köradiganlarga: oyiga ${proNatural} daqiqa tabiiy ovoz, jami ${proTotal} daqiqa. Öz ovozingiz bilan dublyaj hali tayyor emas, tayyor bölgaç Proga qöşiladi.`,
+    },
+    {
+      q: "Premiumdan Proga ötsam, qolgan kunlarim kuyadimi?",
+      a: "Yöq. Pro darhol boşlanadi, Premiumdan qolgan kunlaringiz Pro tugagandan keyin davom etadi.",
     },
     {
       q: "Paket daqiqalari kuyib ketadimi?",
@@ -171,11 +177,6 @@ export default async function PricingPage() {
                   className={`pb-4 text-left align-top text-lg font-extrabold md:pr-4 md:text-xl ${col.className}`}
                 >
                   {col.name}
-                  {col.name === "Pro" && (
-                    <span className="block text-sm font-semibold text-soft md:text-base">
-                      Tez orada
-                    </span>
-                  )}
                 </th>
               ))}
             </tr>
