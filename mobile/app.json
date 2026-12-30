@@ -21,7 +21,7 @@
       },
       "predictiveBackGestureEnabled": false,
       "package": "uz.ovozchi.app",
-      "versionCode": 7,
+      "versionCode": 8,
       "blockedPermissions": [
         "android.permission.SYSTEM_ALERT_WINDOW",
         "android.permission.READ_EXTERNAL_STORAGE",
@@ -59,7 +59,8 @@
           "imageWidth": 160
         }
       ],
-      "expo-asset"
+      "expo-asset",
+      "./plugins/with-live-connections"
     ],
     "scheme": "ovozchi",
     "extra": {
