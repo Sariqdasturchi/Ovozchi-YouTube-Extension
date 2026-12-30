@@ -13,7 +13,8 @@ import {
   type VoiceOption,
 } from "@/lib/dubbing/tts";
 import {
-  dubCacheKey,
+  dubPersonKey,
+  dubWindowKeys,
   getDubCacheStore,
   type CachedDub,
 } from "@/lib/cache/dub-cache";
@@ -26,13 +27,17 @@ import {
   heardLine,
   rememberHeardLines,
 } from "@/lib/billing/heard";
+import { billedSeconds } from "@/lib/billing/billed-seconds";
+import { takeTranscription } from "@/lib/billing/whisper-limit";
 import {
-  consumeQuota,
   getQuotaStatus,
   limitMessage,
   pickAllowedVoice,
   quotaSummary,
+  reserveQuota,
   resolveIdentity,
+  settleQuota,
+  type Reservation,
 } from "@/lib/billing/quota";
 import {
   ApiError,
@@ -51,8 +56,6 @@ const MAX_CLIENT_CAPTIONS = 12;
 const MAX_CAPTION_TEXT = 600;
 const MAX_TITLE_LENGTH = 200;
 const MAX_VIDEO_SECONDS = 12 * 60 * 60;
-/** One sentence never costs more than this many seconds of the quota. */
-const MAX_BILLED_SECONDS_PER_SEGMENT = 20;
 /** Dubbed speech may run this far into the pause after its sentence. */
 const MAX_PAUSE_USE_SECONDS = 1;
 
@@ -136,7 +139,7 @@ function normalizeCaptionTimeline(segments: CaptionSegment[]): CaptionSegment[] 
     if (prev && prev.end > start) {
       prev.end = Math.max(prev.start + 0.4, start);
     }
-    normalized.push({ start, end, text: seg.text.trim() });
+    normalized.push({ start, end, text: seg.text.trim().slice(0, MAX_CAPTION_TEXT) });
   }
   return normalized;
 }
@@ -180,7 +183,8 @@ function parseClientCaptions(input: unknown): CaptionSegment[] | null {
 
 async function resolveServerCaptions(
   videoId: string,
-  currentTime: number
+  currentTime: number,
+  mayTranscribe: () => Promise<boolean>
 ): Promise<{
   source: "captions" | "groq-whisper";
   segments: CaptionSegment[];
@@ -218,6 +222,7 @@ async function resolveServerCaptions(
       const { segments: whisperSegments, isPartial } =
         await transcribeYouTubeWithGroq(videoId, {
           currentTime,
+          mayStart: mayTranscribe,
           onFullTranscript: (fullSegments) => {
             rememberCaptions(videoId, {
               source: "groq-whisper",
@@ -248,6 +253,7 @@ async function resolveServerCaptions(
 
 export async function POST(request: NextRequest) {
   const t0 = Date.now();
+  let refund: (() => Promise<void>) | null = null;
   try {
     const body = await guardJsonRequest<DubRequestBody>(request, {
       routeKey: "dub",
@@ -273,8 +279,8 @@ export async function POST(request: NextRequest) {
 
     // Tarif: natural voice only for Premium with minutes left, else Edge.
     const identity = await resolveIdentity(request);
-    const quota = await getQuotaStatus(identity);
-    const allowedVoice = pickAllowedVoice(
+    let quota = await getQuotaStatus(identity);
+    let allowedVoice = pickAllowedVoice(
       requestedVoice,
       quota,
       isVoiceLabAvailable()
@@ -302,7 +308,9 @@ export async function POST(request: NextRequest) {
       source = "client-captions";
       hasMore = Boolean(body.captionsHasMore) || remaining.length > upcoming.length;
     } else {
-      const resolved = await resolveServerCaptions(videoId, currentTime);
+      const resolved = await resolveServerCaptions(videoId, currentTime, () =>
+        takeTranscription(identity, quota)
+      );
       const remaining = resolved.segments.filter(
         (seg) => seg.end > currentTime + 0.15
       );
@@ -341,51 +349,102 @@ export async function POST(request: NextRequest) {
     const wasHeard = (v: VoiceOption, seg: CaptionSegment) =>
       heard.has(heardLine(v, seg.text));
 
-    let voice: VoiceOption;
-    if (allowedVoice === requestedVoice) {
-      voice = allowedVoice;
-    } else {
+    const window = upcoming;
+    const moreAfterWindow = hasMore;
+    const chooseVoice = (): VoiceOption => {
+      upcoming = window;
+      hasMore = moreAfterWindow;
+      if (allowedVoice === requestedVoice) return allowedVoice;
       const replayVoice = naturalReplay && wasHeard(requestedVoice, upcoming[0])
         ? requestedVoice
         : edgeVoice;
-      if (allowedVoice && replayVoice === edgeVoice) {
-        voice = allowedVoice;
-      } else {
-        // Serve only the sentences heard before; the next request decides again.
-        const firstNew = upcoming.findIndex((seg) => !wasHeard(replayVoice, seg));
-        if (firstNew === 0) {
-          throw new ApiError("LIMIT_REACHED", limitMessage(quota), 402);
-        }
-        if (firstNew > 0) {
-          upcoming = upcoming.slice(0, firstNew);
-          hasMore = true;
-        }
-        voice = replayVoice;
+      if (allowedVoice && replayVoice === edgeVoice) return allowedVoice;
+      // Serve only the sentences heard before; the next request decides again.
+      const firstNew = upcoming.findIndex((seg) => !wasHeard(replayVoice, seg));
+      if (firstNew === 0) {
+        throw new ApiError("LIMIT_REACHED", limitMessage(quota), 402);
       }
+      if (firstNew > 0) {
+        upcoming = upcoming.slice(0, firstNew);
+        hasMore = true;
+      }
+      return replayVoice;
+    };
+
+    // Take the seconds before any paid work. If a parallel request used up the
+    // last ones, choose again with what is left now.
+    let voice = chooseVoice();
+    let reservation: Reservation | null = null;
+    for (let attempt = 0; ; attempt++) {
+      const seconds = upcoming
+        .filter((seg) => !wasHeard(voice, seg))
+        .reduce((sum, seg) => sum + billedSeconds(seg), 0);
+      const natural = voice !== edgeVoice;
+      const taken = await reserveQuota(identity, quota, {
+        edgeSec: natural ? 0 : seconds,
+        naturalSec: natural ? seconds : 0,
+      });
+      if (!taken.refused) {
+        reservation = taken.reservation;
+        break;
+      }
+      quota = taken.status;
+      if (attempt >= 2) throw new ApiError("LIMIT_REACHED", limitMessage(quota), 402);
+      allowedVoice = pickAllowedVoice(requestedVoice, quota, isVoiceLabAvailable());
+      voice = chooseVoice();
     }
+    const paidBy = quota;
+    refund = () =>
+      settleQuota(identity, paidBy, reservation, { edgeSec: 0, naturalSec: 0 });
 
     const lastSeg = upcoming[upcoming.length - 1];
     const nextOffsetTime = Number((lastSeg.end + 0.05).toFixed(2));
 
     // Per-sentence cache: only sentences never dubbed before go to Gemini/TTS.
     const cacheStore = getDubCacheStore();
-    const keyFor = (text: string) =>
-      dubCacheKey(
-        voice,
-        text,
-        detectDomain(videoTitle, text)?.key
-      );
-    const keys = upcoming.map((seg) => keyFor(seg.text));
-    const cachedByKey = await cacheStore.getMany(keys).catch((err) => {
-      console.warn("[ovozchi-dub] cache read failed:", err);
-      return new Map<string, CachedDub>();
+    const domains = upcoming.map((seg) => detectDomain(videoTitle, seg.text)?.key);
+    const keys = dubWindowKeys({
+      voice,
+      title: videoTitle,
+      ...translationContext,
+      segments: upcoming.map((seg, i) => ({
+        text: seg.text,
+        slotSeconds: (seg.slotEnd ?? seg.end) - seg.start,
+        domain: domains[i],
+      })),
     });
+    const personKeys = upcoming.map((seg, i) =>
+      dubPersonKey(identity.subject, videoId, voice, seg.text, domains[i])
+    );
+    const readCache = (wanted: string[]) =>
+      cacheStore.getMany(wanted).catch((err) => {
+        console.warn("[ovozchi-dub] cache read failed:", err);
+        return new Map<string, CachedDub>();
+      });
+    const cachedByKey = await readCache(keys);
+    // Heard before, but now with other neighbours (e.g. after a seek).
+    const fromPerson = new Set<string>();
+    const again = keys.flatMap((key, i) =>
+      !cachedByKey.has(key) && wasHeard(voice, upcoming[i]) ? [i] : []
+    );
+    if (again.length) {
+      const own = await readCache(again.map((i) => personKeys[i]));
+      for (const i of again) {
+        const hit = own.get(personKeys[i]);
+        if (!hit) continue;
+        cachedByKey.set(keys[i], hit);
+        fromPerson.add(keys[i]);
+      }
+    }
+    const keyOf = (seg: CaptionSegment) =>
+      keys[upcoming.findIndex((s) => s.start === seg.start && s.text === seg.text)];
 
     const missing = upcoming.filter((_, i) => !cachedByKey.has(keys[i]));
     const freshByKey = new Map<string, CachedDub>();
     let translateMs = 0;
     let ttsMs = 0;
     let failedCount = 0;
+    const toCache = new Map<string, CachedDub>();
 
     if (missing.length) {
       const tTranslate = Date.now();
@@ -417,7 +476,7 @@ export async function POST(request: NextRequest) {
             seg.readings
           );
           return {
-            key: keyFor(seg.text),
+            key: keyOf(seg),
             value: {
               textUz: seg.textUz,
               audioDataUrl,
@@ -432,7 +491,6 @@ export async function POST(request: NextRequest) {
 
       // Fallback audio (e.g. Edge used because VoiceLab failed) is
       // returned to the user but not cached, so the real voice is tried again.
-      const toCache = new Map<string, CachedDub>();
       for (const r of results) {
         if (r.status !== "fulfilled") continue;
         freshByKey.set(r.value.key, r.value.value);
@@ -456,15 +514,24 @@ export async function POST(request: NextRequest) {
           502
         );
       }
+    }
 
-      if (toCache.size) {
-        // Save after the response is sent, so users do not wait for uploads.
-        after(() =>
-          cacheStore.setMany(toCache).catch((err) => {
-            console.warn("[ovozchi-dub] cache write failed:", err);
-          })
-        );
-      }
+    const ownCopies = new Map<string, CachedDub>();
+    keys.forEach((key, i) => {
+      const hit = toCache.get(key) ?? cachedByKey.get(key);
+      if (hit && !fromPerson.has(key)) ownCopies.set(personKeys[i], hit);
+    });
+    if (ownCopies.size) {
+      // Save after the response is sent, so users do not wait for uploads. The
+      // own copies come second: they point to the audio uploaded first.
+      after(async () => {
+        try {
+          if (toCache.size) await cacheStore.setMany(toCache);
+          await cacheStore.setMany(ownCopies);
+        } catch (err) {
+          console.warn("[ovozchi-dub] cache write failed:", err);
+        }
+      });
     }
 
     const dubByKey = (key: string) => cachedByKey.get(key) ?? freshByKey.get(key);
@@ -489,8 +556,8 @@ export async function POST(request: NextRequest) {
     let spentEdge = 0;
     let spentNatural = 0;
     const newlyHeard: number[] = [];
-    for (const seg of upcoming) {
-      const hit = dubByKey(keyFor(seg.text));
+    for (const [i, seg] of upcoming.entries()) {
+      const hit = dubByKey(keys[i]);
       if (!hit) continue;
       const line = heardLine(
         hit.provider === "voicelab" ? voice : edgeVoice,
@@ -498,18 +565,17 @@ export async function POST(request: NextRequest) {
       );
       if (heard.has(line)) continue;
       newlyHeard.push(line);
-      const seconds = Math.min(
-        MAX_BILLED_SECONDS_PER_SEGMENT,
-        Math.max(0, seg.end - seg.start)
-      );
+      const seconds = billedSeconds(seg, hit.textUz);
       if (hit.provider === "voicelab") spentNatural += seconds;
       else spentEdge += seconds;
     }
-    if (spentEdge || spentNatural) {
-      after(() =>
-        consumeQuota(identity, quota, { edgeSec: spentEdge, naturalSec: spentNatural })
-      );
-    }
+    refund = null;
+    after(() =>
+      settleQuota(identity, paidBy, reservation, {
+        edgeSec: spentEdge,
+        naturalSec: spentNatural,
+      })
+    );
 
     if (newlyHeard.length) {
       after(() => rememberHeardLines(videoId, identity.subject, newlyHeard));
@@ -559,6 +625,7 @@ export async function POST(request: NextRequest) {
       { headers: corsHeaders(request) }
     );
   } catch (err) {
+    if (refund) after(refund);
     return handleRouteError(request, err);
   }
 }

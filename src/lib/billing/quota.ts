@@ -141,7 +141,10 @@ export async function getQuotaStatus(identity: Identity): Promise<QuotaStatus> {
     console.warn("[ovozchi-quota] status failed:", err);
     return { ...unlimitedStatus(identity), degraded: true, naturalRemainingSec: 0 };
   }
+  return statusFromRow(identity, row);
+}
 
+function statusFromRow(identity: Identity, row: StatusRow): QuotaStatus {
   const premium =
     Boolean(identity.userId) &&
     Boolean(row.premium_until) &&
@@ -259,31 +262,132 @@ export function limitMessage(status: QuotaStatus): string {
     : "Bugungi limit tugadi. Ertaga yana davom eting.";
 }
 
-/** Records spent seconds after the response is sent. Never throws. */
-export async function consumeQuota(
+export interface SpentSeconds {
+  edgeSec: number;
+  naturalSec: number;
+}
+
+/** Seconds taken before the work starts; `taken` is what the database returns. */
+export interface Reservation {
+  edge: number;
+  natural: number;
+  taken: Record<string, unknown>;
+}
+
+const wholeSeconds = (spent: SpentSeconds) => ({
+  edge: Math.ceil(Math.max(0, spent.edgeSec)),
+  natural: Math.ceil(Math.max(0, spent.naturalSec)),
+});
+
+/** The IP subject to count this person's use on, or null. */
+function countedIp(identity: Identity, status: QuotaStatus): string | null {
+  // The IP cap is for free use only; premium minutes do not fill it.
+  // When the subject already is the IP, do not count it twice.
+  return status.plan === "premium" || identity.subject === identity.ipSubject
+    ? null
+    : identity.ipSubject;
+}
+
+/**
+ * Takes the seconds before the paid work, so parallel requests cannot all use
+ * the same last minute. With `refused` nothing is taken and `status` is the
+ * state the request lost to. Never throws: without supabase/xavfsizlik.sql
+ * the seconds are recorded afterwards, as before.
+ */
+export async function reserveQuota(
   identity: Identity,
   status: QuotaStatus,
-  spent: { edgeSec: number; naturalSec: number }
+  spent: SpentSeconds
+): Promise<{ refused: false; reservation: Reservation | null } | { refused: true; status: QuotaStatus }> {
+  const { edge, natural } = wholeSeconds(spent);
+  if (!status.enforced || (!edge && !natural)) return { refused: false, reservation: null };
+  const ip = countedIp(identity, status);
+  let out: { status: StatusRow; taken: Record<string, unknown> };
+  try {
+    out = await supabaseRpc("ovozchi_take", {
+      p_user: identity.userId,
+      p_subject: identity.subject,
+      p_ip_subject: identity.ipSubject,
+      p_count_ip: ip !== null,
+      p_edge_seconds: edge,
+      p_natural_seconds: natural,
+      p_monthly_natural: monthlyNatural(status),
+    });
+  } catch (err) {
+    console.warn("[ovozchi-quota] reserve failed:", err);
+    return { refused: false, reservation: null };
+  }
+  const reservation = { edge, natural, taken: out.taken };
+  const before = statusFromRow(identity, out.status);
+  const allowed =
+    (!natural || (before.plan === "premium" && before.naturalRemainingSec > 0)) &&
+    (!edge || before.edgeRemainingTodaySec > 0);
+  if (allowed) return { refused: false, reservation };
+  await giveBack(identity, status, reservation);
+  return { refused: true, status: before };
+}
+
+async function giveBack(
+  identity: Identity,
+  status: QuotaStatus,
+  reservation: Reservation
+): Promise<boolean> {
+  try {
+    await supabaseRpc("ovozchi_give_back", {
+      p_user: identity.userId,
+      p_subject: identity.subject,
+      p_ip_subject: countedIp(identity, status),
+      p_edge_seconds: reservation.edge,
+      p_natural_seconds: reservation.natural,
+      p_taken: reservation.taken,
+    });
+    return true;
+  } catch (err) {
+    console.warn("[ovozchi-quota] give back failed:", err);
+    return false;
+  }
+}
+
+/** Replaces the reservation with what was really spent. Never throws. */
+export async function settleQuota(
+  identity: Identity,
+  status: QuotaStatus,
+  reservation: Reservation | null,
+  spent: SpentSeconds
+): Promise<void> {
+  if (reservation) {
+    const { edge, natural } = wholeSeconds(spent);
+    if (edge === reservation.edge && natural === reservation.natural) return;
+    // If this fails the person has already paid: do not charge again.
+    if (!(await giveBack(identity, status, reservation))) return;
+  }
+  await consumeQuota(identity, status, spent);
+}
+
+/**
+ * When the monthly total is nearly used up, less than the full natural
+ * allowance is left: the rest must come from the packs.
+ */
+const monthlyNatural = (status: QuotaStatus) =>
+  status.naturalMonthlyUsedSec + status.naturalMonthlyLeftSec;
+
+/** Records spent seconds after the response is sent. Never throws. */
+async function consumeQuota(
+  identity: Identity,
+  status: QuotaStatus,
+  spent: SpentSeconds
 ): Promise<void> {
   if (!isQuotaEnforced()) return;
-  const edge = Math.ceil(Math.max(0, spent.edgeSec));
-  const natural = Math.ceil(Math.max(0, spent.naturalSec));
+  const { edge, natural } = wholeSeconds(spent);
   if (!edge && !natural) return;
   try {
     await supabaseRpc("ovozchi_consume", {
       p_user: identity.userId,
       p_subject: identity.subject,
-      // The IP cap is for free use only; premium minutes do not fill it.
-      // When the subject already is the IP, do not count it twice.
-      p_ip_subject:
-        status.plan === "premium" || identity.subject === identity.ipSubject
-          ? null
-          : identity.ipSubject,
+      p_ip_subject: countedIp(identity, status),
       p_edge_seconds: edge,
       p_natural_seconds: natural,
-      // When the monthly total is nearly used up, less than the full natural
-      // allowance is left: the rest must come from the packs.
-      p_monthly_natural: status.naturalMonthlyUsedSec + status.naturalMonthlyLeftSec,
+      p_monthly_natural: monthlyNatural(status),
     });
   } catch (err) {
     console.warn("[ovozchi-quota] consume failed:", err);

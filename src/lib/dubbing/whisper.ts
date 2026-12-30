@@ -302,6 +302,8 @@ export async function transcribeYouTubeWithGroq(
   videoId: string,
   options?: {
     currentTime?: number;
+    /** Asked right before paid work starts; false stops it. */
+    mayStart?: () => Promise<boolean>;
     onFullTranscript?: (segments: CaptionSegment[]) => void;
   }
 ): Promise<{ segments: CaptionSegment[]; isPartial: boolean }> {
@@ -334,6 +336,9 @@ export async function transcribeYouTubeWithGroq(
   const audioStream = await getYouTubeAudioStreamUrl(videoId);
   if (!audioStream) {
     throw new Error("YouTube audio oqimini olib bölmadi.");
+  }
+  if (options?.mayStart && !(await options.mayStart())) {
+    throw new Error("Daily transcription limit reached.");
   }
 
   // Fast-Start path: first ~60s of WebM/Opus via &range=0-450000

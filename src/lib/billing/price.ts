@@ -11,7 +11,6 @@ import { getSupabaseServerConfig, supabaseRpc } from "@/lib/supabase/rest";
 export interface Buyer {
   userId?: string | null;
   chatId?: number | null;
-  email?: string | null;
 }
 
 export async function isPromoOpen(buyer: Buyer = {}): Promise<boolean> {
@@ -21,7 +20,6 @@ export async function isPromoOpen(buyer: Buyer = {}): Promise<boolean> {
       p_product: PROMO.productId,
       p_user: buyer.userId ?? null,
       p_chat: buyer.chatId ?? null,
-      p_email: buyer.email ?? null,
     });
     return !promo.used && promo.taken < PROMO.buyers;
   } catch (err) {
@@ -38,7 +36,7 @@ export async function isPromoOpenCached(): Promise<boolean> {
 }
 
 /** Birinchi xaridorlar uchun tabiiy ovoz bonusi shu xaridorga ochiqmi. */
-export async function isBonusOpen(buyer: Omit<Buyer, "email"> = {}): Promise<boolean> {
+export async function isBonusOpen(buyer: Buyer = {}): Promise<boolean> {
   if (!getSupabaseServerConfig()) return false;
   try {
     return await supabaseRpc<boolean>("ovozchi_bonus_open", {

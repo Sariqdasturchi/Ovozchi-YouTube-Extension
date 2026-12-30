@@ -40,7 +40,9 @@ export async function supabaseRpc<T>(
     const text = await res.text().catch(() => "");
     throw new Error(`rpc ${name} failed (${res.status}): ${text.slice(0, 200)}`);
   }
-  return (await res.json()) as T;
+  // A function that returns void answers with an empty body.
+  const body = await res.text();
+  return (body ? JSON.parse(body) : null) as T;
 }
 
 /** Reads rows; `query` is a PostgREST query string. */

@@ -60,6 +60,10 @@ function str(v: unknown): string {
   return v == null ? "" : String(v);
 }
 
+const UUID_RE = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i;
+/** No sign, no leading zero, no fraction: the signed text has one reading. */
+const WHOLE_NUMBER_RE = /^[1-9]\d{0,14}$/;
+
 export function createMulticardProvider(): PaymentProvider | null {
   const applicationId = process.env.MULTICARD_APPLICATION_ID?.trim();
   const secret = process.env.MULTICARD_SECRET?.trim();
@@ -121,7 +125,7 @@ export function createMulticardProvider(): PaymentProvider | null {
   ): Promise<PaidOutcome> {
     return supabaseRpc<PaidOutcome>("ovozchi_multicard_paid", {
       p_order: orderId,
-      p_uuid: uuid || null,
+      p_uuid: uuid,
       p_amount_uzs: Number(amountRaw) / multiplier,
       p_raw: raw,
     });
@@ -171,11 +175,17 @@ export function createMulticardProvider(): PaymentProvider | null {
         console.error("[multicard] invoice rejected:", out.status, out.json.error);
         throw new ApiError("UPSTREAM_ERROR", "Tölov sahifasini oçib bölmadi.", 502);
       }
-      if (data.uuid) {
+      // A payment is accepted only with this uuid: without it on the order the
+      // buyer must not get to the payment page.
+      try {
+        if (!UUID_RE.test(str(data.uuid))) throw new Error("no uuid in the invoice");
         await supabaseRpc("ovozchi_multicard_attach", {
           p_order: orderId,
           p_uuid: data.uuid,
-        }).catch((err) => console.error("[multicard] attach failed:", err));
+        });
+      } catch (err) {
+        console.error("[multicard] attach failed:", err);
+        throw new ApiError("UPSTREAM_ERROR", "Tölov sahifasini oçib bölmadi.", 502);
       }
       return { redirectUrl: data.checkout_url };
     },
@@ -188,30 +198,33 @@ export function createMulticardProvider(): PaymentProvider | null {
         body = {};
       }
       const uuid = str(body.uuid);
+      const raw = { ...body };
+      delete raw.sign; // never stored: the buyer can read their own order
       const invoiceId = str(body.invoice_id);
       const amount = str(body.amount);
       const sign = str(body.sign);
       const orderId = Number(invoiceId);
       const isStatusWebhook = typeof body.status === "string";
+      // The signature covers the fields glued together. With strict shapes one
+      // signature cannot be split into other fields or used as the other kind.
+      const wellFormed =
+        UUID_RE.test(uuid) && WHOLE_NUMBER_RE.test(amount) && WHOLE_NUMBER_RE.test(invoiceId);
 
       // ---- Webhooks: har bir status o'zgarishi.
       if (isStatusWebhook) {
         const signBase = uuid + amount + secret;
-        if (!sign || !(safeEqualHex(md5(signBase), sign) || safeEqualHex(sha1(signBase), sign))) {
+        if (!wellFormed || !sign || !(safeEqualHex(md5(signBase), sign) || safeEqualHex(sha1(signBase), sign))) {
           return { status: 403, body: { error: "bad sign" } };
-        }
-        if (!Number.isSafeInteger(orderId) || orderId <= 0) {
-          return { status: 200, body: {} };
         }
         try {
           if (body.status === "success") {
-            const out = await markPaid(orderId, uuid, amount, body);
+            const out = await markPaid(orderId, uuid, amount, raw);
             if (!out.ok) console.warn("[multicard] webhook not applied:", orderId, out.message);
           } else if (body.status === "error") {
             await supabaseRpc("ovozchi_multicard_failed", {
               p_order: orderId,
-              p_uuid: uuid || null,
-              p_raw: body,
+              p_uuid: uuid,
+              p_raw: raw,
             });
           } else if (body.status === "revert") {
             // Pul qaytarildi. Premium avtomatik olinmaydi: admin ko'rib chiqadi.
@@ -231,11 +244,11 @@ export function createMulticardProvider(): PaymentProvider | null {
       if (!sign || !safeEqualHex(md5(str(body.store_id) + invoiceId + amount + secret), sign)) {
         return { status: 200, body: { success: false, message: "Imzo notöğri" } };
       }
-      if (!Number.isSafeInteger(orderId) || orderId <= 0) {
-        return { status: 200, body: { success: false, message: "Buyurtma topilmadi" } };
+      if (!wellFormed) {
+        return { status: 200, body: { success: false, message: "Maʼlumot notöğri" } };
       }
       try {
-        const out = await markPaid(orderId, uuid, amount, body);
+        const out = await markPaid(orderId, uuid, amount, raw);
         return { status: 200, body: { success: out.ok, message: out.message } };
       } catch (err) {
         // 500 -> Multicard pulni ushlab turadi va qayta yuboradi (bekor qilmaydi).
