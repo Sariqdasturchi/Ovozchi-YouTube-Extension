@@ -40,7 +40,9 @@ export async function supabaseRpc<T>(
     const text = await res.text().catch(() => "");
     throw new Error(`rpc ${name} failed (${res.status}): ${text.slice(0, 200)}`);
   }
-  return (await res.json()) as T;
+  // A function that returns void answers with an empty body.
+  const body = await res.text();
+  return (body ? JSON.parse(body) : null) as T;
 }
 
 /** Reads rows; `query` is a PostgREST query string. */
@@ -55,6 +57,46 @@ export async function supabaseSelect<T>(table: string, query: string): Promise<T
   if (!res.ok) {
     const text = await res.text().catch(() => "");
     throw new Error(`select ${table} failed (${res.status}): ${text.slice(0, 200)}`);
+  }
+  return (await res.json()) as T[];
+}
+
+/** Counts rows without reading them; `filter` is a PostgREST query string. */
+export async function supabaseCount(table: string, filter = ""): Promise<number> {
+  const config = getSupabaseServerConfig();
+  if (!config) throw new Error("Supabase is not configured");
+  const res = await fetch(`${config.url}/rest/v1/${table}?${filter}`, {
+    method: "HEAD",
+    headers: { ...serviceHeaders(config.key), Prefer: "count=exact" },
+    signal: AbortSignal.timeout(REQUEST_TIMEOUT_MS),
+    cache: "no-store",
+  });
+  // "Content-Range: 0-24/383", bo'sh jadvalda "*/0".
+  const total = res.headers.get("content-range")?.split("/")[1];
+  if (!res.ok || !total || !/^\d+$/.test(total)) {
+    throw new Error(`count ${table} failed (${res.status})`);
+  }
+  return Number(total);
+}
+
+/** Updates the rows matching `query` (PostgREST query string) and returns them. */
+export async function supabaseUpdate<T>(
+  table: string,
+  query: string,
+  values: Record<string, unknown>
+): Promise<T[]> {
+  const config = getSupabaseServerConfig();
+  if (!config) throw new Error("Supabase is not configured");
+  const res = await fetch(`${config.url}/rest/v1/${table}?${query}`, {
+    method: "PATCH",
+    headers: { ...serviceHeaders(config.key), Prefer: "return=representation" },
+    body: JSON.stringify(values),
+    signal: AbortSignal.timeout(REQUEST_TIMEOUT_MS),
+    cache: "no-store",
+  });
+  if (!res.ok) {
+    const text = await res.text().catch(() => "");
+    throw new Error(`update ${table} failed (${res.status}): ${text.slice(0, 200)}`);
   }
   return (await res.json()) as T[];
 }

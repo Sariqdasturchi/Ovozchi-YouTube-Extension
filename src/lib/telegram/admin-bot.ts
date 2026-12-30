@@ -157,7 +157,7 @@ export async function notifyBuyer(
   const text =
     action === "confirm"
       ? `🎉 Tölov tasdiqlandi! #${orderId}: ${productTitle(result.product || "")} hisobingizga qöşildi.\n\n` +
-        "Ovozchi kengaytmasini oçing: tarifingiz \"Premium\" bölib turibdi. Yoqimli tomoşa!"
+        "Ovozchi kengaytmasini oçing, tarifingiz yangilangan. Yoqimli tomoşa!"
       : `❌ #${orderId} tölov tasdiqlanmadi: kartaga mos summa tuşmadi.\n` +
         (contact ? `Xato deb öylasangiz, yozing: ${contact}` : "Xato deb öylasangiz, çekni qayta yuboring.");
   await tg("sendMessage", { chat_id: result.chatId, text });

@@ -48,18 +48,14 @@ const BUNDLED: Plan[] = [
   {
     id: "premium",
     name: "Premium",
-    priceUzs: 79_000,
+    priceUzs: 99_000,
     periodLabel: "oyiga",
-    naturalMinPerMonth: 60,
+    naturalMinPerMonth: 180,
     totalMinPerMonth: 500,
     available: true,
     features: [
-      { title: "Tabiiy ovoz: oyiga 60 daqiqa" },
-      { title: "Jami dublyaj: oyiga 500 daqiqa", note: WITHIN },
-      {
-        title: "500 daqiqa tugasa: kuniga 30 daqiqa",
-        note: "Yangi oygaça Sardor yoki Madina ovozida davom etadi.",
-      },
+      { title: "Tabiiy ovoz: oyiga 180 daqiqa", note: "Taxminan 6 ta yarim soatlik video." },
+      { title: "Jami dublyaj: oyiga 500 daqiqa", note: `${WITHIN} Tugasa, dublyaj yangi oygaça töxtaydi.` },
     ],
   },
   {
@@ -73,17 +69,16 @@ const BUNDLED: Plan[] = [
   {
     id: "pro",
     name: "Pro",
-    priceUzs: 149_000,
+    priceUzs: 199_000,
     periodLabel: "oyiga",
-    naturalMinPerMonth: 200,
+    naturalMinPerMonth: 360,
     totalMinPerMonth: 800,
-    badge: "Tez orada",
+    badge: "Saytda",
     available: false,
-    unavailableReason: "Öz ovozingiz bilan dublyaj imkoniyatini tayyorlayapmiz. U bitgaç, Pro sotuvga çiqadi.",
+    unavailableReason: "Ilovada hali sotilmaydi. Uni ovozchi.uz/narxlar sahifasidan olasiz.",
     features: [
-      { title: "Tabiiy ovoz: oyiga 200 daqiqa" },
-      { title: "Jami dublyaj: oyiga 800 daqiqa", note: WITHIN },
-      { title: "Öz ovozingiz bilan dublyaj", note: "Videolar sizning ovozingizda özbekça gapiradi." },
+      { title: "Tabiiy ovoz: oyiga 360 daqiqa", note: "Taxminan 12 ta yarim soatlik video." },
+      { title: "Jami dublyaj: oyiga 800 daqiqa", note: `${WITHIN} Tugasa, dublyaj yangi oygaça töxtaydi.` },
     ],
   },
 ];
@@ -214,8 +209,8 @@ function fromNumbers(plan: Plan, freeMinPerDay: number | null): Feature[] {
     const daily = plan.minPerDay ?? freeMinPerDay;
     return [
       {
-        title: daily ? `Dublyaj: kuniga ${daily} daqiqa` : "Dublyaj: har kuni bepul daqiqalar",
-        note: "Har kuni yarim tunda yangilanadi.",
+        title: daily ? `Dublyaj: kuniga ${daily}, oyiga 150 daqiqa` : "Dublyaj: oyiga 150 daqiqa",
+        note: "Kunlik daqiqa yarim tunda, oylik daqiqa har oyning 1-kunida yangilanadi.",
       },
       { title: "Oddiy ovoz: Sardor va Madina" },
       { title: "Röyxatdan ötmasdan" },

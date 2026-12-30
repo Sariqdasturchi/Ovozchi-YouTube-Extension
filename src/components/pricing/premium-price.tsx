@@ -4,6 +4,10 @@ import { useState } from "react";
 import { Features } from "@/components/pricing/features";
 import type { PlanFeature } from "@/lib/billing/plan-cards";
 
+/** Uchala kartada bir xil: narxlar bir chiziqda turadi. */
+export const PRICE =
+  "text-[clamp(40px,12.6vw,50px)] leading-none font-black tracking-[-0.035em] whitespace-nowrap md:text-[clamp(46px,3.7vw,54px)]";
+
 /** Premium narxi va daqiqalari: oylik / yillik almashtirgich bilan. */
 export function PremiumPrice({
   monthly,
@@ -31,7 +35,7 @@ export function PremiumPrice({
     <>
       <h3 className="relative text-2xl font-extrabold">Premium</h3>
       <div aria-live="polite" className="relative">
-        <p className="text-[clamp(40px,12.6vw,50px)] leading-none font-black tracking-[-0.035em] whitespace-nowrap md:text-[clamp(52px,4.3vw,62px)]">
+        <p className={PRICE}>
           {year ? yearly : (promo?.price ?? monthly)}
         </p>
         <p className="mt-2.5">

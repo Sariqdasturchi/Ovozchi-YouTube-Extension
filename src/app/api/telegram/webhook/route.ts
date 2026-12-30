@@ -4,13 +4,12 @@ import { supabaseRpc } from "@/lib/supabase/rest";
 import {
   CURRENT_TERMS,
   LIMITS,
-  NATURAL_BONUS,
   PRODUCTS,
   PROMO,
   isProductId,
   type ProductId,
 } from "@/lib/billing/plans";
-import { isBonusOpen, isPromoOpen, priceFor, productPrice } from "@/lib/billing/price";
+import { isPromoOpen, priceFor, productPrice } from "@/lib/billing/price";
 import { INSTALL_HREF } from "@/lib/constants";
 import {
   formatSum,
@@ -30,6 +29,7 @@ import {
   startBroadcast,
   takeBroadcastInput,
 } from "@/lib/telegram/broadcast";
+import { handleReminderCallback, isReminderCallback } from "@/lib/telegram/order-reminder";
 import {
   handlePaymentsCallback,
   isPaymentsCallback,
@@ -47,12 +47,12 @@ import { markNoComputer, NO_PC, reminderStatsText } from "@/lib/telegram/reminde
  * Xaridor:
  *   /start u<uuid>_<imzo> -> (kengaytmadagi "Premium") chat Ovozchi hisobiga bog'lanadi,
  *                            tarif tugmalari -> karta + tarif narxi
- *   /start, /start buy   -> (saytdan) tarif tugmalari -> Gmail so'raladi -> buyurtma
+ *   /start, /start buy   -> (saytdan) tarif tugmalari -> kengaytmadan ulash yo'li
  *   /start o<id>_<imzo>  -> (eski 1.2.0) tayyor buyurtma chatga bog'lanadi
  *   rasm / fayl (chek)   -> adminga ✅/❌ tugmalari bilan yuboriladi
  * Admin (TELEGRAM_ADMIN_CHAT_ID):
  *   /stat                -> botdagi foydalanuvchilar va havola hisobi
- *   /tolovlar            -> kim to'lagan, kim to'lamagan (Telegram profili bilan)
+ *   /tolovlar            -> kim to'lagan, kim to'lamagan (Telegram profili va eslatma tugmasi)
  *   /xabar               -> hammaga xabar: yozish, namuna, tasdiqlab yuborish
  *   ✅ / ❌              -> buyurtma tasdiqlanadi yoki rad etiladi, xaridorga xabar boradi
  *
@@ -66,7 +66,6 @@ type Chat = { id?: number };
 type PhotoSize = { file_id: string; file_size?: number };
 type Message = {
   message_id: number;
-  reply_to_message?: { text?: string };
   chat?: Chat;
   from?: { id?: number; username?: string; first_name?: string };
   text?: string;
@@ -103,7 +102,13 @@ function say(chatId: number, text: string) {
   return tg("sendMessage", { chat_id: chatId, text, disable_web_page_preview: true });
 }
 
-const SELLABLE: ProductId[] = ["premium_month", "premium_year", "pack_30", "pack_100"];
+const SELLABLE: ProductId[] = [
+  "premium_month",
+  "premium_year",
+  "pro_month",
+  "pack_30",
+  "pack_100",
+];
 const EMAIL_RE = /^[^\s@]{1,64}@[^\s@]{1,190}\.[a-z]{2,}$/i;
 
 function installHint(): string {
@@ -138,24 +143,16 @@ async function handleNoComputer(q: CallbackQuery) {
 const minutes = (seconds: number) => Math.round(seconds / 60);
 
 /** Tarif tugmalari ustidagi shartlar: xaridor nimaga to'layotganini ko'rsin. */
-function tariffTerms(promoOpen: boolean, bonusOpen: boolean): string {
-  const after = LIMITS.premiumAfterCapDailySeconds
-    ? ` Tugasa, kuniga ${minutes(LIMITS.premiumAfterCapDailySeconds)} daqiqadan davom etadi.`
-    : "";
+function tariffTerms(promoOpen: boolean): string {
   const lines = [
     `Premium: oyiga ${minutes(LIMITS.premiumMonthlyNaturalSeconds)} daqiqa tabiiy ovoz, ` +
-      `Sardor va Madina bilan birga jami oyiga ${minutes(LIMITS.premiumMonthlyTotalSeconds)} daqiqa.${after}`,
+      `Sardor va Madina bilan birga jami oyiga ${minutes(LIMITS.premiumMonthlyTotalSeconds)} daqiqa. Tugasa, yangi oygaça töxtaydi.`,
+    `Pro: oyiga ${minutes(LIMITS.proMonthlyNaturalSeconds)} daqiqa tabiiy ovoz, jami ${minutes(LIMITS.proMonthlyTotalSeconds)} daqiqa.`,
   ];
   if (promoOpen) {
     lines.push(
       `🎁 Birinçi ${PROMO.buyers} xaridorga birinçi oy ${formatSum(PROMO.priceUzs)}, ` +
         `keyingi oylar ${formatSum(PRODUCTS[PROMO.productId].priceUzs)}.`
-    );
-  }
-  if (bonusOpen) {
-    lines.push(
-      `🎙 Birinçi ${NATURAL_BONUS.buyers} xaridorga dastlabki ${NATURAL_BONUS.months} oy tabiiy ovoz ` +
-        `oyiga ${minutes(NATURAL_BONUS.monthlySeconds)} daqiqa.`
     );
   }
   return lines.join("\n");
@@ -164,13 +161,10 @@ function tariffTerms(promoOpen: boolean, bonusOpen: boolean): string {
 async function showTariffs(chatId: number, linkedEmail?: string | null, minutes = false) {
   // Premium foydalanuvchi "Daqiqa olish"dan kelsa: avval paketlar, keyin uzaytirish.
   const order: ProductId[] = minutes
-    ? ["pack_30", "pack_100", "premium_month", "premium_year"]
+    ? ["pack_30", "pack_100", "premium_month", "premium_year", "pro_month"]
     : SELLABLE;
-  const [promoOpen, bonusOpen] = await Promise.all([
-    isPromoOpen({ chatId }),
-    isBonusOpen({ chatId }),
-  ]);
-  const terms = tariffTerms(promoOpen, bonusOpen);
+  const promoOpen = await isPromoOpen({ chatId });
+  const terms = tariffTerms(promoOpen);
   const rows = order.map((id) => [
     {
       text: `${PRODUCTS[id].title} — ${formatSum(productPrice(id, promoOpen))}`,
@@ -182,7 +176,7 @@ async function showTariffs(chatId: number, linkedEmail?: string | null, minutes 
     text: minutes
       ? `✅ Ovozchi hisobingiz: ${linkedEmail || "ulandi"}\n\n` +
         "Qöşimça daqiqa paketini tanlang. Paket daqiqalarining muddati yöq, oy oxirida kuyib ketmaydi.\n" +
-        "Obunani uzaytiriş uçun pastdagi Premium tugmalarini tanlang.\n\n" +
+        "Obunani uzaytiriş uçun pastdagi Premium yoki Pro tugmasini tanlang.\n\n" +
         terms
       : linkedEmail
       ? `✅ Ovozchi hisobingiz ulandi: ${linkedEmail}\n\n` +
@@ -228,74 +222,24 @@ async function handleBuyChoice(q: CallbackQuery, productId: string) {
   });
   if (out.error !== "not_linked" && (await replyOrder(chatId, out))) return;
 
-  // Saytdan kelgan: Gmail so'raymiz.
-  await tg("sendMessage", {
-    chat_id: chatId,
-    text:
-      `Tanlandi: ${product.title} — ${formatSum(priceUzs)}\n\n` +
-      "📧 Ovozchi kengaytmasida Google orqali kirgan Gmail manzilingizni javob qilib yozing:",
-    reply_markup: { force_reply: true, input_field_placeholder: "misol@gmail.com" },
-  });
+  // Saytdan kelgan: chat hali hisobga ulanmagan.
+  await askToConnect(chatId, `${product.title} — ${formatSum(priceUzs)}`);
 }
 
-function toNewAlphabet(text: string): string {
-  return text
-    .replace(/[o][ʻ‘’']/g, "ö")
-    .replace(/[O][ʻ‘’']/g, "Ö")
-    .replace(/[g][ʻ‘’']/g, "ğ")
-    .replace(/[G][ʻ‘’']/g, "Ğ")
-    .replace(/sh/g, "ş")
-    .replace(/Sh/g, "Ş")
-    .replace(/ch/g, "ç")
-    .replace(/Ch/g, "Ç");
-}
-
-async function handleEmail(chatId: number, email: string, replyText: string) {
-  // Tarif bot xabaridagi "Tanlandi: <nomi> — ..." qatoridan aniqlanadi.
-  // Yangi alifbodan oldin yuborilgan xabarlarga javob ham tanilsin (o' -> ö va h.k.).
-  const reply = toNewAlphabet(replyText);
-  const productId = SELLABLE.find((id) =>
-    reply.startsWith(`Tanlandi: ${PRODUCTS[id].title} — `)
+/**
+ * Chat hisobga faqat imzolangan havola orqali ulanadi. Gmail yozish hech narsani
+ * isbotlamaydi: bot uni tekshirmaydi va bunday hisob bor-yo'qligini aytmaydi.
+ */
+async function askToConnect(chatId: number, tariff?: string) {
+  await say(
+    chatId,
+    (tariff ? `Tanlandi: ${tariff}\n\n` : "") +
+      "Obuna töğri hisobga tuşişi uçun botni Ovozchi içidan oçing:\n\n" +
+      "1. Kompyuterda Ovozchi kengaytmasini yoki telefonda Ovozchi ilovasini oçing.\n" +
+      "2. Google bilan kiring.\n" +
+      "3. \"Premium oliş\"ni bosing. Bot hisobingizga ulangan holda oçiladi.\n\n" +
+      `Kengaytma yöq bölsa: ${installHint()}`
   );
-  if (!productId) {
-    await showTariffs(chatId);
-    return;
-  }
-  const product = PRODUCTS[productId];
-  const priceUzs = await priceFor(productId, { email });
-  const out = await supabaseRpc<OrderOrError>(
-    "ovozchi_tg_order_by_email",
-    {
-      p_email: email,
-      p_product: product.id,
-      p_amount_uzs: priceUzs,
-      p_grant_months: product.premiumMonths,
-      p_grant_seconds: product.extraNaturalSeconds,
-      p_requires_premium: product.requiresPremium,
-      p_chat: chatId,
-      p_terms: CURRENT_TERMS,
-    }
-  );
-  if (out.error === "no_user") {
-    await say(
-      chatId,
-      `"${email}" bilan Ovozchi hisobi topilmadi.\n\n` +
-        "1. Ovozchi kengaytmasini örnating: " + installHint() + "\n" +
-        "2. Kengaytma oynasida \"Google bilan kiriş\"ni bosing.\n" +
-        "3. Keyin şu yerga /start yozib, qayta urinib köring."
-    );
-    return;
-  }
-  // Aksiya hisobga qarab beriladi, hisob esa Gmail yozilgach ma'lum bo'ladi.
-  if (!out.error && !reply.includes(` — ${formatSum((out as OrderInfo).amountUzs)}`)) {
-    await say(
-      chatId,
-      "Narx özgardi: aksiya har kimga bir marta va faqat joy qolganda beriladi. Tölovdan oldin pastdagi summani köring."
-    );
-  }
-  if (!(await replyOrder(chatId, out))) {
-    await say(chatId, "Buyurtma yaratib bölmadi. Birozdan keyin qayta urinib köring.");
-  }
 }
 
 async function handleStart(chatId: number, param: string, isAdmin: boolean) {
@@ -435,7 +379,7 @@ async function handleDecision(q: CallbackQuery, adminChatId: string) {
 
   if (q.message) {
     const mark =
-      action === "confirm" ? "\n\n✅ Tasdiqlandi, Premium berildi." : "\n\n❌ Rad etildi.";
+      action === "confirm" ? "\n\n✅ Tasdiqlandi, tarif berildi." : "\n\n❌ Rad etildi.";
     const base = (q.message.caption ?? q.message.text ?? "").slice(0, 900);
     const edit = {
       chat_id: q.message.chat?.id,
@@ -468,10 +412,13 @@ export async function POST(request: NextRequest) {
   try {
     if (update.callback_query) {
       const forPayments = isPaymentsCallback(update.callback_query.data);
-      if (forPayments || isBroadcastCallback(update.callback_query.data)) {
+      const forReminder = isReminderCallback(update.callback_query.data);
+      if (forPayments || forReminder || isBroadcastCallback(update.callback_query.data)) {
         const chat = update.callback_query.message?.chat?.id;
         if (String(chat) === config.chatId && forPayments) {
           await handlePaymentsCallback(update.callback_query, Number(chat));
+        } else if (String(chat) === config.chatId && forReminder) {
+          await handleReminderCallback(update.callback_query, Number(chat));
         } else if (String(chat) === config.chatId) {
           await handleBroadcastCallback(update.callback_query, Number(chat), after);
         } else {
@@ -510,7 +457,7 @@ export async function POST(request: NextRequest) {
     } else if (msg.photo?.length || msg.document) {
       await handleReceipt(msg, chatId);
     } else if (msg.text && EMAIL_RE.test(msg.text.trim())) {
-      await handleEmail(chatId, msg.text.trim(), msg.reply_to_message?.text || "");
+      await askToConnect(chatId);
     } else if (!isAdmin) {
       await say(
         chatId,

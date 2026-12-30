@@ -1,6 +1,6 @@
 import { H3 } from "@/components/site/styles";
 
-const TITLE = `${H3} mt-[30px] mb-2 md:mt-12 md:text-[34px]`;
+const TITLE = `${H3} mt-[30px] mb-2 md:mt-12 md:text-[28px] lg:text-[34px]`;
 const TEXT = "max-w-[420px] text-[#3c3c42]";
 
 /** Oq blokdagi ikki xususiyat: tezlik va reklama. */

@@ -1,13 +1,18 @@
-import { createHash } from "node:crypto";
+import { createHash, createHmac } from "node:crypto";
+import { elevenLabsCacheTag, isElevenLabsConfigured } from "@/lib/dubbing/elevenlabs";
 import type { TtsProvider } from "@/lib/dubbing/tts";
 
 /**
  * Content-addressed cache of dubbed segments.
  *
- * The key is a hash of (voice + original text), not of the video id, so a
- * client that sends fake captions can only ever fill entries for its own
- * fake text: it cannot change what other users hear for a real video.
- * The same sentence in any video is translated and voiced only once.
+ * Everything a client sends can steer the translation: the title, the
+ * neighbouring sentences, the timing. So a result is shared only with requests
+ * where all of that is the same (dubWindowKeys): a client that sends a fake
+ * title or fake captions fills entries that nobody else will ever ask for.
+ *
+ * After a seek the neighbours differ. For that a person also finds the
+ * sentences they heard before by text alone (dubPersonKey); nobody else can
+ * read or fill those entries.
  *
  * Two tiers: a small in-memory cache per server instance, and Supabase
  * (Postgres table + private Storage bucket) when SUPABASE_URL and
@@ -21,6 +26,8 @@ export interface CachedDub {
   /** Only used when writing, for debugging in the database. */
   voice?: string;
   originalText?: string;
+  /** Where the audio already is in Storage: it is not uploaded again. */
+  audioPath?: string;
 }
 
 export interface DubCacheStore {
@@ -30,25 +37,72 @@ export interface DubCacheStore {
 
 // Bump a version when the translation prompt or that voice changes, to
 // invalidate old entries: two speakers must not mix in one video.
-const EDGE_CACHE_VERSION = "v3";
-// Both natural voices changed on 2026-12-24.
-const NATURAL_CACHE_VERSION = "v3";
+const EDGE_CACHE_VERSION = "v4";
+const NATURAL_CACHE_VERSION = "v4";
 
-/**
- * `domain` separates sentences translated with extra term rules (trading), so
- * those rules can change without touching the cache of every other video.
- */
-export function dubCacheKey(
+function versionOf(voice: string): string {
+  if (voice.startsWith("edge")) return EDGE_CACHE_VERSION;
+  return isElevenLabsConfigured()
+    ? `${NATURAL_CACHE_VERSION}|${elevenLabsCacheTag(voice.endsWith("female") ? "female" : "male")}`
+    : NATURAL_CACHE_VERSION;
+}
+
+/** Everything from the request that reaches the translation or the voice. */
+export interface DubWindow {
+  voice: string;
+  title: string;
+  before: string;
+  after: string;
+  /**
+   * `domain` separates sentences translated with extra term rules (trading),
+   * so those rules can change without touching the cache of other videos.
+   */
+  segments: Array<{ text: string; slotSeconds: number; domain?: string }>;
+}
+
+/** Shared keys, one per sentence of the window. */
+export function dubWindowKeys(w: DubWindow): string[] {
+  const all = JSON.stringify([
+    versionOf(w.voice),
+    w.voice,
+    w.title,
+    w.before,
+    w.after,
+    w.segments.map((s) => [s.text, s.slotSeconds.toFixed(1), s.domain ?? ""]),
+  ]);
+  return w.segments.map((_, i) =>
+    createHash("sha256").update(`${i}|${all}`).digest("hex").slice(0, 40)
+  );
+}
+
+/** One person's own copy of a sentence they heard in this video. */
+export function dubPersonKey(
+  subject: string,
+  videoId: string,
   voice: string,
   originalText: string,
   domain = ""
 ): string {
-  const normalized = originalText.replace(/\s+/g, " ").trim().toLowerCase();
-  const version = voice.startsWith("edge")
-    ? EDGE_CACHE_VERSION
-    : NATURAL_CACHE_VERSION;
+  const secret =
+    process.env.IP_HASH_SALT?.trim() ||
+    process.env.SUPABASE_SERVICE_ROLE_KEY?.trim() ||
+    "ovozchi";
+  const text = originalText.replace(/\s+/g, " ").trim().toLowerCase();
+  return createHmac("sha256", secret)
+    .update(JSON.stringify(["person", versionOf(voice), subject, videoId, voice, text, domain]))
+    .digest("hex")
+    .slice(0, 40);
+}
+
+/**
+ * Key used before 2026-12-30. It did not cover the title and the neighbours,
+ * so anyone could have filled the entry: read it only for a sentence this
+ * person has already heard, never for a first hearing, and never write it.
+ */
+export function legacyDubKey(voice: string, originalText: string, domain = ""): string {
+  const text = originalText.replace(/\s+/g, " ").trim().toLowerCase();
   return createHash("sha256")
-    .update(`${version}|${voice}|${normalized}${domain ? `|${domain}` : ""}`)
+    .update(`v3|${voice}|${text}${domain ? `|${domain}` : ""}`)
     .digest("hex")
     .slice(0, 40);
 }
@@ -162,6 +216,7 @@ class SupabaseDubCacheStore implements DubCacheStore {
           found.set(row.key, {
             textUz: row.text_uz,
             provider: row.provider,
+            audioPath: row.audio_path,
             audioDataUrl: `data:${mimeFromPath(row.audio_path)};base64,${bytes.toString("base64")}`,
           });
         } catch {
@@ -177,6 +232,18 @@ class SupabaseDubCacheStore implements DubCacheStore {
 
     await Promise.all(
       [...entries].map(async ([key, value]) => {
+        const row = (path: string) => ({
+          key,
+          voice: value.voice ?? "",
+          text_original: value.originalText ?? "",
+          text_uz: value.textUz,
+          provider: value.provider,
+          audio_path: path,
+        });
+        if (value.audioPath) {
+          rows.push(row(value.audioPath));
+          return;
+        }
         const [header, base64 = ""] = value.audioDataUrl.split(",");
         if (!base64) return;
         const mime = /^data:([^;]+)/.exec(header)?.[1] || "audio/mpeg";
@@ -197,14 +264,8 @@ class SupabaseDubCacheStore implements DubCacheStore {
           console.warn(`[ovozchi-cache] audio upload failed (${upload.status})`);
           return;
         }
-        rows.push({
-          key,
-          voice: value.voice ?? "",
-          text_original: value.originalText ?? "",
-          text_uz: value.textUz,
-          provider: value.provider,
-          audio_path: path,
-        });
+        value.audioPath = path;
+        rows.push(row(path));
       })
     );
 

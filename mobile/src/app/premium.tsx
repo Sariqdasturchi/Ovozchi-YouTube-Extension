@@ -151,7 +151,7 @@ export default function Tariffs() {
             <Card
               key={plan.id}
               plan={plan}
-              current={me?.plan === plan.id}
+              current={(me?.tier ?? me?.plan) === plan.id}
               monthPrice={monthPrice}
               freeMinPerDay={freeMinPerDay}
             />

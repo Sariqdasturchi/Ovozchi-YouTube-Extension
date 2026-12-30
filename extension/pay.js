@@ -8,8 +8,9 @@ const providerButtons = [...document.querySelectorAll(".provider")];
 const manualEl = document.getElementById("manual");
 
 const NOTES = {
-  premium_month: "Har oy 60 daqiqa tabiiy ovoz",
+  premium_month: "Har oy 180 daqiqa tabiiy ovoz",
   premium_year: "12 oy, 2 oyi sovğa",
+  pro_month: "Har oy 360 daqiqa tabiiy ovoz, jami 800",
   pack_30: "Muddatsiz: oy oxirida kuymaydi. Faqat Premium uçun",
   pack_100: "Muddatsiz: oy oxirida kuymaydi. Faqat Premium uçun",
 };
@@ -47,7 +48,7 @@ function renderAccount() {
     const until = me.premiumUntil
       ? ` (${new Date(me.premiumUntil).toLocaleDateString("ru-RU")} gaça)`
       : "";
-    accountText.textContent = `${me.email || "Hisob"} · ${premium ? "Premium" + until : "Bepul"}`;
+    accountText.textContent = `${me.email || "Hisob"} · ${premium ? (me.tier === "pro" ? "Pro" : "Premium") + until : "Bepul"}`;
   }
   signInButton.hidden = signedIn;
 }

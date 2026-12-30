@@ -101,6 +101,8 @@ function postJson<D>(path: string, payload: unknown, timeoutMs: number) {
 export interface Me {
   enforced: boolean;
   plan: "free" | "premium" | "pro";
+  /** Pro'da `plan` ham "premium" bölib keladi. */
+  tier?: "free" | "premium" | "pro";
   signedIn: boolean;
   email: string | null;
   premiumUntil: string | null;
@@ -112,6 +114,8 @@ export interface Me {
   edgeRemainingTodaySec: number | null;
   edgeDailyLimitSec: number;
   edgePeriod: "day" | "month";
+  /** Faqat Bepul tarifda: şu kalendar oydan qolgani. */
+  freeMonthlyLeftSec?: number;
   limits?: Record<string, number>;
 }
 

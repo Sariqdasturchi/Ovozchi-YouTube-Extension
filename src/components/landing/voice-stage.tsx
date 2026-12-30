@@ -3,16 +3,14 @@
 import { useEffect, useRef, useState } from "react";
 import { Pause, Play } from "lucide-react";
 import { VOICE_SAMPLES } from "@/components/landing/voice-samples";
+import { VoiceWave } from "@/components/landing/voice-wave";
 import { Scene } from "@/components/scene/scene";
-import type { VoiceState } from "@/components/scene/shared";
 import { LIGHT } from "@/components/site/styles";
 
 /** Hali hech narsa ijro etilmaganda to'lqin shu joygacha bo'yalgan turadi. */
 const IDLE_PROGRESS = 0.36;
 /** Tabiiy ovoz qora: laym fonda turadi. */
 const NATURAL = 2;
-
-const STILLS = ["voice-sardor.webp", "voice-madina.webp", "voice-tabiiy.webp"];
 
 function wordsOf(voice: number, line: number) {
   return VOICE_SAMPLES[voice].lines[line].split(" ");
@@ -28,13 +26,13 @@ export function VoiceStage() {
     Math.ceil(wordsOf(0, 0).length * IDLE_PROGRESS)
   );
   const audioRef = useRef<HTMLAudioElement | null>(null);
-  const sceneState = useRef<VoiceState>({
-    voice: 0,
-    progress: IDLE_PROGRESS,
-    playing: false,
-  });
+  const waveRef = useRef<HTMLDivElement>(null);
 
   useEffect(() => () => audioRef.current?.pause(), []);
+
+  /** To'lqinning tinglangan qismi (0-1); har kadrda React qayta chizmaydi. */
+  const paintWave = (progress: number) =>
+    waveRef.current?.style.setProperty("--played", String(progress));
 
   useEffect(() => {
     if (!playing) return;
@@ -48,7 +46,7 @@ export function VoiceStage() {
         const from = second ? secondLineAt : 0;
         const to = second ? duration : secondLineAt;
         const words = wordsOf(voice, second ? 1 : 0).length;
-        sceneState.current.progress = currentTime / duration;
+        paintWave(currentTime / duration);
         setLine(second ? 1 : 0);
         setSpoken(
           Math.min(
@@ -63,11 +61,6 @@ export function VoiceStage() {
     return () => cancelAnimationFrame(frame);
   }, [playing, voice]);
 
-  const stop = () => {
-    sceneState.current.playing = false;
-    setPlaying(false);
-  };
-
   const start = async (index: number) => {
     let audio = audioRef.current;
     const resume = audio !== null && index === voice && !audio.ended;
@@ -75,18 +68,16 @@ export function VoiceStage() {
       audio?.pause();
       audio = new Audio(VOICE_SAMPLES[index].src);
       audio.onended = () => {
-        sceneState.current.progress = 1;
-        stop();
+        paintWave(1);
+        setPlaying(false);
       };
       audioRef.current = audio;
-      sceneState.current.voice = index;
-      sceneState.current.progress = 0;
+      paintWave(0);
       setVoice(index);
       setLine(0);
       setSpoken(0);
     }
 
-    sceneState.current.playing = true;
     setFailed(false);
     setPlaying(true);
     try {
@@ -95,7 +86,7 @@ export function VoiceStage() {
       // Boshqa ovoz bosilganda oldingi play() ham shu yerga tushadi.
       if (audioRef.current !== audio) return;
       audioRef.current = null;
-      stop();
+      setPlaying(false);
       setFailed(true);
     }
   };
@@ -103,7 +94,7 @@ export function VoiceStage() {
   const toggle = (index: number) => {
     if (playing && index === voice) {
       audioRef.current?.pause();
-      stop();
+      setPlaying(false);
     } else {
       void start(index);
     }
@@ -148,13 +139,11 @@ export function VoiceStage() {
             className="size-8 fill-current md:size-[42px]"
           />
         </button>
-        <Scene
-          name="voice"
-          still={STILLS[voice]}
-          alt=""
-          voice={sceneState}
-          className="relative aspect-[2.15] w-full max-w-[760px] min-w-0 md:flex-1"
-          stillClassName="object-contain"
+        <VoiceWave
+          ref={waveRef}
+          wave={VOICE_SAMPLES[voice].wave}
+          initialPlayed={IDLE_PROGRESS}
+          className={natural ? "text-ground" : voice === 1 ? "text-white" : "text-lime"}
         />
         <p className="text-base leading-[1.45] max-lg:hidden lg:w-[200px] lg:text-[17px]">
           Tölqin haqiqiy yozuvdan yasalgan.

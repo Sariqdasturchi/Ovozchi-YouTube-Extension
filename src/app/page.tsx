@@ -4,6 +4,7 @@ import { Languages } from "@/components/landing/languages";
 import { MobileStickyBar } from "@/components/landing/mobile-sticky-bar";
 import { CopyLinkButton } from "@/components/landing/send-to-desktop";
 import { Topics } from "@/components/landing/topics";
+import { UserCount } from "@/components/landing/user-count";
 import { VoiceStage } from "@/components/landing/voice-stage";
 import { Plans } from "@/components/pricing/plans";
 import { Scene } from "@/components/scene/scene";
@@ -185,8 +186,9 @@ export default function HomePage() {
           </h1>
           <p className="mt-5 mb-[26px] max-w-[340px] text-[#e4e4e7] md:mt-8 md:mb-[34px] md:max-w-[460px] md:text-[19px]">
             Ovozchi YouTube videosini siz körayotgan paytda özbekça
-            ovozlaştiradi. Har kuni{" "}
-            {LIMITS.freeDailySeconds / 60} daqiqa bepul.
+            ovozlaştiradi. Kuniga{" "}
+            {LIMITS.freeDailySeconds / 60}, oyiga {LIMITS.freeMonthlySeconds / 60}{" "}
+            daqiqa bepul.
           </p>
           <div id="yuklab-olish" className="scroll-mt-8">
             <InstallButton className={BUTTON_PRIMARY}>
@@ -208,6 +210,8 @@ export default function HomePage() {
           </div>
         </div>
       </section>
+
+      <UserCount />
 
       <section
         id="ovozlar"
@@ -238,7 +242,7 @@ export default function HomePage() {
       </WhiteBlock>
 
       <section className={SECTION}>
-        <div className="mb-7 flex flex-wrap items-end justify-between gap-x-6 gap-y-2 md:mb-12">
+        <div className="mb-7 flex flex-wrap items-baseline justify-between gap-x-6 gap-y-2 md:mb-12">
           <h2 className={H2}>Bepul boşlang</h2>
           <Link
             href="/narxlar"
@@ -251,11 +255,17 @@ export default function HomePage() {
       </section>
 
       <section id="ilova" className={`${SECTION} scroll-mt-6`}>
-        <h2 className={`${H2} mb-5`}>Android telefonda ham</h2>
-        <p className="mb-7 max-w-[460px] text-body md:mb-10">
-          Ovozchi ilovasi YouTube videolarini telefonda ham özbekça ovozlaştiradi.
-        </p>
-        <AppDownload />
+        <div className="lg:grid lg:grid-cols-2 lg:items-center lg:gap-10 md:rounded-[44px] md:bg-panel md:p-[clamp(32px,4vw,60px)]">
+          <div>
+            <h2 className={`${H2} mb-5`}>Android telefonda ham</h2>
+            <p className="max-w-[460px] text-body max-lg:mb-7">
+              Ovozchi ilovasi YouTube videolarini telefonda ham özbekça ovozlaştiradi.
+            </p>
+          </div>
+          <div className="lg:justify-self-end">
+            <AppDownload />
+          </div>
+        </div>
       </section>
 
       <Faq items={FAQ} />

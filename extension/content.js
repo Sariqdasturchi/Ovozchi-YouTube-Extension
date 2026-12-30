@@ -447,7 +447,15 @@
       const remaining = cachedBrowserCaptions.filter(
         (seg) => seg.end > fromTime + 0.15
       );
-      captions = remaining.slice(0, maxSegments);
+      // Batches end at the same sentences for every viewer (5th, 10th, ...),
+      // also after a seek, so the server can reuse audio it has already made.
+      const index = cachedBrowserCaptions.length - remaining.length;
+      captions = remaining.slice(
+        0,
+        maxSegments === LOOKAHEAD_BATCH_SEGMENTS
+          ? maxSegments - (index % maxSegments)
+          : maxSegments
+      );
       captionsHasMore = remaining.length > captions.length;
       // Neighbouring sentences help Gemini keep the meaning across segments.
       const firstIdx = cachedBrowserCaptions.indexOf(captions[0]);
@@ -1423,7 +1431,7 @@
       case "RATE_LIMITED":
         return "Sörovlar köp. Bir daqiqadan keyin urinib köring";
       case "LIMIT_REACHED":
-        return "Bugungi daqiqalar tugadi. Tariflar";
+        return "Daqiqalar tugadi. Tariflar";
       case "RELOAD":
         return "Yangilandi. Sahifani qayta oçiş";
       case "NETWORK_ERROR":

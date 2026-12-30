@@ -10,7 +10,6 @@ import {
   type SceneFactory,
   type SceneHandle,
   type SceneName,
-  type VoiceState,
 } from "./shared";
 
 /**
@@ -225,7 +224,6 @@ export async function mountScene(
   canvas: HTMLCanvasElement,
   name: SceneName,
   options: {
-    voice?: { current: VoiceState };
     onFirstFrame?: () => void;
     /** Qurilma sekin: sahna o'rniga rasm qaytarilsin. */
     onGiveUp?: () => void;
@@ -238,7 +236,6 @@ export async function mountScene(
   const handle = await FACTORIES[name]({
     canvas,
     environment: shared.environment,
-    voice: options.voice,
   });
 
   const dispose = () => {

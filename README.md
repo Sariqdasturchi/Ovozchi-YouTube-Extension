@@ -142,10 +142,10 @@ Narx va limitlar bitta joyda: `src/lib/billing/plans.ts`.
 
 | Tarif | Narx | Nima beradi |
 | --- | --- | --- |
-| Bepul | 0 so‘m | Edge ovozi, kuniga 30 daqiqa. Kirish shart emas: kengaytmaning anonim ID si va IP (kuniga 120 daqiqa) bo‘yicha hisoblanadi |
-| Premium | 79 000 so‘m/oy, 790 000 so‘m/yil. Birinchi 100 xaridorga birinchi oy 59 000 so‘m | Oyiga 60 daqiqa VoiceLab ovozi (birinchi 20 xaridorga dastlabki 3 oy 100), Edge bilan birga jami 500 daqiqa, keyin kuniga 30 daqiqa Edge. 2026-12-24 gacha to‘laganlar muddati tugaguncha eski shartda (kuniga 300 daqiqa). Google orqali kirish |
-| Pro | 149 000 so‘m/oy | Hali sotilmaydi, faqat kartada ko‘rinadi. Oyiga 200 daqiqa VoiceLab, jami 800 daqiqa, o‘z ovozi bilan dublyaj |
-| Paketlar | 30 daq — 35 000, 100 daq — 99 000 so‘m | Faqat Premium uchun, muddatsiz (oy oxirida kuymaydi) |
+| Bepul | 0 so‘m | Edge ovozi, kuniga 15 daqiqa, kalendar oyiga jami 150 daqiqa. Kirish shart emas: kengaytmaning anonim ID si va IP (kuniga 120 daqiqa) bo‘yicha hisoblanadi |
+| Premium | 99 000 so‘m/oy, 990 000 so‘m/yil. Birinchi 100 xaridorga birinchi oy 79 000 so‘m | Oyiga 180 daqiqa tabiiy ovoz, Edge bilan birga jami 500 daqiqa, keyin yangi oygacha to‘xtaydi (`supabase/oylik-chegara.sql` dan oldin to‘laganlarda muddati tugaguncha kuniga 30 daqiqa Edge). 2026-12-24 gacha to‘laganlar muddati tugaguncha eski shartda (kuniga 300 daqiqa). Google orqali kirish |
+| Pro | 199 000 so‘m/oy | Oyiga 360 daqiqa tabiiy ovoz, jami 800 daqiqa (`supabase/pro.sql`). Premium vaqtida olinsa darhol boshlanadi, Premium kunlari keyinga suriladi |
+| Paketlar | 30 daq — 20 000, 100 daq — 59 000 so‘m | Faqat Premium uchun, muddatsiz (oy oxirida kuymaydi) |
 
 Sozlash:
 1. Supabase SQL Editor’da `supabase/billing.sql` ni ishga tushiring.
@@ -158,7 +158,7 @@ Sozlash:
 
 Foydalanuvchi kengaytma oynasidagi “Premium” tugmasini bosadi, `pay.html` sahifasida tarif va to‘lov usulini tanlaydi. Env’i to‘ldirilgan provayderlarning tugmasigina ko‘rinadi.
 
-1. Supabase SQL Editor’da ketma-ket: `supabase/billing.sql`, `supabase/payments.sql`, `supabase/payments-v2.sql`, `supabase/premium-79.sql`, `supabase/tabiiy-bonus.sql`, `supabase/bot-hisobi.sql` (botda admin uchun `/stat`).
+1. Supabase SQL Editor’da ketma-ket: `supabase/billing.sql`, `supabase/payments.sql`, `supabase/payments-v2.sql`, `supabase/premium-79.sql`, `supabase/tabiiy-bonus.sql`, `supabase/bot-hisobi.sql` (botda admin uchun `/stat`), `supabase/hisob-ochirish.sql`, `supabase/xavfsizlik.sql`, `supabase/oylik-chegara.sql`, `supabase/pro.sql`.
 2. **Multicard** (avtomatik; Click, Payme, Uzum, Humo, Uzcard, Visa):
    - Multicard’dan o‘zini o‘zi band qilgan shaxs sifatida `application_id`, `secret` va `store_id` oling.
    - Callback URL avtomatik yuboriladi: `https://ovozchi.uz/api/billing/webhook/multicard`. Kabinetda status webhook’lari yoqilsa, ular ham shu manzilga keladi.
@@ -206,6 +206,13 @@ GROQ_API_KEY=your_groq_api_key
 NEXT_PUBLIC_SITE_URL=http://localhost:3000
 NEXT_PUBLIC_CHROME_STORE_URL=
 
+
+# Ixtiyoriy — ElevenLabs: Premium'ning tabiiy ovozi. Kalit bo'lsa, VoiceLab ishlatilmaydi
+ELEVENLABS_API_KEY=
+ELEVENLABS_MODEL_ID=eleven_v4_turbo
+# Boshqa ovoz uchun voice_id (bo'sh bo'lsa Mirjalol va Guli)
+ELEVENLABS_VOICE_MALE=
+ELEVENLABS_VOICE_FEMALE=
 
 # Ixtiyoriy — VoiceLab (o'zbekcha tabiiy ovozlar), https://docs.voicelab.uz
 VOICELAB_API_KEY=

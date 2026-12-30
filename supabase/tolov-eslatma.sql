@@ -1,4 +1,6 @@
--- Ovozchi: buyurtma ochib, chek yubormagan xaridorga ertasi kuni bir martalik eslatma.
+-- Ovozchi: buyurtma ochib, chek yubormagan xaridorga eslatma.
+-- 2026-12-28 dan eslatmani admin botda o'zi yuboradi (/tolovlar), payments.reminded_at
+-- shu uchun kerak. ovozchi_order_remind_claim (avtomatik yuborish) endi chaqirilmaydi.
 -- bot-xabar.sql dan keyin Supabase -> SQL Editor'da ishga tushiring.
 -- Faqat yangi ustun va funksiya qo'shadi. O'zi hech kimga xabar yubormaydi.
 -- Qayta ishga tushirish xavfsiz: eslatma olganlar qayta olmaydi.

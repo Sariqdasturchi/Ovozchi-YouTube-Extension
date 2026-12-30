@@ -7,7 +7,7 @@ export const ANDROID_APP = {
   size: "54 MB",
   minAndroid: "7.0",
   fileUrl:
-    "https://github.com/sariqdasturchi/ovozchi-youtube-extension/releases/download/ilova-1.0.0/Ovozchi-1.0.0.apk",
+    "https://github.com/sariqdasturchi/ovozchi-youtube-extension/releases/download/ilova-1.0.0-6/Ovozchi-1.0.0-6.apk",
 } as const;
 
 export const APP_PAGE = "/ilova";

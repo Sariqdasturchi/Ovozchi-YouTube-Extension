@@ -53,8 +53,9 @@ export default function AppPage() {
           Ovozchi <span className="text-lime">telefoningizda</span>
         </h1>
         <p className="mt-5 mb-[26px] max-w-[460px] text-[#e4e4e7] md:mt-8 md:mb-[34px] md:text-[19px]">
-          Android ilovada YouTube videolarini özbekça tinglang. Har kuni{" "}
-          {LIMITS.freeDailySeconds / 60} daqiqa bepul.
+          Android ilovada YouTube videolarini özbekça tinglang. Kuniga{" "}
+          {LIMITS.freeDailySeconds / 60}, oyiga {LIMITS.freeMonthlySeconds / 60}{" "}
+          daqiqa bepul.
         </p>
         <AppDownload />
       </section>

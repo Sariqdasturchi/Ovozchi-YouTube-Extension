@@ -1,7 +1,8 @@
 import { after, NextRequest, NextResponse } from "next/server";
 import { translateAudioChunkToUzbek } from "@/lib/dubbing/translate";
 import {
-  isVoiceLabAvailable,
+  isNaturalProvider,
+  isNaturalVoiceAvailable,
   normalizeVoiceOption,
   synthesizeUzbekSpeech,
   type VoiceOption,
@@ -12,23 +13,25 @@ import {
   guardJsonRequest,
   handleRouteError,
 } from "@/lib/api/guard";
+import { billedLiveSeconds } from "@/lib/billing/billed-seconds";
+import { recordUserSource } from "@/lib/analytics/user-source";
 import {
-  consumeQuota,
   getQuotaStatus,
   limitMessage,
   pickAllowedVoice,
   quotaSummary,
+  reserveQuota,
   resolveIdentity,
+  settleQuota,
 } from "@/lib/billing/quota";
 
-/** Live mode has no caption timing: estimate speech length from the text. */
-const CHARS_PER_SECOND = 14;
-const MAX_BILLED_SECONDS = 15;
+/** Taken before the work; the real cost is known once the text is there. */
+const RESERVED_SECONDS = 10;
 
 export const maxDuration = 60;
 
-// ~10s of Opus audio is well under 300 KB; 2 MB of base64 leaves headroom.
-const MAX_AUDIO_BASE64_CHARS = 2 * 1024 * 1024;
+// ~10s of Opus audio is about 210 KB of base64; this leaves headroom.
+const MAX_AUDIO_BASE64_CHARS = 768 * 1024;
 const MAX_BODY_BYTES = MAX_AUDIO_BASE64_CHARS + 16 * 1024;
 const RATE_PER_MINUTE = 15;
 const ALLOWED_MIME_TYPES = new Set(["audio/webm", "audio/ogg", "audio/mp4"]);
@@ -46,6 +49,7 @@ export async function OPTIONS(request: NextRequest) {
 
 export async function POST(request: NextRequest) {
   const t0 = Date.now();
+  let refund: (() => Promise<void>) | null = null;
   try {
     const body = await guardJsonRequest<DubAudioRequestBody>(request, {
       routeKey: "dub-audio",
@@ -79,7 +83,7 @@ export async function POST(request: NextRequest) {
     const allowedVoice = pickAllowedVoice(
       normalizeVoiceOption(body.voice),
       quota,
-      isVoiceLabAvailable()
+      isNaturalVoiceAvailable()
     );
     if (!allowedVoice) {
       throw new ApiError(
@@ -89,6 +93,18 @@ export async function POST(request: NextRequest) {
       );
     }
     const voice: VoiceOption = allowedVoice;
+    const spentOn = (seconds: number, natural: boolean) => ({
+      edgeSec: natural ? 0 : seconds,
+      naturalSec: natural ? seconds : 0,
+    });
+    const natural = voice.startsWith("voicelab");
+    const reserved = await reserveQuota(identity, quota, spentOn(RESERVED_SECONDS, natural));
+    if (reserved.refused) {
+      throw new ApiError("LIMIT_REACHED", limitMessage(reserved.status), 402);
+    }
+    const settle = (seconds: number, onNatural = natural) =>
+      settleQuota(identity, quota, reserved.reservation, spentOn(seconds, onNatural));
+    refund = () => settle(0);
 
     const textUz = await translateAudioChunkToUzbek(
       audioBase64,
@@ -98,6 +114,8 @@ export async function POST(request: NextRequest) {
 
     const geminiMs = Date.now() - t0;
     if (!textUz) {
+      refund = null;
+      after(() => settle(billedLiveSeconds("")));
       return NextResponse.json(
         { status: "silence", textUz: "", audioDataUrl: null },
         { headers: corsHeaders(request) }
@@ -116,15 +134,12 @@ export async function POST(request: NextRequest) {
       );
     }
 
-    const billed = Math.min(
-      MAX_BILLED_SECONDS,
-      Math.max(1, textUz.length / CHARS_PER_SECOND)
-    );
-    const spentNatural = synthesized.provider === "voicelab" ? billed : 0;
-    const spentEdge = synthesized.provider === "voicelab" ? 0 : billed;
-    after(() =>
-      consumeQuota(identity, quota, { edgeSec: spentEdge, naturalSec: spentNatural })
-    );
+    const billed = billedLiveSeconds(textUz);
+    const spentNatural = isNaturalProvider(synthesized.provider) ? billed : 0;
+    const spentEdge = isNaturalProvider(synthesized.provider) ? 0 : billed;
+    refund = null;
+    after(() => settle(billed, isNaturalProvider(synthesized.provider)));
+    after(() => recordUserSource(request, identity));
 
     console.log(
       `[ovozchi-dub-audio] audio=${Math.round((audioBase64.length * 3) / 4 / 1024)}KB ` +
@@ -142,6 +157,7 @@ export async function POST(request: NextRequest) {
       { headers: corsHeaders(request) }
     );
   } catch (err) {
+    if (refund) after(refund);
     return handleRouteError(request, err);
   }
 }

@@ -1,7 +1,7 @@
 import type { Metadata } from "next";
 import Link from "next/link";
 import { ContactList, LegalPage } from "@/components/site/legal";
-import { LIMITS, NATURAL_BONUS, PRODUCTS, PROMO, formatUzs, type ProductId } from "@/lib/billing/plans";
+import { LIMITS, PRODUCTS, PROMO, formatUzs, type ProductId } from "@/lib/billing/plans";
 import { REFUND_RULE } from "@/lib/billing/refund";
 
 export const metadata: Metadata = {
@@ -40,7 +40,8 @@ export default function OfferPage() {
       <h2>2. Tariflar va narxlar</h2>
       <ul>
         <li>
-          <strong>Bepul:</strong> har kuni {minutes(LIMITS.freeDailySeconds)}{" "}
+          <strong>Bepul:</strong> kuniga {minutes(LIMITS.freeDailySeconds)}{" "}
+          daqiqa, bir kalendar oyda jami {minutes(LIMITS.freeMonthlySeconds)}{" "}
           daqiqa, Sardor va Madina ovozi.
         </li>
         <li>
@@ -50,8 +51,16 @@ export default function OfferPage() {
           {minutes(LIMITS.premiumMonthlyNaturalSeconds)} daqiqa tabiiy ovoz,
           Sardor va Madina ovozi bilan birga jami{" "}
           {minutes(LIMITS.premiumMonthlyTotalSeconds)} daqiqa.
-          {LIMITS.premiumAfterCapDailySeconds > 0 &&
-            ` Bu tugasa, Sardor yoki Madina ovozi kuniga ${minutes(LIMITS.premiumAfterCapDailySeconds)} daqiqadan davom etadi.`}
+          Bu tugasa, dublyaj yangi oylik davr boşlanguniça töxtaydi. Bu şartdan
+          oldin tölaganlar uçun sotib olgan paytdagi şart tölangan muddat
+          tugaguniça saqlanadi.
+        </li>
+        <li>
+          <strong>Pro:</strong> <Price id="pro_month" /> oyiga. Oyiga{" "}
+          {minutes(LIMITS.proMonthlyNaturalSeconds)} daqiqa tabiiy ovoz, Sardor
+          va Madina ovozi bilan birga jami {minutes(LIMITS.proMonthlyTotalSeconds)}{" "}
+          daqiqa. Premium vaqtida olinsa, Pro darhol boşlanadi, Premiumning
+          qolgan kunlari undan keyin davom etadi.
         </li>
         <li>
           <strong>Aksiya:</strong> oylik Premiumni birinçi {PROMO.buyers}{" "}
@@ -60,16 +69,10 @@ export default function OfferPage() {
           ga oladi. Har kimga bir marta, keyingi oylar odatdagi narxda.
         </li>
         <li>
-          <strong>Tabiiy ovoz bonusi:</strong> birinçi {NATURAL_BONUS.buyers}{" "}
-          Premium xaridorga dastlabki {NATURAL_BONUS.months} oy tabiiy ovoz oyiga{" "}
-          {minutes(NATURAL_BONUS.monthlySeconds)} daqiqa beriladi. Oylik jami
-          daqiqa özgarmaydi. Obuna uzaytirilmasa, bonus ham töxtaydi.
-        </li>
-        <li>
           <strong>Qöşimça paketlar:</strong> 30 daqiqa{" "}
           <Price id="pack_30" />, 100 daqiqa{" "}
-          <Price id="pack_100" />. Muddati yöq, Premium faol
-          paytda işlatiladi.
+          <Price id="pack_100" />. Muddati yöq, Premium yoki Pro
+          faol paytda işlatiladi.
         </li>
       </ul>
       <p>

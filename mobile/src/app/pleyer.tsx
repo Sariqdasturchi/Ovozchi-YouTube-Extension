@@ -94,6 +94,7 @@ function Player({ id, title: givenTitle, note }: { id: string; title: string; no
   const wide = width > height;
   const { voice, original, setOriginal, me, refreshMe } = useStore();
   const spokenVoice = allowedVoice(voice, me);
+  const monthOver = !isPaid(me) && me?.freeMonthlyLeftSec === 0;
   const noOffer = IS_PLAY || isPaid(me);
 
   const web = useRef<WebView>(null);
@@ -623,10 +624,12 @@ function Player({ id, title: givenTitle, note }: { id: string; title: string; no
       {trouble === "limit" && (
         <Message
           picture="limit"
-          title={isPaid(me) ? "Daqiqalar tugadi" : IS_PLAY ? "Bugungi daqiqalar tugadi" : "Bugunga yetdi"}
+          title={isPaid(me) || monthOver ? "Daqiqalar tugadi" : IS_PLAY ? "Bugungi daqiqalar tugadi" : "Bugunga yetdi"}
           text={
             isPaid(me)
               ? (!IS_PLAY && limitText) || "Daqiqalar yangilangaç, davom etasiz."
+              : monthOver
+                ? "Bu oygi bepul daqiqalar tugadi. Keyingi oyning 1-kunida yangilanadi."
               : !me?.edgeDailyLimitSec
                 ? "Ertaga davom etasiz."
                 : IS_PLAY
@@ -635,7 +638,7 @@ function Player({ id, title: givenTitle, note }: { id: string; title: string; no
           }
           main={noOffer ? "Asl ovozda köriş" : "Premium oliş"}
           onMain={noOffer ? watchOriginal : () => router.push("/premium")}
-          alt={noOffer ? "Boş sahifa" : "Ertaga qaytaman"}
+          alt={noOffer ? "Boş sahifa" : monthOver ? "Keyinroq qaytaman" : "Ertaga qaytaman"}
           onAlt={leave}
           onBack={leave}
         />
