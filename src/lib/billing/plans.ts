@@ -43,7 +43,7 @@ export const PRODUCTS: Record<ProductId, Product> = {
   premium_month: {
     id: "premium_month",
     title: "Premium — 1 oy",
-    priceUzs: 79_000,
+    priceUzs: 99_000,
     premiumMonths: 1,
     extraNaturalSeconds: 0,
     requiresPremium: false,
@@ -51,7 +51,7 @@ export const PRODUCTS: Record<ProductId, Product> = {
   premium_year: {
     id: "premium_year",
     title: "Premium — 1 yil",
-    priceUzs: 790_000,
+    priceUzs: 990_000,
     premiumMonths: 12,
     extraNaturalSeconds: 0,
     requiresPremium: false,
