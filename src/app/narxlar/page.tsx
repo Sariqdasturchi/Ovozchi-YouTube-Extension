@@ -16,14 +16,14 @@ const minutes = (seconds: number) => Math.round(seconds / 60);
 export const metadata: Metadata = {
   title: "Narxlar",
   description:
-    `Ovozchi tariflari: har kuni ${minutes(LIMITS.freeDailySeconds)} daqiqa bepul, Premium obunada oyiga ${minutes(LIMITS.premiumMonthlyNaturalSeconds)} daqiqa tabiiy özbek ovozi va qöşimça daqiqa paketlari. Pro tez orada.`,
+    `Ovozchi tariflari: kuniga ${minutes(LIMITS.freeDailySeconds)}, oyiga ${minutes(LIMITS.freeMonthlySeconds)} daqiqa bepul, Premium obunada oyiga ${minutes(LIMITS.premiumMonthlyNaturalSeconds)} daqiqa tabiiy özbek ovozi va qöşimça daqiqa paketlari. Pro tez orada.`,
   alternates: { canonical: "/narxlar" },
 };
 
 const freeDaily = minutes(LIMITS.freeDailySeconds);
+const freeMonthly = minutes(LIMITS.freeMonthlySeconds);
 const natural = minutes(LIMITS.premiumMonthlyNaturalSeconds);
 const total = minutes(LIMITS.premiumMonthlyTotalSeconds);
-const afterCap = minutes(LIMITS.premiumAfterCapDailySeconds);
 
 // Ustunlar: Bepul, Premium, Pro. Har bir daqiqa yonida muddati turadi.
 const COMPARISON: { label: string; cells: [string, string, string] }[] = [
@@ -46,7 +46,7 @@ const COMPARISON: { label: string; cells: [string, string, string] }[] = [
   {
     label: "Jami dublyaj",
     cells: [
-      `Kuniga ${freeDaily} daqiqa`,
+      `Kuniga ${freeDaily}, oyiga ${freeMonthly} daqiqa`,
       `Oyiga ${total} daqiqa`,
       `Oyiga ${minutes(PRO.monthlyTotalSeconds)} daqiqa`,
     ],
@@ -96,14 +96,16 @@ function faqItems(bonusOpen: boolean): FaqItem[] {
       a: "Yöq. Bir marta eşitgan gapingizni öşa ovozda qayta tinglasangiz, daqiqa sarflanmaydi. Ovozni almaştirsangiz yoki video subtitrsiz bölsa, daqiqa odatdagidek hisoblanadi.",
     },
     {
+      q: "Bepul daqiqalar qanday yangilanadi?",
+      a: `Kuniga ${freeDaily} daqiqa, bir oyda jami ${freeMonthly} daqiqa. Kunlik daqiqa har kuni yarim tunda, oylik daqiqa har oyning 1-kunida yangilanadi. Bir oyda ${freeMonthly} daqiqani işlatib bölsangiz, keyingi oygaça kutasiz yoki Premium olasiz.`,
+    },
+    {
       q: `Oylik ${natural} daqiqa tabiiy ovoz tugasa nima böladi?`,
       a: `Dublyaj töxtamaydi, Sardor yoki Madina ovoziga ötadi. Bu oylik jami ${total} daqiqa içida davom etadi. Yana tabiiy ovoz kerak bölsa, botda qöşimça ${minutes(PRODUCTS.pack_30.extraNaturalSeconds)} yoki ${minutes(PRODUCTS.pack_100.extraNaturalSeconds)} daqiqa sotib olasiz.`,
     },
     {
       q: `Oylik jami ${total} daqiqa tugasa-çi?`,
-      a: LIMITS.premiumAfterCapDailySeconds
-        ? `Yangi oygaça Sardor yoki Madina ovozi kuniga ${afterCap} daqiqadan davom etadi. Paket daqiqalari bu hisobga kirmaydi.`
-        : "Dublyaj keyingi oygaça töxtaydi. Paket daqiqalari bu hisobga kirmaydi, ulardan foydalaniş mumkin.",
+      a: `Dublyaj yangi oylik davr boşlanguniça töxtaydi, keyin yana ${total} daqiqa beriladi. Paket daqiqalari bu hisobga kirmaydi, ulardan tabiiy ovozda foydalaniş mumkin.`,
     },
     ...(bonusOpen
       ? [
@@ -149,7 +151,7 @@ export default async function PricingPage() {
     <SiteShell>
       <div className={`${WRAP} pt-6 md:pt-[clamp(28px,4vw,56px)]`}>
         <h1 className={`${H1} mb-8 md:mb-[clamp(36px,4.2vw,60px)]`}>
-          Har kuni bepul.{" "}
+          Bepul boşlang.{" "}
           <span className="block text-lime">Tabiiy ovoz Premiumda.</span>
         </h1>
         <h2 className="sr-only">Tariflar</h2>

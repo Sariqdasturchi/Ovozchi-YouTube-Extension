@@ -139,12 +139,9 @@ const minutes = (seconds: number) => Math.round(seconds / 60);
 
 /** Tarif tugmalari ustidagi shartlar: xaridor nimaga to'layotganini ko'rsin. */
 function tariffTerms(promoOpen: boolean, bonusOpen: boolean): string {
-  const after = LIMITS.premiumAfterCapDailySeconds
-    ? ` Tugasa, kuniga ${minutes(LIMITS.premiumAfterCapDailySeconds)} daqiqadan davom etadi.`
-    : "";
   const lines = [
     `Premium: oyiga ${minutes(LIMITS.premiumMonthlyNaturalSeconds)} daqiqa tabiiy ovoz, ` +
-      `Sardor va Madina bilan birga jami oyiga ${minutes(LIMITS.premiumMonthlyTotalSeconds)} daqiqa.${after}`,
+      `Sardor va Madina bilan birga jami oyiga ${minutes(LIMITS.premiumMonthlyTotalSeconds)} daqiqa. Tugasa, yangi oygaça töxtaydi.`,
   ];
   if (promoOpen) {
     lines.push(

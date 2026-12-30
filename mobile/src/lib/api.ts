@@ -112,6 +112,8 @@ export interface Me {
   edgeRemainingTodaySec: number | null;
   edgeDailyLimitSec: number;
   edgePeriod: "day" | "month";
+  /** Faqat Bepul tarifda: şu kalendar oydan qolgani. */
+  freeMonthlyLeftSec?: number;
   limits?: Record<string, number>;
 }
 

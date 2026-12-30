@@ -204,15 +204,18 @@ function renderAccount(res) {
     const until = me.premiumUntil ? ` Premium ${formatDate(me.premiumUntil)} gaça.` : "";
     quotaText.textContent =
       `Tabiiy ovoz: ${minutes(me.naturalRemainingSec)} daqiqa qoldi. ` +
-      `Sardor va Madina: bugun ${minutes(me.edgeRemainingTodaySec)} daqiqa.${until}`;
+      `Sardor va Madina: ${me.edgePeriod === "month" ? "bu oyga" : "bugun"} ${minutes(me.edgeRemainingTodaySec)} daqiqa.${until}`;
     renderBar(
       me.naturalRemainingSec,
       Number(me.naturalMonthlyLimitSec || 0) + Number(me.extraSec || 0)
     );
   } else {
     const left = minutes(me.edgeRemainingTodaySec);
+    const month = me.freeMonthlyLeftSec === undefined ? null : minutes(me.freeMonthlyLeftSec);
     quotaText.textContent = left
-      ? `Bugun ${left} daqiqa bepul dublyaj qoldi`
+      ? `Bugun ${left} daqiqa bepul dublyaj qoldi` + (month === null ? "" : `, bu oyga ${month} daqiqa`)
+      : month === 0
+      ? "Bu oygi bepul daqiqalar tugadi. Keyingi oyning 1-kunida yangilanadi."
       : "Bugungi bepul daqiqalar tugadi. Ertaga yangilanadi.";
     renderBar(me.edgeRemainingTodaySec, me.edgeDailyLimitSec);
   }

@@ -49,6 +49,9 @@ export interface QuotaStatus {
   edgeDailyLimitSec: number;
   /** What the Edge limit above counts. Old Premium buyers keep a daily limit. */
   edgePeriod: "day" | "month";
+  /** Free plan only: this calendar month's total and what is left of it. */
+  freeMonthlyLimitSec?: number;
+  freeMonthlyLeftSec?: number;
   /** Monthly natural seconds left within the monthly total, without packs. */
   naturalMonthlyLeftSec: number;
 }
@@ -97,6 +100,9 @@ interface StatusRow {
   /** Undefined until supabase/premium-79.sql has been run. */
   legacy_until?: string | null;
   month_used_seconds?: number;
+  /** Both undefined until supabase/oylik-chegara.sql has been run. */
+  after_cap_until?: string | null;
+  free_month_seconds?: number;
   /** Undefined until supabase/tabiiy-bonus.sql has been run. */
   bonus_active?: boolean;
   natural_period_start: string | null;
@@ -168,14 +174,19 @@ function statusFromRow(identity: Identity, row: StatusRow): QuotaStatus {
       Math.max(0, naturalLimit - row.natural_used_seconds)
     );
     const today = row.edge_today + row.natural_today;
-    // After the monthly total Premium goes on with a small daily allowance.
+    // Dubbing stops at the monthly total. Those who bought when it still went on
+    // with a small daily allowance keep that until their paid period ends.
+    const goesOn =
+      row.after_cap_until === undefined ||
+      (Boolean(row.after_cap_until) &&
+        new Date(row.after_cap_until as string).getTime() > Date.now());
     const edge = legacy
       ? {
           left: LIMITS.legacyPremiumDailyEdgeSeconds - row.edge_today,
           limit: LIMITS.legacyPremiumDailyEdgeSeconds,
           period: "day" as const,
         }
-      : totalLeft > 0 || LIMITS.premiumAfterCapDailySeconds === 0
+      : totalLeft > 0 || !goesOn
         ? {
             left: totalLeft,
             limit: LIMITS.premiumMonthlyTotalSeconds,
@@ -203,11 +214,14 @@ function statusFromRow(identity: Identity, row: StatusRow): QuotaStatus {
     };
   }
 
-  // Old extension versions (no install id) are counted by IP only.
-  const ownLimit =
-    identity.subject === identity.ipSubject
-      ? LIMITS.ipDailySeconds
-      : LIMITS.freeDailySeconds;
+  // Old extension versions (no install id) are counted by IP only: many people
+  // may share it, so the monthly limit of one person does not apply.
+  const ipOnly = identity.subject === identity.ipSubject;
+  const ownLimit = ipOnly ? LIMITS.ipDailySeconds : LIMITS.freeDailySeconds;
+  const monthLeft =
+    ipOnly || row.free_month_seconds === undefined
+      ? undefined
+      : Math.max(0, LIMITS.freeMonthlySeconds - row.free_month_seconds);
   const ownLeft = ownLimit - row.edge_today - row.natural_today;
   const ipLeft = LIMITS.ipDailySeconds - row.ip_today;
   return {
@@ -220,9 +234,13 @@ function statusFromRow(identity: Identity, row: StatusRow): QuotaStatus {
     naturalMonthlyLimitSec: 0,
     naturalMonthlyUsedSec: 0,
     extraSec: Math.max(0, row.extra_seconds),
-    edgeRemainingTodaySec: Math.max(0, Math.min(ownLeft, ipLeft)),
+    edgeRemainingTodaySec: Math.max(0, Math.min(ownLeft, ipLeft, monthLeft ?? ownLeft)),
     edgeDailyLimitSec: LIMITS.freeDailySeconds,
     edgePeriod: "day",
+    ...(monthLeft !== undefined && {
+      freeMonthlyLimitSec: LIMITS.freeMonthlySeconds,
+      freeMonthlyLeftSec: monthLeft,
+    }),
     naturalMonthlyLeftSec: 0,
   };
 }
@@ -251,9 +269,23 @@ export function pickAllowedVoice(
   return female ? "edge-female" : "edge-male";
 }
 
+const MONTHS = [
+  "yanvar", "fevral", "mart", "aprel", "may", "iyun",
+  "iyul", "avgust", "sentabr", "oktabr", "noyabr", "dekabr",
+];
+
+/** The month after the current one in Tashkent (UTC+5, no summer time). */
+function nextMonthName(now = Date.now()): string {
+  return MONTHS[(new Date(now + 5 * 3_600_000).getUTCMonth() + 1) % 12];
+}
+
 /** Shown with LIMIT_REACHED (402). */
 export function limitMessage(status: QuotaStatus): string {
   if (status.plan !== "premium") {
+    if (status.freeMonthlyLeftSec === 0) {
+      const month = Math.round(LIMITS.freeMonthlySeconds / 60);
+      return `Bu oygi bepul ${month} daqiqa tugadi. 1-${nextMonthName()}da yangilanadi. Premium bilan köproq tinglang.`;
+    }
     const free = Math.round(LIMITS.freeDailySeconds / 60);
     return `Bugungi bepul ${free} daqiqa tugadi. Premium bilan köproq tinglang.`;
   }

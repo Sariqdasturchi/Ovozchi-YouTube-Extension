@@ -10,20 +10,22 @@
 export const LIMITS = {
   /** Bepul tarif: Edge ovozi, kuniga. */
   freeDailySeconds: 15 * 60,
+  /** Bepul tarif: kalendar oyiga jami. Har oyning 1-kunida yangilanadi. */
+  freeMonthlySeconds: 150 * 60,
   /** Bitta IP uchun kuniga (bepul foydalanuvchilar, umumiy NAT hisobga olingan). */
   ipDailySeconds: 120 * 60,
   /** Premium: oyiga tabiiy (VoiceLab) ovoz. */
   premiumMonthlyNaturalSeconds: 60 * 60,
-  /** Premium: oyiga jami (tabiiy + Edge). Paket daqiqalari bunga kirmaydi. */
+  /** Premium: oyiga jami (tabiiy + Edge), tugasa to'xtaydi. Paket daqiqalari bunga kirmaydi. */
   premiumMonthlyTotalSeconds: 500 * 60,
-  /** Oylik jami tugagach kuniga Edge ovozi (0 = keyingi oygacha to'xtaydi). */
+  /** Faqat eski xaridorlarga (terms 2): 500 tugagach kuniga Edge, to'langan muddat tugaguncha. */
   premiumAfterCapDailySeconds: 30 * 60,
   /** 2026-12-24 gacha sotilgan Premium: Edge kuniga, to'langan muddat tugaguncha. */
   legacyPremiumDailyEdgeSeconds: 300 * 60,
 } as const;
 
-/** Yangi buyurtmalar sharti (supabase/premium-79.sql: payments.terms). */
-export const CURRENT_TERMS = 2;
+/** Yangi buyurtmalar sharti (payments.terms): 3 = 500 daqiqadan keyin to'xtaydi (supabase/oylik-chegara.sql). */
+export const CURRENT_TERMS = 3;
 
 export type ProductId = "premium_month" | "premium_year" | "pack_30" | "pack_100";
 

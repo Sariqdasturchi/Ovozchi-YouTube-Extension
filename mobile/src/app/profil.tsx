@@ -54,7 +54,12 @@ export default function Profile() {
   const note = (() => {
     if (!me) return "Daqiqalarni körsatib bölmadi. Internetni tekşiring.";
     if (left === null) return "Hozirça daqiqalar çeklanmagan";
-    if (!premium) return `daqiqa bugunga qoldi. Ertaga yana ${Math.round(limit / 60)} ta.`;
+    if (!premium) {
+      const month = me.freeMonthlyLeftSec;
+      if (month === undefined) return `daqiqa bugunga qoldi. Ertaga yana ${Math.round(limit / 60)} ta.`;
+      if (month < 60) return "daqiqa qoldi. Bu oygi bepul daqiqalar tugadi, keyingi oyning 1-kunida yangilanadi.";
+      return `daqiqa bugunga qoldi. Bu oyga jami ${minutes(month)} daqiqa qoldi.`;
+    }
     const natural = minutes(me.naturalMonthlyLeftSec ?? me.naturalRemainingSec);
     if (me.edgePeriod === "month") {
       return `daqiqa bu oyga qoldi, şundan ${natural} daqiqasi Tabiiy ovozda.${more}`;

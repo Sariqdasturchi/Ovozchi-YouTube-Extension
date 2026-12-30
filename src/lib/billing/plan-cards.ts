@@ -23,9 +23,8 @@ export interface PlanCard {
   firstMonthNote?: string;
   yearlyPriceUzs?: number;
   naturalMinPerMonth: number;
-  totalMinPerMonth: number | null;
+  totalMinPerMonth: number;
   minPerDay?: number;
-  afterCapNote?: string;
   /** Tabiiy ovoz bonusi; joy tugagan bo'lsa yo'q. */
   bonusNote?: string;
   available: boolean;
@@ -45,6 +44,9 @@ const minutes = (seconds: number) => Math.round(seconds / 60);
 const perYear = (monthly: number) =>
   `yiliga ${(monthly * 12).toLocaleString("en-US").replace(/,/g, " ")}`;
 
+const PREMIUM_TOTAL_NOTE =
+  "Tabiiy ovoz şuning içida, qolgani Sardor va Madina ovozida. Tugasa, dublyaj yangi oygaça töxtaydi.";
+
 const TOTAL_NOTE = "Tabiiy ovoz şuning içida, qolgani Sardor va Madina ovozida.";
 
 export async function getPlanCards(): Promise<{
@@ -57,9 +59,9 @@ export async function getPlanCards(): Promise<{
     isBonusOpenCached(),
   ]);
   const daily = minutes(LIMITS.freeDailySeconds);
+  const monthly = minutes(LIMITS.freeMonthlySeconds);
   const natural = minutes(LIMITS.premiumMonthlyNaturalSeconds);
   const total = minutes(LIMITS.premiumMonthlyTotalSeconds);
-  const afterCap = minutes(LIMITS.premiumAfterCapDailySeconds);
   const proNatural = minutes(PRO.monthlyNaturalSeconds);
   const proTotal = minutes(PRO.monthlyTotalSeconds);
 
@@ -73,10 +75,6 @@ export async function getPlanCards(): Promise<{
     title: "Tabiiy ovoz tugasa: qöşimça daqiqa olasiz",
     note: `${packs}. Muddati yöq, oy oxirida kuymaydi.`,
   };
-  const afterCapFeature: PlanFeature = {
-    title: `${total} daqiqa tugasa: kuniga ${afterCap} daqiqa`,
-    note: "Yangi oygaça Sardor yoki Madina ovozida davom etadi.",
-  };
 
   return {
     free: {
@@ -85,13 +83,13 @@ export async function getPlanCards(): Promise<{
       priceUzs: 0,
       periodLabel: "tölov kerak emas",
       naturalMinPerMonth: 0,
-      totalMinPerMonth: null,
+      totalMinPerMonth: monthly,
       minPerDay: daily,
       available: true,
       features: [
         {
-          title: `Dublyaj: kuniga ${daily} daqiqa`,
-          note: "Har kuni yarim tunda yangilanadi.",
+          title: `Dublyaj: kuniga ${daily}, oyiga ${monthly} daqiqa`,
+          note: "Kunlik daqiqa yarim tunda, oylik daqiqa har oyning 1-kunida yangilanadi.",
         },
         { title: "Oddiy ovoz: Sardor va Madina" },
         { title: "Röyxatdan ötmasdan" },
@@ -109,14 +107,12 @@ export async function getPlanCards(): Promise<{
       yearlyPriceUzs: PRODUCTS.premium_year.priceUzs,
       naturalMinPerMonth: natural,
       totalMinPerMonth: total,
-      afterCapNote: `${afterCapFeature.title}. ${afterCapFeature.note}`,
       bonusNote,
       available: true,
       features: [
         { title: `Tabiiy ovoz: oyiga ${natural} daqiqa`, note: bonusNote },
         packFeature,
-        { title: `Jami dublyaj: oyiga ${total} daqiqa`, note: TOTAL_NOTE },
-        afterCapFeature,
+        { title: `Jami dublyaj: oyiga ${total} daqiqa`, note: PREMIUM_TOTAL_NOTE },
       ],
       yearlyFeatures: [
         {
@@ -126,9 +122,8 @@ export async function getPlanCards(): Promise<{
         packFeature,
         {
           title: `Jami dublyaj: oyiga ${total} daqiqa (${perYear(total)})`,
-          note: TOTAL_NOTE,
+          note: PREMIUM_TOTAL_NOTE,
         },
-        afterCapFeature,
         {
           title: "Daqiqalar har oy bölib beriladi",
           note: "Yillik jami daqiqani birdan işlatib bölmaydi.",

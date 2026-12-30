@@ -1423,7 +1423,7 @@
       case "RATE_LIMITED":
         return "Sörovlar köp. Bir daqiqadan keyin urinib köring";
       case "LIMIT_REACHED":
-        return "Bugungi daqiqalar tugadi. Tariflar";
+        return "Daqiqalar tugadi. Tariflar";
       case "RELOAD":
         return "Yangilandi. Sahifani qayta oçiş";
       case "NETWORK_ERROR":

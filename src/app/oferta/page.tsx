@@ -40,7 +40,8 @@ export default function OfferPage() {
       <h2>2. Tariflar va narxlar</h2>
       <ul>
         <li>
-          <strong>Bepul:</strong> har kuni {minutes(LIMITS.freeDailySeconds)}{" "}
+          <strong>Bepul:</strong> kuniga {minutes(LIMITS.freeDailySeconds)}{" "}
+          daqiqa, bir kalendar oyda jami {minutes(LIMITS.freeMonthlySeconds)}{" "}
           daqiqa, Sardor va Madina ovozi.
         </li>
         <li>
@@ -50,8 +51,9 @@ export default function OfferPage() {
           {minutes(LIMITS.premiumMonthlyNaturalSeconds)} daqiqa tabiiy ovoz,
           Sardor va Madina ovozi bilan birga jami{" "}
           {minutes(LIMITS.premiumMonthlyTotalSeconds)} daqiqa.
-          {LIMITS.premiumAfterCapDailySeconds > 0 &&
-            ` Bu tugasa, Sardor yoki Madina ovozi kuniga ${minutes(LIMITS.premiumAfterCapDailySeconds)} daqiqadan davom etadi.`}
+          Bu tugasa, dublyaj yangi oylik davr boşlanguniça töxtaydi. Bu şartdan
+          oldin tölaganlar uçun sotib olgan paytdagi şart tölangan muddat
+          tugaguniça saqlanadi.
         </li>
         <li>
           <strong>Aksiya:</strong> oylik Premiumni birinçi {PROMO.buyers}{" "}

@@ -1,3 +1,4 @@
+import { LIMITS } from "@/lib/billing/plans";
 import { SITE_URL } from "@/lib/constants";
 import { supabaseRpc } from "@/lib/supabase/rest";
 import { telegramConfig, tg } from "@/lib/telegram/admin-bot";
@@ -24,7 +25,8 @@ const TEXT =
   "1. Kompyuterda Chrome’ni oçing.\n" +
   "2. <b>ovozchi.uz</b> deb yozing.\n" +
   "3. “Chrome’ga qöşiş” tugmasini bosing.\n\n" +
-  "Keyin YouTube’dagi videoni özbekça tinglaysiz. Kuniga 30 daqiqa bepul.\n\n" +
+  "Keyin YouTube’dagi videoni özbekça tinglaysiz. " +
+  `Kuniga ${LIMITS.freeDailySeconds / 60}, oyiga ${LIMITS.freeMonthlySeconds / 60} daqiqa bepul.\n\n` +
   "<i>Bu eslatma faqat bir marta keladi.</i>";
 
 interface Target {

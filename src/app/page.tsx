@@ -186,8 +186,9 @@ export default function HomePage() {
           </h1>
           <p className="mt-5 mb-[26px] max-w-[340px] text-[#e4e4e7] md:mt-8 md:mb-[34px] md:max-w-[460px] md:text-[19px]">
             Ovozchi YouTube videosini siz körayotgan paytda özbekça
-            ovozlaştiradi. Har kuni{" "}
-            {LIMITS.freeDailySeconds / 60} daqiqa bepul.
+            ovozlaştiradi. Kuniga{" "}
+            {LIMITS.freeDailySeconds / 60}, oyiga {LIMITS.freeMonthlySeconds / 60}{" "}
+            daqiqa bepul.
           </p>
           <div id="yuklab-olish" className="scroll-mt-8">
             <InstallButton className={BUTTON_PRIMARY}>

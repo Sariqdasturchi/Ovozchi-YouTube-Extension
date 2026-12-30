@@ -55,11 +55,7 @@ const BUNDLED: Plan[] = [
     available: true,
     features: [
       { title: "Tabiiy ovoz: oyiga 60 daqiqa" },
-      { title: "Jami dublyaj: oyiga 500 daqiqa", note: WITHIN },
-      {
-        title: "500 daqiqa tugasa: kuniga 30 daqiqa",
-        note: "Yangi oygaça Sardor yoki Madina ovozida davom etadi.",
-      },
+      { title: "Jami dublyaj: oyiga 500 daqiqa", note: `${WITHIN} Tugasa, dublyaj yangi oygaça töxtaydi.` },
     ],
   },
   {
@@ -214,8 +210,8 @@ function fromNumbers(plan: Plan, freeMinPerDay: number | null): Feature[] {
     const daily = plan.minPerDay ?? freeMinPerDay;
     return [
       {
-        title: daily ? `Dublyaj: kuniga ${daily} daqiqa` : "Dublyaj: har kuni bepul daqiqalar",
-        note: "Har kuni yarim tunda yangilanadi.",
+        title: daily ? `Dublyaj: kuniga ${daily}, oyiga 150 daqiqa` : "Dublyaj: oyiga 150 daqiqa",
+        note: "Kunlik daqiqa yarim tunda, oylik daqiqa har oyning 1-kunida yangilanadi.",
       },
       { title: "Oddiy ovoz: Sardor va Madina" },
       { title: "Röyxatdan ötmasdan" },
