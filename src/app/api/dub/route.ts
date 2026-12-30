@@ -6,7 +6,8 @@ import {
 import { transcribeYouTubeWithGroq } from "@/lib/dubbing/whisper";
 import { translateSegmentsToUzbek } from "@/lib/dubbing/translate";
 import {
-  isVoiceLabAvailable,
+  isNaturalProvider,
+  isNaturalVoiceAvailable,
   normalizeVoiceOption,
   synthesizeUzbekSpeech,
   type TtsProvider,
@@ -284,7 +285,7 @@ export async function POST(request: NextRequest) {
     let allowedVoice = pickAllowedVoice(
       requestedVoice,
       quota,
-      isVoiceLabAvailable()
+      isNaturalVoiceAvailable()
     );
     const clientCaptions = parseClientCaptions(body.captions);
     // Without minutes only sentences heard before can play; do not transcribe
@@ -391,7 +392,7 @@ export async function POST(request: NextRequest) {
       }
       quota = taken.status;
       if (attempt >= 2) throw new ApiError("LIMIT_REACHED", limitMessage(quota), 402);
-      allowedVoice = pickAllowedVoice(requestedVoice, quota, isVoiceLabAvailable());
+      allowedVoice = pickAllowedVoice(requestedVoice, quota, isNaturalVoiceAvailable());
       voice = chooseVoice();
     }
     const paidBy = quota;
@@ -500,12 +501,12 @@ export async function POST(request: NextRequest) {
       );
       ttsMs = Date.now() - tTts;
 
-      // Fallback audio (e.g. Edge used because VoiceLab failed) is
+      // Fallback audio (e.g. Edge used because the natural voice failed) is
       // returned to the user but not cached, so the real voice is tried again.
       for (const r of results) {
         if (r.status !== "fulfilled") continue;
         freshByKey.set(r.value.key, r.value.value);
-        if (voice.startsWith(r.value.value.provider)) {
+        if (isNaturalProvider(r.value.value.provider) === (voice !== edgeVoice)) {
           toCache.set(r.value.key, r.value.value);
         }
       }
@@ -571,13 +572,13 @@ export async function POST(request: NextRequest) {
       const hit = dubByKey(keys[i]);
       if (!hit) continue;
       const line = heardLine(
-        hit.provider === "voicelab" ? voice : edgeVoice,
+        isNaturalProvider(hit.provider) ? voice : edgeVoice,
         seg.text
       );
       if (heard.has(line)) continue;
       newlyHeard.push(line);
       const seconds = billedSeconds(seg, hit.textUz);
-      if (hit.provider === "voicelab") spentNatural += seconds;
+      if (isNaturalProvider(hit.provider)) spentNatural += seconds;
       else spentEdge += seconds;
     }
     refund = null;

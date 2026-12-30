@@ -105,7 +105,7 @@ export default function PrivacyPage() {
           aylantiriş;
         </li>
         <li>
-          <strong>Microsoft Edge TTS va VoiceLab:</strong> özbekça ovoz yaratiş;
+          <strong>Microsoft Edge TTS, ElevenLabs va VoiceLab:</strong> özbekça ovoz yaratiş;
         </li>
         <li>
           <strong>Supabase:</strong> baza va Google orqali kiriş;
@@ -184,7 +184,7 @@ export default function PrivacyPage() {
         </p>
         <p>
           Processors: Google Gemini (translation), Groq Whisper
-          (speech-to-text), Microsoft Edge TTS and VoiceLab (speech synthesis),
+          (speech-to-text), Microsoft Edge TTS, ElevenLabs and VoiceLab (speech synthesis),
           Supabase (database and sign-in), Vercel (hosting and cookieless
           analytics) and Telegram (payment bot). We do not collect browsing
           history, passwords or cookies, and we never sell user data. To delete

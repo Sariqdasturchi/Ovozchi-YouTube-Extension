@@ -1,7 +1,8 @@
 import { after, NextRequest, NextResponse } from "next/server";
 import { translateAudioChunkToUzbek } from "@/lib/dubbing/translate";
 import {
-  isVoiceLabAvailable,
+  isNaturalProvider,
+  isNaturalVoiceAvailable,
   normalizeVoiceOption,
   synthesizeUzbekSpeech,
   type VoiceOption,
@@ -82,7 +83,7 @@ export async function POST(request: NextRequest) {
     const allowedVoice = pickAllowedVoice(
       normalizeVoiceOption(body.voice),
       quota,
-      isVoiceLabAvailable()
+      isNaturalVoiceAvailable()
     );
     if (!allowedVoice) {
       throw new ApiError(
@@ -134,10 +135,10 @@ export async function POST(request: NextRequest) {
     }
 
     const billed = billedLiveSeconds(textUz);
-    const spentNatural = synthesized.provider === "voicelab" ? billed : 0;
-    const spentEdge = synthesized.provider === "voicelab" ? 0 : billed;
+    const spentNatural = isNaturalProvider(synthesized.provider) ? billed : 0;
+    const spentEdge = isNaturalProvider(synthesized.provider) ? 0 : billed;
     refund = null;
-    after(() => settle(billed, synthesized.provider === "voicelab"));
+    after(() => settle(billed, isNaturalProvider(synthesized.provider)));
     after(() => recordUserSource(request, identity));
 
     console.log(

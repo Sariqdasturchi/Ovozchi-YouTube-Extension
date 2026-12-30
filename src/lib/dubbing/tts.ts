@@ -4,6 +4,11 @@ import {
   parseSpeechTextStyle,
   prepareUzbekSpeechText,
 } from "@/lib/dubbing/speech-text.mjs";
+import {
+  isElevenLabsAvailable,
+  isElevenLabsConfigured,
+  synthesizeWithElevenLabs,
+} from "@/lib/dubbing/elevenlabs";
 import { tightenPauses } from "@/lib/dubbing/tighten-pauses.mjs";
 import { wavToMp3 } from "@/lib/dubbing/wav-to-mp3.mjs";
 
@@ -13,7 +18,12 @@ export type VoiceOption =
   | "voicelab-male"
   | "voicelab-female";
 
-export type TtsProvider = "edge" | "voicelab";
+export type TtsProvider = "edge" | "voicelab" | "elevenlabs";
+
+/** Tabiiy ovoz daqiqasidan yechiladigan ovozmi (Edge bepul). */
+export function isNaturalProvider(provider: TtsProvider): boolean {
+  return provider !== "edge";
+}
 
 export interface SynthesizeResult {
   audioDataUrl: string;
@@ -41,7 +51,8 @@ export function normalizeVoiceOption(input?: string): VoiceOption {
   if (input && VALID_VOICES.has(input as VoiceOption)) {
     return input as VoiceOption;
   }
-  // ElevenLabs was removed; old extension settings move to VoiceLab.
+  // "voicelab-*" is the name clients use for the natural voice, whichever
+  // service makes it. Very old extension settings said "elevenlabs-*".
   if (input === "elevenlabs-male") return "voicelab-male";
   if (input === "elevenlabs-female") return "voicelab-female";
   return "edge-male";
@@ -59,8 +70,16 @@ let voiceLabDisabledUntil = 0;
 const VOICELAB_COOLDOWN_MS = 10 * 60 * 1000;
 
 /** Whether VoiceLab (Uzbek-native voices) is configured and usable now. */
-export function isVoiceLabAvailable(): boolean {
+function isVoiceLabAvailable(): boolean {
   return Boolean(getVoiceLabKey()) && Date.now() >= voiceLabDisabledUntil;
+}
+
+/**
+ * Whether the natural voice can be made now. With an ElevenLabs key only
+ * ElevenLabs is used: VoiceLab speakers would mix into the same video.
+ */
+export function isNaturalVoiceAvailable(): boolean {
+  return isElevenLabsConfigured() ? isElevenLabsAvailable() : isVoiceLabAvailable();
 }
 
 function escapeXml(text: string): string {
@@ -226,9 +245,10 @@ async function synthesizeWithVoiceLab(
 }
 
 /**
- * Synthesizes natural Uzbek speech via VoiceLab (Uzbek-native voices) or
- * Edge TTS (free neural voices). VoiceLab failures fall back to Edge TTS,
- * and Edge TTS is retried once before giving up.
+ * Synthesizes Uzbek speech: the natural voice via ElevenLabs (or VoiceLab
+ * when there is no ElevenLabs key), otherwise Edge TTS (free neural voices).
+ * Natural voice failures fall back to Edge TTS, and Edge TTS is retried once
+ * before giving up.
  */
 export async function synthesizeUzbekSpeech(
   textUz: string,
@@ -244,8 +264,19 @@ export async function synthesizeUzbekSpeech(
   const edgeText = prepareUzbekSpeechText(textUz, "ascii", readings) || textUz;
 
   if (voice === "voicelab-male" || voice === "voicelab-female") {
-    const apiKey = getVoiceLabKey();
-    if (apiKey && isVoiceLabAvailable()) {
+    if (isElevenLabsConfigured()) {
+      if (isElevenLabsAvailable()) {
+        try {
+          return {
+            audioDataUrl: await synthesizeWithElevenLabs(edgeText, gender),
+            provider: "elevenlabs",
+          };
+        } catch (err) {
+          console.warn("[ovozchi-tts] ElevenLabs failed, using Edge TTS:", err);
+        }
+      }
+    } else if (isVoiceLabAvailable()) {
+      const apiKey = getVoiceLabKey() ?? "";
       try {
         return {
           audioDataUrl: await synthesizeWithVoiceLab(
