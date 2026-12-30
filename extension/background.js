@@ -23,6 +23,51 @@ async function getInstallId() {
 
 chrome.runtime.onInstalled.addListener(() => {
   getInstallId().catch(() => {});
+  syncSites().catch(() => {});
+});
+
+// --- Other video sites: each one works after the viewer allows it in the popup ---
+
+const OPTIONAL_SITES = chrome.runtime.getManifest().optional_host_permissions || [];
+
+async function allowedSites() {
+  const { origins = [] } = await chrome.permissions.getAll();
+  return OPTIONAL_SITES.filter((site) => origins.includes(site));
+}
+
+let siteSync = Promise.resolve();
+
+/** Runs our scripts on exactly the sites that are allowed now. */
+function syncSites() {
+  siteSync = siteSync.catch(() => {}).then(async () => {
+    const matches = await allowedSites();
+    const old = await chrome.scripting.getRegisteredContentScripts();
+    if (old.length) await chrome.scripting.unregisterContentScripts();
+    if (!matches.length) return;
+    await chrome.scripting.registerContentScripts([
+      {
+        id: "sites-hook",
+        matches,
+        js: ["vtt-hook.js"],
+        runAt: "document_start",
+        world: "MAIN",
+      },
+      { id: "sites", matches, js: ["sites.js", "content.js"], runAt: "document_idle" },
+    ]);
+  });
+  return siteSync;
+}
+
+// The popup may close while Chrome asks for permission, so the rest is here.
+chrome.permissions.onAdded.addListener(async ({ origins = [] }) => {
+  const added = OPTIONAL_SITES.filter((site) => origins.includes(site));
+  if (!added.length) return;
+  await syncSites();
+  const tabs = await chrome.tabs.query({ active: true, lastFocusedWindow: true, url: added });
+  for (const tab of tabs) chrome.tabs.reload(tab.id);
+});
+chrome.permissions.onRemoved.addListener(() => {
+  syncSites().catch(() => {});
 });
 
 // --- Google sign-in (Supabase Auth), needed for Premium ---
@@ -99,7 +144,11 @@ async function refreshSession(session) {
 
 let refreshPromise = null;
 
-/** Returns a valid access token, refreshing it when it is about to expire. */
+/**
+ * Returns a valid access token, refreshing it when it is about to expire.
+ * Throws when the person is signed in but the token cannot be renewed right
+ * now: as a guest they would be told that their minutes are over.
+ */
 async function getAccessToken() {
   const session = await readSession();
   if (!session) return null;
@@ -114,7 +163,10 @@ async function getAccessToken() {
       });
   }
   const next = await refreshPromise;
-  return next ? next.accessToken : null;
+  if (next) return next.accessToken;
+  if (session.expiresAt > Date.now()) return session.accessToken;
+  if (await readSession()) throw new Error("session refresh failed");
+  return null; // signed out
 }
 
 async function signInWithGoogle() {
@@ -200,10 +252,16 @@ async function signOut() {
   } catch {}
 }
 
-/** Headers that tell the server who is asking (for limits). */
-async function identityHeaders() {
+/**
+ * Headers that tell the server who is asking (for limits). With `strict` it
+ * throws instead of asking as a guest when sign-in cannot be renewed.
+ */
+async function identityHeaders({ strict = false } = {}) {
   const headers = { "X-Ovozchi-Install": await getInstallId() };
-  const token = await getAccessToken().catch(() => null);
+  const token = await getAccessToken().catch((err) => {
+    if (strict) throw err;
+    return null;
+  });
   if (token) headers.Authorization = `Bearer ${token}`;
   return headers;
 }
@@ -222,7 +280,7 @@ async function postJson(path, payload, timeoutMs) {
       method: "POST",
       headers: {
         "Content-Type": "application/json",
-        ...(await identityHeaders()),
+        ...(await identityHeaders({ strict: true })),
       },
       body: JSON.stringify(payload),
       signal: controller.signal,

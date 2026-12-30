@@ -37,8 +37,16 @@ const VALID_VOICES = new Set<VoiceOption>([
   "voicelab-female",
 ]);
 
-const EDGE_TIMEOUT_MS = 12_000;
+const EDGE_TIMEOUT_MS = 7_000;
 const VOICELAB_TIMEOUT_MS = 25_000;
+/** Pauses before Edge is tried again; it often drops single connections. */
+const EDGE_RETRY_PAUSES_MS = [300, 900];
+/** With less time than this left, another Edge attempt cannot finish. */
+const EDGE_MIN_MS = 1_500;
+/** Kept for Edge when the natural voice fails or is too slow. */
+const EDGE_RESERVE_MS = 5_000;
+/** For callers without their own deadline. */
+const DEFAULT_BUDGET_MS = 14_000;
 const VOICELAB_BASE_URL = "https://api.voicelab.uz";
 // Eng ravon va tez gapiradigan ovozlar (2026-12-24 da tanlangan).
 // Almashtirilsa, dub-cache.ts dagi NATURAL_CACHE_VERSION ham oshirilsin.
@@ -92,7 +100,8 @@ function escapeXml(text: string): string {
 async function synthesizeWithEdgeTts(
   textUz: string,
   gender: "male" | "female",
-  rate = 1
+  rate = 1,
+  deadline = Infinity
 ): Promise<string> {
   const edgeVoice =
     gender === "female" ? "uz-UZ-MadinaNeural" : "uz-UZ-SardorNeural";
@@ -132,7 +141,7 @@ async function synthesizeWithEdgeTts(
 
     return await withTimeout(
       run(),
-      EDGE_TIMEOUT_MS,
+      Math.max(1, Math.min(EDGE_TIMEOUT_MS, deadline - Date.now())),
       () => new Error("Edge TTS javob bermadi (timeout).")
     );
   } finally {
@@ -173,20 +182,25 @@ function clampRate(rate: number): number {
 async function synthesizeEdgeFitted(
   text: string,
   gender: "male" | "female",
-  targetSeconds?: number
+  targetSeconds: number | undefined,
+  deadline: number
 ): Promise<string> {
   if (!targetSeconds || targetSeconds <= 0) {
-    return synthesizeWithEdgeTts(text, gender, EDGE_MIN_RATE);
+    return synthesizeWithEdgeTts(text, gender, EDGE_MIN_RATE, deadline);
   }
   const estimated = text.length / EDGE_CHARS_PER_SECOND;
   let rate = clampRate(estimated / (targetSeconds * FIT_TOLERANCE));
-  let audio = await synthesizeWithEdgeTts(text, gender, rate);
+  let audio = await synthesizeWithEdgeTts(text, gender, rate, deadline);
 
   const actual = edgeMp3Seconds(audio);
-  if (actual > targetSeconds * FIT_TOLERANCE && rate < EDGE_MAX_RATE) {
+  if (
+    actual > targetSeconds * FIT_TOLERANCE &&
+    rate < EDGE_MAX_RATE &&
+    deadline - Date.now() > EDGE_MIN_MS
+  ) {
     rate = clampRate((rate * actual) / (targetSeconds * FIT_TOLERANCE));
     try {
-      audio = await synthesizeWithEdgeTts(text, gender, rate);
+      audio = await synthesizeWithEdgeTts(text, gender, rate, deadline);
     } catch {
       // birinchi variant qoladi
     }
@@ -199,7 +213,8 @@ async function synthesizeEdgeFitted(
 async function synthesizeWithVoiceLab(
   textUz: string,
   gender: "male" | "female",
-  apiKey: string
+  apiKey: string,
+  timeoutMs: number
 ): Promise<string> {
   const body: Record<string, unknown> = {
     text: textUz.slice(0, 1000),
@@ -217,7 +232,7 @@ async function synthesizeWithVoiceLab(
       "Content-Type": "application/json",
     },
     body: JSON.stringify(body),
-    signal: AbortSignal.timeout(VOICELAB_TIMEOUT_MS),
+    signal: AbortSignal.timeout(Math.min(VOICELAB_TIMEOUT_MS, timeoutMs)),
   });
 
   if (response.status !== 200) {
@@ -247,8 +262,8 @@ async function synthesizeWithVoiceLab(
 /**
  * Synthesizes Uzbek speech: the natural voice via ElevenLabs (or VoiceLab
  * when there is no ElevenLabs key), otherwise Edge TTS (free neural voices).
- * Natural voice failures fall back to Edge TTS, and Edge TTS is retried once
- * before giving up.
+ * Natural voice failures fall back to Edge TTS, and Edge TTS is tried up to
+ * three times while there is time left.
  */
 export async function synthesizeUzbekSpeech(
   textUz: string,
@@ -256,8 +271,11 @@ export async function synthesizeUzbekSpeech(
   /** Video'dagi shu gap uchun ajratilgan vaqt (soniya), ma'lum bo'lsa. */
   targetSeconds?: number,
   /** Lug'atda yo'q inglizcha atamalarning o'qilishi. */
-  readings?: Record<string, string>
+  readings?: Record<string, string>,
+  /** Answer before this moment (ms), whatever the voice services do. */
+  deadline = Date.now() + DEFAULT_BUDGET_MS
 ): Promise<SynthesizeResult> {
+  const naturalDeadline = deadline - EDGE_RESERVE_MS;
   const gender = voice.endsWith("female") ? "female" : "male";
   // Clean the text for speech: apostrophes, numbers, code symbols. VoiceLab's
   // spelling style is configurable until we pick the one that sounds best.
@@ -268,7 +286,7 @@ export async function synthesizeUzbekSpeech(
       if (isElevenLabsAvailable()) {
         try {
           return {
-            audioDataUrl: await synthesizeWithElevenLabs(edgeText, gender),
+            audioDataUrl: await synthesizeWithElevenLabs(edgeText, gender, naturalDeadline),
             provider: "elevenlabs",
           };
         } catch (err) {
@@ -286,7 +304,8 @@ export async function synthesizeUzbekSpeech(
               readings
             ) || textUz,
             gender,
-            apiKey
+            apiKey,
+            Math.max(1, naturalDeadline - Date.now())
           ),
           provider: "voicelab",
         };
@@ -296,16 +315,17 @@ export async function synthesizeUzbekSpeech(
     }
   }
 
-  try {
-    return {
-      audioDataUrl: await synthesizeEdgeFitted(edgeText, gender, targetSeconds),
-      provider: "edge",
-    };
-  } catch (firstErr) {
-    console.warn("[ovozchi-tts] Edge TTS failed, retrying once:", firstErr);
-    return {
-      audioDataUrl: await synthesizeWithEdgeTts(edgeText, gender),
-      provider: "edge",
-    };
+  for (let attempt = 0; ; attempt++) {
+    try {
+      return {
+        audioDataUrl: await synthesizeEdgeFitted(edgeText, gender, targetSeconds, deadline),
+        provider: "edge",
+      };
+    } catch (err) {
+      const pause = EDGE_RETRY_PAUSES_MS[attempt];
+      if (pause === undefined || Date.now() + pause + EDGE_MIN_MS > deadline) throw err;
+      console.warn("[ovozchi-tts] Edge TTS failed, trying again:", err);
+      await new Promise((resolve) => setTimeout(resolve, pause));
+    }
   }
 }

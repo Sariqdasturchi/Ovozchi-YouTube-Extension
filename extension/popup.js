@@ -41,12 +41,48 @@ function renderNow(text, { button = "", onClick = null, active = false } = {}) {
   nowButton.onclick = onClick;
 }
 
+const SITE_NAMES = {
+  "coursera.org": "Coursera",
+  "udemy.com": "Udemy",
+  "ted.com": "TED",
+  "vimeo.com": "Vimeo",
+};
+
+/** Ixtiyoriy saytlardan biri bo'lsa: { origin, name }. */
+function optionalSite(url) {
+  let host;
+  try {
+    host = new URL(url).hostname;
+  } catch {
+    return null;
+  }
+  for (const origin of chrome.runtime.getManifest().optional_host_permissions || []) {
+    const pattern = origin.slice("https://".length).split("/")[0];
+    const base = pattern.replace(/^\*\./, "");
+    if (host !== base && !(pattern !== base && host.endsWith(`.${base}`))) continue;
+    const key = Object.keys(SITE_NAMES).find((k) => base.endsWith(k));
+    return { origin, name: SITE_NAMES[key] || base };
+  }
+  return null;
+}
+
 async function loadNow() {
   const [tab] = await chrome.tabs.query({ active: true, currentWindow: true });
-  // Manzil faqat ruxsat berilgan saytlarda (YouTube) ko'rinadi.
+  // Manzil popup ochilgan varaq uchun ko'rinadi (activeTab).
   const url = (tab && tab.url) || "";
-  if (!url.startsWith("https://www.youtube.com/")) {
-    renderNow("YouTube'da istalgan videoni oçing, Ovozchi uni özbekça gapirtiradi.", {
+  const site = optionalSite(url);
+  if (site && !(await chrome.permissions.contains({ origins: [site.origin] }))) {
+    renderNow(`Ovozchi ${site.name} videolarini ham özbekça gapirtiradi.`, {
+      button: `${site.name}'da yoqiş`,
+      // Ruxsat berilgach sahifani fon skripti yangilaydi.
+      onClick: () => chrome.permissions.request({ origins: [site.origin] }).then(
+        (ok) => ok && window.close()
+      ),
+    });
+    return;
+  }
+  if (!site && !url.startsWith("https://www.youtube.com/")) {
+    renderNow("YouTube, Coursera, Udemy, TED yoki Vimeo'da video oçing, Ovozchi uni özbekça gapirtiradi.", {
       button: "YouTube'ni oçiş",
       onClick: () => {
         chrome.tabs.create({ url: "https://www.youtube.com/" });

@@ -11,6 +11,7 @@
 
 const BASE_URL = "https://api.elevenlabs.io";
 const TIMEOUT_MS = 25_000;
+const MIN_CALL_MS = 2_500;
 const COOLDOWN_MS = 10 * 60 * 1000;
 // Tarif bir vaqtda bir nechta so'rovgagina ruxsat beradi: ortig'i navbat
 // kutadi, aks holda gap boshqa ovozda (Edge) chiqib qoladi.
@@ -72,13 +73,18 @@ async function withSlot<T>(run: () => Promise<T>): Promise<T> {
 /** Matnni o'qiydi, MP3 data URL qaytaradi. */
 export function synthesizeWithElevenLabs(
   textUz: string,
-  gender: "male" | "female"
+  gender: "male" | "female",
+  /** Shu vaqtgacha (ms) ulgurmasa, xato: gapni Edge aytadi. */
+  deadline = Infinity
 ): Promise<string> {
   return withSlot(async () => {
     for (let attempt = 0; ; attempt++) {
       // Navbatda turganda kredit tugagan bo'lishi mumkin.
       const key = getKey();
       if (!key || !isElevenLabsAvailable()) throw new Error("ElevenLabs hozir ishlamayapti.");
+      // Ulgurmaydigan so'rov ham kredit yeydi: uni boshlamaymiz.
+      const left = deadline - Date.now();
+      if (left < MIN_CALL_MS) throw new Error("ElevenLabs navbati uzoq.");
 
       const res = await fetch(
         `${BASE_URL}/v1/text-to-speech/${encodeURIComponent(voiceId(gender))}?output_format=mp3_44100_64`,
@@ -94,7 +100,7 @@ export function synthesizeWithElevenLabs(
             model_id: modelId(),
             language_code: "uz",
           }),
-          signal: AbortSignal.timeout(TIMEOUT_MS),
+          signal: AbortSignal.timeout(Math.min(TIMEOUT_MS, left)),
         }
       );
       if (res.ok) {

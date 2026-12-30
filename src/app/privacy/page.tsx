@@ -10,16 +10,17 @@ export const metadata: Metadata = {
 
 export default function PrivacyPage() {
   return (
-    <LegalPage title="Maxfiylik siyosati" updated="2026-yil 25-dekabr">
+    <LegalPage title="Maxfiylik siyosati" updated="2026-yil 31-dekabr">
       <p>
-        Ovozchi faqat siz YouTube pleyeridagi <strong>Ovozchi</strong> tugmasini
-        bosganingizda işlaydi. Quyida qaysi ma’lumot nima uçun kerakligi va
+        Ovozchi faqat siz video pleyeridagi <strong>Ovozchi</strong> tugmasini
+        bosganingizda işlaydi. Kengaytma YouTube&apos;da, Coursera, Udemy, TED va
+        Vimeo saytlarida esa faqat siz har biriga alohida ruxsat bersangiz işlaydi. Quyida qaysi ma’lumot nima uçun kerakligi va
         qança saqlanişi yozilgan.
       </p>
 
       <h2>1. Dublyaj uçun olinadigan ma’lumotlar</h2>
       <ul>
-        <li>YouTube videosining ID raqami, sarlavhasi va joriy vaqti;</li>
+        <li>videoning ID raqami, sarlavhasi va joriy vaqti;</li>
         <li>
           videoning subtitr matni, subtitr bölmasa videodan qisqa audio parça;
         </li>
@@ -158,8 +159,9 @@ export default function PrivacyPage() {
       <section lang="en">
         <h2>English summary</h2>
         <p>
-          Ovozchi runs on YouTube only after the user presses the Ovozchi
-          button. It sends the video ID, title, playback position and the
+          Ovozchi runs only after the user presses the Ovozchi button in the
+          video player. The extension works on YouTube and, only after the user
+          allows each site, on Coursera, Udemy, TED and Vimeo. It sends the video ID, title, playback position and the
           caption text (or a short audio segment when there are no captions) to
           our server to create Uzbek voice dubbing.
         </p>

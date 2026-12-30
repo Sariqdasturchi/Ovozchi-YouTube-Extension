@@ -1,5 +1,7 @@
 (() => {
   const CONTAINER_ID = "ovozchi-floating-root";
+  // Set by sites.js on the other video sites; null on YouTube.
+  const site = globalThis.__ovozchiSite || null;
 
   // Silence-based VAD chunking boundaries (fallback mode only)
   const MIN_CHUNK_MS = 3500;
@@ -9,6 +11,17 @@
 
   // Lookahead pre-fetch threshold (seconds before buffered timeline runs out)
   const LOOKAHEAD_SECONDS = 20;
+  // Waiting between attempts after a failed lookahead never grows past this:
+  // it must stay below the lookahead, or speech is lost after a short outage.
+  const LOOKAHEAD_MAX_DELAY_MS = 8000;
+  // Pauses before a failed start is tried again, and when to stop trying.
+  const START_RETRY_MS = [1500, 3500];
+  const START_GIVE_UP_MS = 40000;
+  // How long the video may wait when it reaches speech that is not dubbed yet.
+  const UNDERRUN_MAX_MS = 8000;
+  const UNDERRUN_PAUSE_EVERY_MS = 30000;
+  // Dubbed speech is never played faster than this.
+  const MAX_SPEECH_RATE = 2.5;
   const INITIAL_BATCH_SEGMENTS = 2;
   const LOOKAHEAD_BATCH_SEGMENTS = 5;
 
@@ -91,12 +104,20 @@
     });
   }
 
+  /** Whether asking again may help. Not for used-up minutes and bad requests. */
+  function isTemporary(result) {
+    if (["LIMIT_REACHED", "NO_CAPTIONS", "RELOAD"].includes(result.code)) return false;
+    return !result.status || result.status === 429 || result.status >= 500;
+  }
+
   function getVideoId() {
+    if (site) return site.videoId();
     const params = new URLSearchParams(window.location.search);
     return params.get("v");
   }
 
   function getVideoTitle() {
+    if (site) return site.title();
     const heading = document.querySelector(
       "h1.ytd-watch-metadata yt-formatted-string"
     );
@@ -104,20 +125,25 @@
   }
 
   function getVideoElement() {
+    if (site) return site.video();
     return document.querySelector("video.html5-main-video");
   }
 
   function getPlayerElement() {
+    if (site) return site.player();
     return document.querySelector(".html5-video-player");
   }
 
   function isAdPlaying() {
+    if (site) return false;
     const player = getPlayerElement();
     return Boolean(player && player.classList.contains("ad-showing"));
   }
 
   function ensureAudioGraph(video) {
-    if (!video) return false;
+    // Elsewhere the video may come from another host or be protected: Web Audio
+    // would then make it silent. Its own volume is lowered instead.
+    if (!video || site) return false;
 
     let graph = audioGraphs.get(video);
     if (!graph) {
@@ -242,6 +268,7 @@
     .ytp-fullscreen > #${CONTAINER_ID} { top: 72px !important; }
     /* Hides together with the player controls, except when it has news. */
     .ytp-autohide > #${CONTAINER_ID}[data-quiet]:not(:focus-within) { opacity: 0; }
+    #${CONTAINER_ID}[data-quiet][data-still]:not(:focus-within) { opacity: 0; }
   `;
 
   const BUTTON_CSS = `
@@ -382,6 +409,7 @@
     liveAudioQueue = [];
     isPlayingLiveQueue = false;
     liveFailures = 0;
+    liveQuietUntil = 0;
 
     if (syncInterval) {
       clearInterval(syncInterval);
@@ -568,7 +596,10 @@
       const remainingSlot = Math.max(1.0, seg.end - video.currentTime);
       const remainingAudio = Math.max(0.1, audio.duration - audio.currentTime);
       currentFitRatio = Math.min(1.45, Math.max(1.0, remainingAudio / remainingSlot));
-      audio.playbackRate = Math.min(2.0, Math.max(0.75, currentFitRatio * video.playbackRate));
+      audio.playbackRate = Math.min(
+        MAX_SPEECH_RATE,
+        Math.max(0.75, currentFitRatio * video.playbackRate)
+      );
     };
 
     const clearActive = () => {
@@ -605,12 +636,40 @@
   // Set after a seek into an unbuffered part: the video waits for dubbing.
   let seekBuffering = null; // { until: number } | null
   const SEEK_BUFFER_MAX_MS = 15000;
+  // Scrubbing makes many seeks in a row: ask only for the place it stops at.
+  const SEEK_SETTLE_MS = 500;
 
   function finishSeekBuffering(video, btn) {
     if (!seekBuffering) return;
     seekBuffering = null;
     setButtonState(btn, "Özbekça", "active");
     resumeAfterBuffering(video);
+  }
+
+  let nextUnderrunPauseAt = 0;
+
+  /**
+   * The video reached speech whose dubbing is still being made: waits for it
+   * like for a slow connection, instead of silently skipping the sentence.
+   * Not when the server is failing, and not again and again.
+   */
+  function waitForLateDub(video, btn, now) {
+    if (
+      seekBuffering ||
+      !isFetchingAhead ||
+      lookaheadFailures > 0 ||
+      Date.now() < nextUnderrunPauseAt ||
+      now < fetchedUpToTime - 0.1 ||
+      !cachedBrowserCaptions.some(
+        (seg) => seg.start >= fetchedUpToTime - 0.3 && seg.start <= now + 0.1 && seg.end > now + 0.5
+      )
+    ) {
+      return;
+    }
+    nextUnderrunPauseAt = Date.now() + UNDERRUN_PAUSE_EVERY_MS;
+    seekBuffering = { until: Date.now() + UNDERRUN_MAX_MS };
+    pauseForBuffering(video);
+    setButtonState(btn, "Tayyorlanmoqda...", "loading");
   }
 
   /**
@@ -651,6 +710,7 @@
               now < seg.end - 0.25
           );
           if (match) playTimeLockedSegment(match, video);
+          else waitForLateDub(video, btn, now);
         }
       }
 
@@ -666,9 +726,11 @@
         hasMoreSegments &&
         !isFetchingAhead &&
         Date.now() >= nextLookaheadAt &&
-        fromTime - now <= LOOKAHEAD_SECONDS
+        fromTime - now <= LOOKAHEAD_SECONDS * Math.max(1, video.playbackRate)
       ) {
         const epoch = timelineEpoch;
+        const run = runId;
+        const voice = selectedVoice;
         isFetchingAhead = true;
         const result = await fetchDubBatch(
           videoId,
@@ -676,7 +738,14 @@
           fromTime,
           seekBuffering ? INITIAL_BATCH_SEGMENTS : LOOKAHEAD_BATCH_SEGMENTS
         );
-        if (epoch !== timelineEpoch) return; // user seeked meanwhile
+        if (epoch !== timelineEpoch) {
+          // The user seeked meanwhile. The batch is paid for: keep it, so that
+          // going back does not wait. After a voice change it is of no use.
+          if (isActive && run === runId && voice === selectedVoice && result.ok) {
+            mergeTimelineSegments(result.data?.segments || []);
+          }
+          return;
+        }
         isFetchingAhead = false;
 
         if (!isActive || activeMode !== "timelock") return;
@@ -694,7 +763,10 @@
         if (!result.ok) {
           // Temporary failure: retry later instead of stopping dubbing.
           lookaheadFailures += 1;
-          const delay = Math.min(30000, 2000 * 2 ** (lookaheadFailures - 1));
+          const delay = Math.min(
+            LOOKAHEAD_MAX_DELAY_MS,
+            2000 * 2 ** (lookaheadFailures - 1)
+          );
           nextLookaheadAt = Date.now() + delay;
           if (lookaheadFailures >= 3) {
             setButtonState(btn, "Qayta ulanmoqda...", "loading");
@@ -773,6 +845,7 @@
     }
 
     fetchedUpToTime = targetTime;
+    nextLookaheadAt = Date.now() + SEEK_SETTLE_MS;
     pauseForBuffering(video);
     seekBuffering = { until: Date.now() + SEEK_BUFFER_MAX_MS };
     setButtonState(btn, "Tayyorlanmoqda...", "loading");
@@ -802,6 +875,11 @@
   // from growing over time.
   const LIVE_MAX_LAG_SECONDS = 14;
   const LIVE_MAX_RATE = 1.5;
+  const LIVE_MAX_FAILURES = 6;
+  // Nothing is sent until this moment after a failure.
+  let liveQuietUntil = 0;
+  // Bumped on a seek in live mode.
+  let liveEpoch = 0;
 
   function enqueueLiveAudio(audioSrc, video, chunkVideoTime) {
     if (!audioSrc || !isActive) return;
@@ -839,20 +917,20 @@
       (video ? video.playbackRate : 1) * catchUp
     );
     dubAudio.addEventListener("playing", () => duckWhileSpeaking(video));
-    dubAudio.addEventListener(
-      "ended",
-      () => {
-        scheduleUnduck(video);
-        playNextLiveInQueue(video);
-      },
-      { once: true }
-    );
+    let finished = false;
+    const goOn = () => {
+      // Also stopCurrentAudio() makes an "error": then it is not ours any more.
+      if (finished || dubAudio !== audio) return;
+      finished = true;
+      scheduleUnduck(video);
+      playNextLiveInQueue(video);
+    };
+    audio.addEventListener("ended", goOn, { once: true });
+    audio.addEventListener("error", goOn, { once: true });
     // While paused the item stays loaded: the "play" listener starts it.
     if (video && !video.paused && !isAdPlaying()) {
       audio.play().catch((err) => {
-        if (err?.name !== "AbortError" && dubAudio === audio) {
-          playNextLiveInQueue(video);
-        }
+        if (err?.name !== "AbortError") goOn();
       });
     }
   }
@@ -930,7 +1008,8 @@
 
         if (!chunks.length) return;
         const blob = new Blob(chunks, { type: preferredMime });
-        if (blob.size < 1800) return;
+        if (blob.size < 1800 || Date.now() < liveQuietUntil) return;
+        const epoch = liveEpoch;
 
         try {
           const audioBase64 = await blobToBase64(blob);
@@ -945,14 +1024,19 @@
           if (res.ok) {
             liveFailures = 0;
             if (res.data?.audioDataUrl) {
-              enqueueLiveAudio(res.data.audioDataUrl, video, chunkVideoTime);
+              // Speech of the place the viewer has left is not played.
+              if (epoch === liveEpoch) {
+                enqueueLiveAudio(res.data.audioDataUrl, video, chunkVideoTime);
+              }
             }
             return;
           }
           liveFailures += 1;
+          // Give a busy server a rest; the next pieces will be translated.
+          liveQuietUntil = Date.now() + Math.min(15000, 3000 * liveFailures);
           if (
-            liveFailures >= 3 ||
-            ["LIMIT_REACHED", "RATE_LIMITED", "RELOAD"].includes(res.code)
+            liveFailures >= LIVE_MAX_FAILURES ||
+            ["LIMIT_REACHED", "RELOAD"].includes(res.code)
           ) {
             stopAllDubbing(video, null);
             showResultError(btn, res);
@@ -960,7 +1044,13 @@
         } catch {}
       };
 
-      recorder.start();
+      try {
+        recorder.start();
+      } catch {
+        stopAllDubbing(video, null);
+        showError(btn, "Bu videoning ovozini olib bölmadi");
+        return;
+      }
 
       vadInterval = setInterval(() => {
         if (!isActive || recorder.state === "inactive") {
@@ -1157,6 +1247,13 @@
     }, []);
   }
 
+  function cleanSiteCaptions(lines) {
+    return lines
+      .map((line) => ({ ...line, text: cleanCaptionText(line.text) }))
+      .filter((line) => line.text)
+      .sort((a, b) => a.start - b.start);
+  }
+
   /** Parses a timedtext body in json3 or srv3/XML format. */
   function parseTimedText(body) {
     const raw = [];
@@ -1228,6 +1325,7 @@
    * asking the player to load a track; falls back to a direct fetch.
    */
   async function getCaptionsForVideo(videoId) {
+    if (site) return mergeRawCaptions(cleanSiteCaptions(await site.captions()));
     const known = playerCaptions.get(videoId);
     if (known && known.length) return known;
 
@@ -1254,6 +1352,7 @@
         {
           source: "ovozchi-content",
           type: "LOAD_CAPTIONS",
+          videoId,
           requestId: `${videoId}-${Date.now()}`,
         },
         window.location.origin
@@ -1373,18 +1472,41 @@
     const captions = await getCaptionsForVideo(videoId);
     if (isCancelled()) return;
     cachedBrowserCaptions = captions;
-    const result = await fetchDubBatch(
-      videoId,
-      video,
-      video.currentTime,
-      INITIAL_BATCH_SEGMENTS
-    );
-    if (isCancelled()) return;
+    if (site && !captions.length) {
+      // The server can look for subtitles only on YouTube.
+      stopAllDubbing(video, null);
+      showError(btn, "Bu videoda subtitr topilmadi");
+      return;
+    }
+    // A short failure must not cancel the start: the same request is sent again,
+    // so a repeat of work the server has already done costs nothing.
+    const fromTime = video.currentTime;
+    const startedAt = Date.now();
+    let result;
+    for (let attempt = 0; ; attempt++) {
+      result = await fetchDubBatch(videoId, video, fromTime, INITIAL_BATCH_SEGMENTS);
+      if (isCancelled()) return;
+      const pause = START_RETRY_MS[attempt];
+      if (
+        result.ok ||
+        pause === undefined ||
+        !isTemporary(result) ||
+        Date.now() - startedAt + pause > START_GIVE_UP_MS
+      ) {
+        break;
+      }
+      await new Promise((resolve) => setTimeout(resolve, pause));
+      if (isCancelled()) return;
+    }
 
     isLoading = false;
     const data = result.ok ? result.data || {} : null;
 
-    if (data && Array.isArray(data.segments) && data.segments.length > 0) {
+    // Nothing to say in the first sentences, but the speech goes on after them.
+    const goesOn =
+      data && data.hasMore && Number(data.nextOffsetTime) > fromTime + 0.1;
+
+    if (data && Array.isArray(data.segments) && (data.segments.length > 0 || goesOn)) {
       dubTimeline = [];
       playedSegmentIds.clear();
       clearPreloadedAudios();
@@ -1393,6 +1515,7 @@
       hasMoreSegments = Boolean(data.hasMore);
       lookaheadFailures = 0;
       nextLookaheadAt = 0;
+      nextUnderrunPauseAt = 0;
       rememberFirstUse();
 
       // Resume video and start the time-lock engine together
@@ -1409,7 +1532,7 @@
     }
 
     // Live audio fallback only when the server could not get any text.
-    if (result.code === "NO_CAPTIONS") {
+    if (result.code === "NO_CAPTIONS" && !site) {
       rememberFirstUse();
       resumeAfterBuffering(video);
       startLiveAudioListening(video, btn);
@@ -1436,6 +1559,7 @@
         return "Yangilandi. Sahifani qayta oçiş";
       case "NETWORK_ERROR":
       case "TIMEOUT":
+      case "UPSTREAM_ERROR":
         return "Server bilan aloqa yöq";
       case "TRANSLATION_FAILED":
         return "Tarjima vaqtinça işlamayapti";
@@ -1456,7 +1580,7 @@
     video.addEventListener("ratechange", () => {
       if (dubAudio) {
         dubAudio.playbackRate = Math.min(
-          2.0,
+          MAX_SPEECH_RATE,
           Math.max(0.75, currentFitRatio * video.playbackRate)
         );
       }
@@ -1485,6 +1609,7 @@
     video.addEventListener("seeked", () => {
       if (isActive && activeMode === "live-audio" && !isAdPlaying()) {
         // Queued live translations belong to the old position.
+        liveEpoch += 1;
         liveAudioQueue = [];
         isPlayingLiveQueue = false;
         stopCurrentAudio();
@@ -1526,6 +1651,7 @@
     const video = getVideoElement();
     if (!player || !video) return;
 
+    boundVideo = video;
     attachVideoSyncListeners(video);
 
     if (existing) return;
@@ -1561,19 +1687,63 @@
     const hostStyle = document.createElement("style");
     hostStyle.textContent = HOST_CSS;
     host.appendChild(hostStyle);
+    if (site && getComputedStyle(player).position === "static") {
+      player.style.position = "relative";
+    }
     player.appendChild(host);
     currentButton = btn;
     setButtonState(btn, "Ovozchi", "idle");
   }
 
-  window.addEventListener("yt-navigate-finish", () => {
-    const video = getVideoElement();
+  // The connection is back: do not wait for the next planned attempt.
+  window.addEventListener("online", () => {
+    if (lookaheadFailures > 0) nextLookaheadAt = 0;
+  });
+
+  let boundVideo = null;
+
+  function onNavigate() {
+    const video = boundVideo || getVideoElement();
     stopAllDubbing(video, null, { resume: false });
     cachedBrowserCaptions = [];
     const existing = document.getElementById(CONTAINER_ID);
     if (existing) existing.remove();
     setTimeout(ensureFloatingButton, 400);
-  });
+  }
+
+  window.addEventListener("yt-navigate-finish", onNavigate);
+
+  if (site) {
+    // These sites change the lesson without loading a new page.
+    let shownId = getVideoId();
+    setInterval(() => {
+      const id = getVideoId();
+      const replaced = isActive && boundVideo && !boundVideo.isConnected;
+      if (id === shownId && !replaced) return;
+      shownId = id;
+      onNavigate();
+    }, 500);
+
+    // Only what is inside the full screen element can be seen.
+    document.addEventListener("fullscreenchange", () => {
+      const host = document.getElementById(CONTAINER_ID);
+      const player = getPlayerElement();
+      if (host && player && host.parentElement !== player) player.appendChild(host);
+    });
+
+    // The button leaves the picture when the mouse rests, like the controls.
+    let stillTimer = null;
+    document.addEventListener("mousemove", () => {
+      const host = document.getElementById(CONTAINER_ID);
+      if (!host) return;
+      host.removeAttribute("data-still");
+      clearTimeout(stillTimer);
+      stillTimer = setTimeout(() => host.setAttribute("data-still", ""), 3000);
+    }, { passive: true });
+
+    // Players remember the volume: do not leave them with the lowered one.
+    window.addEventListener("pagehide", () => applyAudioDucking(boundVideo, false));
+  }
 
   const bodyObserver = new MutationObserver(() => {
     if (getVideoId() && !document.getElementById(CONTAINER_ID)) {

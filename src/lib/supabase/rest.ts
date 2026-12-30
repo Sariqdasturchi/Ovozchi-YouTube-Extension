@@ -132,39 +132,50 @@ export interface SupabaseUser {
  */
 const userCache = new Map<string, { user: SupabaseUser | null; until: number }>();
 const USER_CACHE_MS = 60_000;
+/** While Auth is down, a token checked this recently is still trusted. */
+const USER_STALE_MS = 60 * 60_000;
 
 export async function getUserFromAccessToken(
   accessToken: string
 ): Promise<SupabaseUser | null> {
+  return (await checkAccessToken(accessToken)).user;
+}
+
+/** `unavailable`: Auth did not answer, so it is not known who this is. */
+export async function checkAccessToken(
+  accessToken: string
+): Promise<{ user: SupabaseUser | null; unavailable?: boolean }> {
   const config = getSupabaseServerConfig();
-  if (!config || !accessToken) return null;
+  if (!config || !accessToken) return { user: null };
 
   const now = Date.now();
   const cached = userCache.get(accessToken);
-  if (cached && cached.until > now) return cached.user;
+  if (cached && cached.until > now) return { user: cached.user };
   if (userCache.size > 2000) {
-    for (const [k, v] of userCache) if (v.until <= now) userCache.delete(k);
+    for (const [k, v] of userCache) {
+      if (v.until + USER_STALE_MS <= now) userCache.delete(k);
+    }
   }
 
-  let user: SupabaseUser | null = null;
-  try {
-    const res = await fetch(`${config.url}/auth/v1/user`, {
-      headers: { apikey: config.key, Authorization: `Bearer ${accessToken}` },
-      signal: AbortSignal.timeout(REQUEST_TIMEOUT_MS),
-      cache: "no-store",
-    });
-    if (res.ok) {
-      const data = (await res.json()) as { id?: string; email?: string };
-      if (data.id) user = { id: data.id, email: data.email ?? null };
-    } else if (res.status >= 500) {
-      // Auth is down: do not cache, treat as signed out for this request.
-      return null;
+  for (let attempt = 0; attempt < 2; attempt++) {
+    try {
+      const res = await fetch(`${config.url}/auth/v1/user`, {
+        headers: { apikey: config.key, Authorization: `Bearer ${accessToken}` },
+        signal: AbortSignal.timeout(REQUEST_TIMEOUT_MS),
+        cache: "no-store",
+      });
+      if (res.status < 500 && res.status !== 429) {
+        const data = res.ok ? ((await res.json()) as { id?: string; email?: string }) : {};
+        const user = data.id ? { id: data.id, email: data.email ?? null } : null;
+        userCache.set(accessToken, { user, until: now + USER_CACHE_MS });
+        return { user };
+      }
+    } catch {
+      // network error or timeout: the same as Auth being down
     }
-  } catch {
-    return null;
+    if (cached?.user && cached.until + USER_STALE_MS > now) return { user: cached.user };
   }
-  userCache.set(accessToken, { user, until: now + USER_CACHE_MS });
-  return user;
+  return { user: null, unavailable: true };
 }
 
 /**
