@@ -7,8 +7,7 @@ import { Steps } from "@/components/site/steps";
 import { InstallButton } from "@/components/site/install-button";
 import { BUTTON_SOFT, H1, H2, SECTION, WRAP } from "@/components/site/styles";
 import { WhiteBlock } from "@/components/site/white-block";
-import { getPlanCards } from "@/lib/billing/plan-cards";
-import { LIMITS, NATURAL_BONUS, PRO, PRODUCTS, formatUzs } from "@/lib/billing/plans";
+import { LIMITS, PRO, PRODUCTS, formatUzs } from "@/lib/billing/plans";
 import { REFUND_RULE } from "@/lib/billing/refund";
 
 const minutes = (seconds: number) => Math.round(seconds / 60);
@@ -40,7 +39,7 @@ const COMPARISON: { label: string; cells: [string, string, string] }[] = [
     cells: [
       "Yöq",
       `Oyiga ${natural} daqiqa`,
-      `Oyiga ${minutes(PRO.monthlyNaturalSeconds)} daqiqa`,
+      "Oçilganda e’lon qilinadi",
     ],
   },
   {
@@ -48,7 +47,7 @@ const COMPARISON: { label: string; cells: [string, string, string] }[] = [
     cells: [
       `Kuniga ${freeDaily}, oyiga ${freeMonthly} daqiqa`,
       `Oyiga ${total} daqiqa`,
-      `Oyiga ${minutes(PRO.monthlyTotalSeconds)} daqiqa`,
+      "Oçilganda e’lon qilinadi",
     ],
   },
   { label: "Sardor va Madina ovozi", cells: ["Bor", "Bor", "Bor"] },
@@ -80,8 +79,7 @@ const PAYMENT_STEPS = [
   },
 ];
 
-function faqItems(bonusOpen: boolean): FaqItem[] {
-  const bonus = minutes(NATURAL_BONUS.monthlySeconds);
+function faqItems(): FaqItem[] {
   return [
     {
       q: "Tabiiy ovoz kuniga beriladimi yoki oyiga?",
@@ -107,14 +105,6 @@ function faqItems(bonusOpen: boolean): FaqItem[] {
       q: `Oylik jami ${total} daqiqa tugasa-çi?`,
       a: `Dublyaj yangi oylik davr boşlanguniça töxtaydi, keyin yana ${total} daqiqa beriladi. Paket daqiqalari bu hisobga kirmaydi, ulardan tabiiy ovozda foydalaniş mumkin.`,
     },
-    ...(bonusOpen
-      ? [
-          {
-            q: `${bonus} daqiqalik bonus kimga beriladi?`,
-            a: `Premiumni birinçi bölib olgan ${NATURAL_BONUS.buyers} kişiga. Ularga dastlabki ${NATURAL_BONUS.months} oy tabiiy ovoz oyiga ${natural} emas, ${bonus} daqiqadan beriladi. Tölov tasdiqlangaç, bonus özi qöşiladi. ${NATURAL_BONUS.months} oydan keyin yana oyiga ${natural} daqiqa böladi.`,
-          },
-        ]
-      : []),
     {
       q: "Yillik obunada daqiqalar köproqmi?",
       a: `Yöq, daqiqalar har oy bir xil beriladi: ${natural} daqiqa tabiiy ovoz, jami ${total} daqiqa. Yillikning foydasi narxda: 12 oy uçun 10 oylik pul tölaysiz.`,
@@ -143,7 +133,6 @@ const CELL = "text-left align-top md:border-t md:border-line md:py-6 md:pr-4";
 const PACK_BUTTON = `${BUTTON_SOFT} md:justify-self-end min-h-[52px]! text-[17px]!`;
 
 export default async function PricingPage() {
-  const { premium } = await getPlanCards();
   const buy = buyLink();
   const packs = [PRODUCTS.pack_30, PRODUCTS.pack_100];
 
@@ -265,7 +254,7 @@ export default async function PricingPage() {
         <Steps items={PAYMENT_STEPS} />
       </WhiteBlock>
 
-      <Faq items={faqItems(Boolean(premium.bonusNote))} />
+      <Faq items={faqItems()} />
     </SiteShell>
   );
 }

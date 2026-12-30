@@ -4,13 +4,12 @@ import { supabaseRpc } from "@/lib/supabase/rest";
 import {
   CURRENT_TERMS,
   LIMITS,
-  NATURAL_BONUS,
   PRODUCTS,
   PROMO,
   isProductId,
   type ProductId,
 } from "@/lib/billing/plans";
-import { isBonusOpen, isPromoOpen, priceFor, productPrice } from "@/lib/billing/price";
+import { isPromoOpen, priceFor, productPrice } from "@/lib/billing/price";
 import { INSTALL_HREF } from "@/lib/constants";
 import {
   formatSum,
@@ -138,7 +137,7 @@ async function handleNoComputer(q: CallbackQuery) {
 const minutes = (seconds: number) => Math.round(seconds / 60);
 
 /** Tarif tugmalari ustidagi shartlar: xaridor nimaga to'layotganini ko'rsin. */
-function tariffTerms(promoOpen: boolean, bonusOpen: boolean): string {
+function tariffTerms(promoOpen: boolean): string {
   const lines = [
     `Premium: oyiga ${minutes(LIMITS.premiumMonthlyNaturalSeconds)} daqiqa tabiiy ovoz, ` +
       `Sardor va Madina bilan birga jami oyiga ${minutes(LIMITS.premiumMonthlyTotalSeconds)} daqiqa. Tugasa, yangi oygaça töxtaydi.`,
@@ -149,12 +148,6 @@ function tariffTerms(promoOpen: boolean, bonusOpen: boolean): string {
         `keyingi oylar ${formatSum(PRODUCTS[PROMO.productId].priceUzs)}.`
     );
   }
-  if (bonusOpen) {
-    lines.push(
-      `🎙 Birinçi ${NATURAL_BONUS.buyers} xaridorga dastlabki ${NATURAL_BONUS.months} oy tabiiy ovoz ` +
-        `oyiga ${minutes(NATURAL_BONUS.monthlySeconds)} daqiqa.`
-    );
-  }
   return lines.join("\n");
 }
 
@@ -163,11 +156,8 @@ async function showTariffs(chatId: number, linkedEmail?: string | null, minutes 
   const order: ProductId[] = minutes
     ? ["pack_30", "pack_100", "premium_month", "premium_year"]
     : SELLABLE;
-  const [promoOpen, bonusOpen] = await Promise.all([
-    isPromoOpen({ chatId }),
-    isBonusOpen({ chatId }),
-  ]);
-  const terms = tariffTerms(promoOpen, bonusOpen);
+  const promoOpen = await isPromoOpen({ chatId });
+  const terms = tariffTerms(promoOpen);
   const rows = order.map((id) => [
     {
       text: `${PRODUCTS[id].title} — ${formatSum(productPrice(id, promoOpen))}`,

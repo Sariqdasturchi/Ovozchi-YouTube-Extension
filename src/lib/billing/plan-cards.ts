@@ -1,5 +1,5 @@
-import { LIMITS, NATURAL_BONUS, PRO, PRODUCTS, PROMO, formatUzs } from "@/lib/billing/plans";
-import { isBonusOpenCached, isPromoOpenCached } from "@/lib/billing/price";
+import { LIMITS, PRO, PRODUCTS, PROMO, formatUzs } from "@/lib/billing/plans";
+import { isPromoOpenCached } from "@/lib/billing/price";
 
 /**
  * Tarif kartalari matni: sayt (components/pricing/plans.tsx) va mobil ilova
@@ -22,11 +22,10 @@ export interface PlanCard {
   firstMonthPriceUzs?: number;
   firstMonthNote?: string;
   yearlyPriceUzs?: number;
-  naturalMinPerMonth: number;
-  totalMinPerMonth: number;
+  /** Pro: daqiqalari hali belgilanmagan. */
+  naturalMinPerMonth?: number;
+  totalMinPerMonth?: number;
   minPerDay?: number;
-  /** Tabiiy ovoz bonusi; joy tugagan bo'lsa yo'q. */
-  bonusNote?: string;
   available: boolean;
   badge?: string;
   unavailableReason?: string;
@@ -44,30 +43,21 @@ const minutes = (seconds: number) => Math.round(seconds / 60);
 const perYear = (monthly: number) =>
   `yiliga ${(monthly * 12).toLocaleString("en-US").replace(/,/g, " ")}`;
 
-const PREMIUM_TOTAL_NOTE =
+const TOTAL_NOTE =
   "Tabiiy ovoz şuning içida, qolgani Sardor va Madina ovozida. Tugasa, dublyaj yangi oygaça töxtaydi.";
-
-const TOTAL_NOTE = "Tabiiy ovoz şuning içida, qolgani Sardor va Madina ovozida.";
 
 export async function getPlanCards(): Promise<{
   free: PlanCard;
   premium: PlanCard;
   pro: PlanCard;
 }> {
-  const [promoOpen, bonusOpen] = await Promise.all([
-    isPromoOpenCached(),
-    isBonusOpenCached(),
-  ]);
+  const promoOpen = await isPromoOpenCached();
   const daily = minutes(LIMITS.freeDailySeconds);
   const monthly = minutes(LIMITS.freeMonthlySeconds);
   const natural = minutes(LIMITS.premiumMonthlyNaturalSeconds);
   const total = minutes(LIMITS.premiumMonthlyTotalSeconds);
-  const proNatural = minutes(PRO.monthlyNaturalSeconds);
-  const proTotal = minutes(PRO.monthlyTotalSeconds);
 
-  const bonusNote = bonusOpen
-    ? `Bonus: birinçi ${NATURAL_BONUS.buyers} xaridorga dastlabki ${NATURAL_BONUS.months} oy oyiga ${minutes(NATURAL_BONUS.monthlySeconds)} daqiqa.`
-    : undefined;
+  const naturalNote = `Taxminan ${Math.round(natural / 30)} ta yarim soatlik video.`;
   const packs = [PRODUCTS.pack_30, PRODUCTS.pack_100]
     .map((p) => `${minutes(p.extraNaturalSeconds)} daqiqa ${formatUzs(p.priceUzs)}`)
     .join(", ");
@@ -107,22 +97,21 @@ export async function getPlanCards(): Promise<{
       yearlyPriceUzs: PRODUCTS.premium_year.priceUzs,
       naturalMinPerMonth: natural,
       totalMinPerMonth: total,
-      bonusNote,
       available: true,
       features: [
-        { title: `Tabiiy ovoz: oyiga ${natural} daqiqa`, note: bonusNote },
+        { title: `Tabiiy ovoz: oyiga ${natural} daqiqa`, note: naturalNote },
         packFeature,
-        { title: `Jami dublyaj: oyiga ${total} daqiqa`, note: PREMIUM_TOTAL_NOTE },
+        { title: `Jami dublyaj: oyiga ${total} daqiqa`, note: TOTAL_NOTE },
       ],
       yearlyFeatures: [
         {
           title: `Tabiiy ovoz: oyiga ${natural} daqiqa (${perYear(natural)})`,
-          note: bonusNote,
+          note: naturalNote,
         },
         packFeature,
         {
           title: `Jami dublyaj: oyiga ${total} daqiqa (${perYear(total)})`,
-          note: PREMIUM_TOTAL_NOTE,
+          note: TOTAL_NOTE,
         },
         {
           title: "Daqiqalar har oy bölib beriladi",
@@ -135,15 +124,12 @@ export async function getPlanCards(): Promise<{
       name: "Pro",
       priceUzs: PRO.priceUzs,
       periodLabel: "oyiga",
-      naturalMinPerMonth: proNatural,
-      totalMinPerMonth: proTotal,
       available: false,
       badge: "Tez orada",
       unavailableReason:
         "Öz ovozingiz bilan dublyaj imkoniyatini tayyorlayapmiz. U bitgaç, Pro sotuvga çiqadi.",
       features: [
-        { title: `Tabiiy ovoz: oyiga ${proNatural} daqiqa` },
-        { title: `Jami dublyaj: oyiga ${proTotal} daqiqa`, note: TOTAL_NOTE },
+        { title: "Premiumdagi hamma narsa" },
         {
           title: "Öz ovozingiz bilan dublyaj",
           note: "Videolar sizning ovozingizda özbekça gapiradi.",

@@ -35,26 +35,6 @@ export async function isPromoOpenCached(): Promise<boolean> {
   return isPromoOpen();
 }
 
-/** Birinchi xaridorlar uchun tabiiy ovoz bonusi shu xaridorga ochiqmi. */
-export async function isBonusOpen(buyer: Buyer = {}): Promise<boolean> {
-  if (!getSupabaseServerConfig()) return false;
-  try {
-    return await supabaseRpc<boolean>("ovozchi_bonus_open", {
-      p_user: buyer.userId ?? null,
-      p_chat: buyer.chatId ?? null,
-    });
-  } catch (err) {
-    console.warn("[ovozchi-billing] bonus check failed:", err);
-    return false;
-  }
-}
-
-export async function isBonusOpenCached(): Promise<boolean> {
-  "use cache";
-  cacheLife("minutes");
-  return isBonusOpen();
-}
-
 export function productPrice(id: ProductId, promoOpen: boolean): number {
   return promoOpen && id === PROMO.productId ? PROMO.priceUzs : PRODUCTS[id].priceUzs;
 }

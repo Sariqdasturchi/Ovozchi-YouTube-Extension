@@ -7,7 +7,7 @@ import {
   supabaseRpc,
 } from "@/lib/supabase/rest";
 import type { VoiceOption } from "@/lib/dubbing/tts";
-import { LIMITS, NATURAL_BONUS } from "@/lib/billing/plans";
+import { LIMITS } from "@/lib/billing/plans";
 
 /**
  * Who is asking, and how many minutes they have left.
@@ -103,8 +103,6 @@ interface StatusRow {
   /** Both undefined until supabase/oylik-chegara.sql has been run. */
   after_cap_until?: string | null;
   free_month_seconds?: number;
-  /** Undefined until supabase/tabiiy-bonus.sql has been run. */
-  bonus_active?: boolean;
   natural_period_start: string | null;
   natural_used_seconds: number;
   extra_seconds: number;
@@ -166,9 +164,7 @@ function statusFromRow(identity: Identity, row: StatusRow): QuotaStatus {
     const totalLeft = legacy
       ? Number.MAX_SAFE_INTEGER
       : Math.max(0, LIMITS.premiumMonthlyTotalSeconds - (row.month_used_seconds ?? 0));
-    const naturalLimit = row.bonus_active
-      ? NATURAL_BONUS.monthlySeconds
-      : LIMITS.premiumMonthlyNaturalSeconds;
+    const naturalLimit = LIMITS.premiumMonthlyNaturalSeconds;
     const monthlyLeft = Math.min(
       totalLeft,
       Math.max(0, naturalLimit - row.natural_used_seconds)

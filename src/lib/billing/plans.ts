@@ -15,7 +15,7 @@ export const LIMITS = {
   /** Bitta IP uchun kuniga (bepul foydalanuvchilar, umumiy NAT hisobga olingan). */
   ipDailySeconds: 120 * 60,
   /** Premium: oyiga tabiiy ovoz. */
-  premiumMonthlyNaturalSeconds: 60 * 60,
+  premiumMonthlyNaturalSeconds: 300 * 60,
   /** Premium: oyiga jami (tabiiy + Edge), tugasa to'xtaydi. Paket daqiqalari bunga kirmaydi. */
   premiumMonthlyTotalSeconds: 500 * 60,
   /** Faqat eski xaridorlarga (terms 2): 500 tugagach kuniga Edge, to'langan muddat tugaguncha. */
@@ -61,7 +61,7 @@ export const PRODUCTS: Record<ProductId, Product> = {
   pack_30: {
     id: "pack_30",
     title: "Qöşimça 30 daqiqa",
-    priceUzs: 35_000,
+    priceUzs: 15_000,
     premiumMonths: 0,
     extraNaturalSeconds: 30 * 60,
     requiresPremium: true,
@@ -69,7 +69,7 @@ export const PRODUCTS: Record<ProductId, Product> = {
   pack_100: {
     id: "pack_100",
     title: "Qöşimça 100 daqiqa",
-    priceUzs: 99_000,
+    priceUzs: 39_000,
     premiumMonths: 0,
     extraNaturalSeconds: 100 * 60,
     requiresPremium: true,
@@ -79,26 +79,12 @@ export const PRODUCTS: Record<ProductId, Product> = {
 /** Birinchi xaridorlar aksiyasi: oylik Premium, har kimga bir marta. */
 export const PROMO = {
   productId: "premium_month",
-  priceUzs: 59_000,
+  priceUzs: 79_000,
   buyers: 100,
 } as const satisfies { productId: ProductId; priceUzs: number; buyers: number };
 
-/**
- * Birinchi Premium xaridorlarga ko'proq tabiiy ovoz. Soni va muddati
- * supabase/tabiiy-bonus.sql da ham yozilgan, ikkalasini birga o'zgartiring.
- */
-export const NATURAL_BONUS = {
-  monthlySeconds: 100 * 60,
-  buyers: 20,
-  months: 3,
-} as const;
-
-/** Pro hali sotilmaydi: faqat kartada ko'rinadi, PRODUCTS'da yo'q. */
-export const PRO = {
-  priceUzs: 149_000,
-  monthlyNaturalSeconds: 200 * 60,
-  monthlyTotalSeconds: 800 * 60,
-} as const;
+/** Pro hali sotilmaydi: faqat kartada ko'rinadi. Daqiqalari sotuv ochilganda belgilanadi. */
+export const PRO = { priceUzs: 149_000 } as const;
 
 export function isProductId(value: unknown): value is ProductId {
   return typeof value === "string" && Object.hasOwn(PRODUCTS, value);
