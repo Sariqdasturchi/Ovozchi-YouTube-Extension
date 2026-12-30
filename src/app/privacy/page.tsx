@@ -61,6 +61,12 @@ export default function PrivacyPage() {
           Video bir yil oçilmasa, yozuv öçiriladi.
         </li>
         <li>
+          Telefon ilovasida tarjima boşlanmasa, ilova xato sababini yuboradi:
+          xato turi, video ID, ilova va Android versiyasi, telefon modeli. Ism,
+          email, hisob, örnatiş ID va IP manzil bu hisobotga qöşilmaydi. Hisobot
+          30 kundan keyin öçiriladi.
+        </li>
+        <li>
           Saytga taşriflar cookie işlatmaydigan Vercel Analytics orqali
           hisoblanadi.
         </li>
@@ -175,7 +181,7 @@ export default function PrivacyPage() {
           number of sentences). To find the most listened videos of the week we
           count listeners per video using a hash that is different for every
           video, so it does not show who listened or what else they watched.
-          These hashes are deleted once they are older than a week.
+          These hashes are deleted once they are older than a week. If dubbing cannot start in the phone app, the app sends an error report (error type, video ID, app and Android version, phone model) without any name, email, account, install ID or IP address; reports are deleted after 30 days.
         </p>
         <p>
           If the user signs in with Google, we store their email address, Google
