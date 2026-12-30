@@ -98,7 +98,7 @@ export default function PrivacyPage() {
       <h2>5. Ma’lumotlar kimga uzatiladi</h2>
       <ul>
         <li>
-          <strong>Google Gemini:</strong> matn yoki audio parçani tarjima qiliş;
+          <strong>Google Gemini:</strong> matn yoki audio parçani tarjima qiliş, özbekça ovoz yaratiş;
         </li>
         <li>
           <strong>Groq (Whisper):</strong> subtitrsiz videoda nutqni matnga
@@ -183,7 +183,7 @@ export default function PrivacyPage() {
           Telegram.
         </p>
         <p>
-          Processors: Google Gemini (translation), Groq Whisper
+          Processors: Google Gemini (translation, speech synthesis), Groq Whisper
           (speech-to-text), Microsoft Edge TTS, ElevenLabs and VoiceLab (speech synthesis),
           Supabase (database and sign-in), Vercel (hosting and cookieless
           analytics) and Telegram (payment bot). We do not collect browsing

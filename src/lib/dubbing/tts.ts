@@ -5,6 +5,12 @@ import {
   prepareUzbekSpeechText,
 } from "@/lib/dubbing/speech-text.mjs";
 import {
+  googleCacheTag,
+  isGoogleVoiceAvailable,
+  synthesizeWithGoogle,
+} from "@/lib/dubbing/google-voice";
+import {
+  elevenLabsCacheTag,
   isElevenLabsAvailable,
   isElevenLabsConfigured,
   synthesizeWithElevenLabs,
@@ -18,7 +24,11 @@ export type VoiceOption =
   | "voicelab-male"
   | "voicelab-female";
 
-export type TtsProvider = "edge" | "voicelab" | "elevenlabs";
+/** Tabiiy ovozni yaratadigan xizmatlar. */
+export const NATURAL_ENGINES = ["google", "elevenlabs", "voicelab"] as const;
+export type NaturalEngine = (typeof NATURAL_ENGINES)[number];
+
+export type TtsProvider = "edge" | NaturalEngine;
 
 /** Tabiiy ovoz daqiqasidan yechiladigan ovozmi (Edge bepul). */
 export function isNaturalProvider(provider: TtsProvider): boolean {
@@ -75,11 +85,27 @@ function isVoiceLabAvailable(): boolean {
 }
 
 /**
- * Whether the natural voice can be made now. With an ElevenLabs key only
- * ElevenLabs is used: VoiceLab speakers would mix into the same video.
+ * The service that makes the natural voice now, or null when none can. One
+ * request uses one engine: other speakers would mix into the same video.
+ * NATURAL_VOICE=elevenlabs turns Google off without a release.
  */
+export function naturalEngine(): NaturalEngine | null {
+  const only = process.env.NATURAL_VOICE?.trim();
+  if (only !== "elevenlabs" && isGoogleVoiceAvailable()) return "google";
+  if (isElevenLabsConfigured()) return isElevenLabsAvailable() ? "elevenlabs" : null;
+  return isVoiceLabAvailable() ? "voicelab" : null;
+}
+
 export function isNaturalVoiceAvailable(): boolean {
-  return isElevenLabsConfigured() ? isElevenLabsAvailable() : isVoiceLabAvailable();
+  return naturalEngine() !== null;
+}
+
+/** Part of the cache key that names the speaker. */
+export function naturalCacheTag(engine: NaturalEngine, voice: VoiceOption): string {
+  const gender = voice.endsWith("female") ? "female" : "male";
+  if (engine === "google") return `|${googleCacheTag(gender)}`;
+  if (engine === "elevenlabs") return `|${elevenLabsCacheTag(gender)}`;
+  return "";
 }
 
 function escapeXml(text: string): string {
@@ -245,10 +271,9 @@ async function synthesizeWithVoiceLab(
 }
 
 /**
- * Synthesizes Uzbek speech: the natural voice via ElevenLabs (or VoiceLab
- * when there is no ElevenLabs key), otherwise Edge TTS (free neural voices).
- * Natural voice failures fall back to Edge TTS, and Edge TTS is retried once
- * before giving up.
+ * Synthesizes Uzbek speech: the natural voice via `engine`, otherwise
+ * Edge TTS (free neural voices). A failed natural voice falls back to
+ * ElevenLabs, then Edge TTS, and Edge TTS is retried once before giving up.
  */
 export async function synthesizeUzbekSpeech(
   textUz: string,
@@ -256,42 +281,37 @@ export async function synthesizeUzbekSpeech(
   /** Video'dagi shu gap uchun ajratilgan vaqt (soniya), ma'lum bo'lsa. */
   targetSeconds?: number,
   /** Lug'atda yo'q inglizcha atamalarning o'qilishi. */
-  readings?: Record<string, string>
+  readings?: Record<string, string>,
+  /** Tabiiy ovoz uchun: so'rov boshida tanlangan xizmat. */
+  engine: NaturalEngine | null = naturalEngine()
 ): Promise<SynthesizeResult> {
   const gender = voice.endsWith("female") ? "female" : "male";
   // Clean the text for speech: apostrophes, numbers, code symbols. VoiceLab's
   // spelling style is configurable until we pick the one that sounds best.
   const edgeText = prepareUzbekSpeechText(textUz, "ascii", readings) || textUz;
 
-  if (voice === "voicelab-male" || voice === "voicelab-female") {
-    if (isElevenLabsConfigured()) {
-      if (isElevenLabsAvailable()) {
-        try {
-          return {
-            audioDataUrl: await synthesizeWithElevenLabs(edgeText, gender),
-            provider: "elevenlabs",
-          };
-        } catch (err) {
-          console.warn("[ovozchi-tts] ElevenLabs failed, using Edge TTS:", err);
-        }
-      }
-    } else if (isVoiceLabAvailable()) {
-      const apiKey = getVoiceLabKey() ?? "";
-      try {
-        return {
-          audioDataUrl: await synthesizeWithVoiceLab(
-            prepareUzbekSpeechText(
-              textUz,
-              parseSpeechTextStyle(process.env.VOICELAB_TEXT_STYLE),
-              readings
-            ) || textUz,
-            gender,
-            apiKey
-          ),
-          provider: "voicelab",
-        };
-      } catch (err) {
-        console.warn("[ovozchi-tts] VoiceLab failed, using Edge TTS:", err);
+  if (engine && (voice === "voicelab-male" || voice === "voicelab-female")) {
+    try {
+      const audioDataUrl =
+        engine === "google"
+          ? await synthesizeWithGoogle(edgeText, gender)
+          : engine === "elevenlabs"
+            ? await synthesizeWithElevenLabs(edgeText, gender)
+            : await synthesizeWithVoiceLab(
+                prepareUzbekSpeechText(
+                  textUz,
+                  parseSpeechTextStyle(process.env.VOICELAB_TEXT_STYLE),
+                  readings
+                ) || textUz,
+                gender,
+                getVoiceLabKey() ?? ""
+              );
+      return { audioDataUrl, provider: engine };
+    } catch (err) {
+      console.warn(`[ovozchi-tts] ${engine} failed:`, err);
+      // Another natural voice is closer to what was paid for than Edge.
+      if (engine === "google" && isElevenLabsAvailable()) {
+        return synthesizeUzbekSpeech(textUz, voice, targetSeconds, readings, "elevenlabs");
       }
     }
   }

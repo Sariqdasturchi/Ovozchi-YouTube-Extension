@@ -1,6 +1,6 @@
 /**
- * ElevenLabs: "Tabiiy" ovoz (Premium). ELEVENLABS_API_KEY bo'lsa, tabiiy
- * ovoz shu yerdan olinadi, bo'lmasa VoiceLab'dan (tts.ts).
+ * ElevenLabs: "Tabiiy" ovoz (Premium): Google ishlamay qolgandagi zaxira.
+ * Tartib tts.ts dagi naturalEngine() da.
  *
  * Env:
  *   ELEVENLABS_API_KEY
@@ -8,6 +8,8 @@
  *   ELEVENLABS_VOICE_MALE   boshqa erkak ovozning voice_id si
  *   ELEVENLABS_VOICE_FEMALE boshqa ayol ovozning voice_id si
  */
+
+import { createSlots } from "@/lib/dubbing/slots";
 
 const BASE_URL = "https://api.elevenlabs.io";
 const TIMEOUT_MS = 25_000;
@@ -54,20 +56,7 @@ export function elevenLabsCacheTag(gender: "male" | "female"): string {
   return `11|${modelId()}|${voiceId(gender)}`;
 }
 
-let running = 0;
-const waiting: Array<() => void> = [];
-
-async function withSlot<T>(run: () => Promise<T>): Promise<T> {
-  if (running < MAX_PARALLEL) running++;
-  else await new Promise<void>((resolve) => waiting.push(resolve));
-  try {
-    return await run();
-  } finally {
-    const next = waiting.shift();
-    if (next) next(); // joy navbatdagiga o'tadi
-    else running--;
-  }
-}
+const withSlot = createSlots(MAX_PARALLEL);
 
 /** Matnni o'qiydi, MP3 data URL qaytaradi. */
 export function synthesizeWithElevenLabs(

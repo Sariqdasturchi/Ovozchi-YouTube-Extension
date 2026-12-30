@@ -8,6 +8,9 @@ import { translateSegmentsToUzbek } from "@/lib/dubbing/translate";
 import {
   isNaturalProvider,
   isNaturalVoiceAvailable,
+  NATURAL_ENGINES,
+  naturalCacheTag,
+  naturalEngine,
   normalizeVoiceOption,
   synthesizeUzbekSpeech,
   type TtsProvider,
@@ -405,8 +408,13 @@ export async function POST(request: NextRequest) {
     // Per-sentence cache: only sentences never dubbed before go to Gemini/TTS.
     const cacheStore = getDubCacheStore();
     const domains = upcoming.map((seg) => detectDomain(videoTitle, seg.text)?.key);
+    // Fixed for the whole request: the keys name the speaker.
+    const natural = voice !== edgeVoice;
+    const engine = natural ? naturalEngine() : null;
+    const speaker = engine ? naturalCacheTag(engine, voice) : "";
     const keys = dubWindowKeys({
       voice,
+      speaker,
       title: videoTitle,
       ...translationContext,
       segments: upcoming.map((seg, i) => ({
@@ -416,7 +424,7 @@ export async function POST(request: NextRequest) {
       })),
     });
     const personKeys = upcoming.map((seg, i) =>
-      dubPersonKey(identity.subject, videoId, voice, seg.text, domains[i])
+      dubPersonKey(identity.subject, videoId, voice, speaker, seg.text, domains[i])
     );
     const readCache = (wanted: string[]) =>
       cacheStore.getMany(wanted).catch((err) => {
@@ -436,6 +444,26 @@ export async function POST(request: NextRequest) {
         if (!hit) continue;
         cachedByKey.set(keys[i], hit);
         fromPerson.add(keys[i]);
+      }
+      // Heard when another service made the natural voice: already paid for.
+      const others = natural ? NATURAL_ENGINES.filter((e) => e !== engine) : [];
+      for (const other of others) {
+        const left = again.filter((i) => !cachedByKey.has(keys[i]));
+        if (!left.length) break;
+        const keyWith = (i: number) =>
+          dubPersonKey(
+            identity.subject,
+            videoId,
+            voice,
+            naturalCacheTag(other, voice),
+            upcoming[i].text,
+            domains[i]
+          );
+        const hits = await readCache(left.map(keyWith));
+        for (const i of left) {
+          const hit = hits.get(keyWith(i));
+          if (hit) cachedByKey.set(keys[i], hit);
+        }
       }
       // Heard before the keys changed: the own copy is made from the old entry.
       const older = again.filter((i) => !cachedByKey.has(keys[i]));
@@ -485,7 +513,8 @@ export async function POST(request: NextRequest) {
             seg.textUz,
             voice,
             (seg.slotEnd ?? seg.end) - seg.start,
-            seg.readings
+            seg.readings,
+            engine
           );
           return {
             key: keyOf(seg),
@@ -506,7 +535,7 @@ export async function POST(request: NextRequest) {
       for (const r of results) {
         if (r.status !== "fulfilled") continue;
         freshByKey.set(r.value.key, r.value.value);
-        if (isNaturalProvider(r.value.value.provider) === (voice !== edgeVoice)) {
+        if (r.value.value.provider === (natural ? engine : "edge")) {
           toCache.set(r.value.key, r.value.value);
         }
       }

@@ -1,5 +1,4 @@
 import { createHash, createHmac } from "node:crypto";
-import { elevenLabsCacheTag, isElevenLabsConfigured } from "@/lib/dubbing/elevenlabs";
 import type { TtsProvider } from "@/lib/dubbing/tts";
 
 /**
@@ -40,16 +39,14 @@ export interface DubCacheStore {
 const EDGE_CACHE_VERSION = "v4";
 const NATURAL_CACHE_VERSION = "v4";
 
-function versionOf(voice: string): string {
-  if (voice.startsWith("edge")) return EDGE_CACHE_VERSION;
-  return isElevenLabsConfigured()
-    ? `${NATURAL_CACHE_VERSION}|${elevenLabsCacheTag(voice.endsWith("female") ? "female" : "male")}`
-    : NATURAL_CACHE_VERSION;
-}
+/** `speaker` (naturalCacheTag) keeps the services' voices apart. */
+const versionOf = (voice: string, speaker: string) =>
+  voice.startsWith("edge") ? EDGE_CACHE_VERSION : `${NATURAL_CACHE_VERSION}${speaker}`;
 
 /** Everything from the request that reaches the translation or the voice. */
 export interface DubWindow {
   voice: string;
+  speaker: string;
   title: string;
   before: string;
   after: string;
@@ -63,7 +60,7 @@ export interface DubWindow {
 /** Shared keys, one per sentence of the window. */
 export function dubWindowKeys(w: DubWindow): string[] {
   const all = JSON.stringify([
-    versionOf(w.voice),
+    versionOf(w.voice, w.speaker),
     w.voice,
     w.title,
     w.before,
@@ -80,6 +77,7 @@ export function dubPersonKey(
   subject: string,
   videoId: string,
   voice: string,
+  speaker: string,
   originalText: string,
   domain = ""
 ): string {
@@ -89,7 +87,7 @@ export function dubPersonKey(
     "ovozchi";
   const text = originalText.replace(/\s+/g, " ").trim().toLowerCase();
   return createHmac("sha256", secret)
-    .update(JSON.stringify(["person", versionOf(voice), subject, videoId, voice, text, domain]))
+    .update(JSON.stringify(["person", versionOf(voice, speaker), subject, videoId, voice, text, domain]))
     .digest("hex")
     .slice(0, 40);
 }
