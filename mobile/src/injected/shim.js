@@ -313,6 +313,26 @@
     }
   }
 
+  // Xato bo'lsa sababini bilish uchun: skript qachon ishga tushgan, subtitr kelganmi.
+  const bootState = document.readyState;
+  function diagnose() {
+    const response = call("getPlayerResponse") || {};
+    const captions = response.captions && response.captions.playerCaptionsTracklistRenderer;
+    const tracks = (captions && captions.captionTracks) || [];
+    const saved = captionsByVideo.get(wantedId);
+    const chromeVersion = /Chrome\/([\d.]+)/.exec(navigator.userAgent);
+    return [
+      `boot=${bootState}`,
+      `ready=${document.readyState}`,
+      `content=${window.__ovozchiContentStarted ? 1 : 0}`,
+      `tracks=${tracks.length}`,
+      `url=${captionUrl ? 1 : 0}`,
+      `caps=${saved ? saved.body.length : 0}`,
+      `status=${(response.playabilityStatus && response.playabilityStatus.status) || ""}`,
+      `chrome=${chromeVersion ? chromeVersion[1] : ""}`,
+    ].join(";");
+  }
+
   let wantDub = Boolean(window.__OVOZCHI_DUB__);
   let wantPlay = true;
   let ended = false;
@@ -494,6 +514,7 @@
       level: Math.round(level * 10) / 10,
       problem: checkProblem(),
     };
+    if (state.mode === "error" || state.problem) state.diag = diagnose();
     const key = JSON.stringify(state);
     if (key !== last) {
       last = key;

@@ -1,4 +1,4 @@
-import { router } from "expo-router";
+import { router, useLocalSearchParams } from "expo-router";
 import { useCallback, useEffect, useRef, useState } from "react";
 import { AppState, Linking, Pressable, ScrollView, StyleSheet, View } from "react-native";
 import { useSafeAreaInsets } from "react-native-safe-area-context";
@@ -18,7 +18,10 @@ import { C, EDGE } from "../ui/theme";
 export default function Payment() {
   const insets = useSafeAreaInsets();
   const { signedIn, signIn, refreshMe } = useStore();
-  const [term, setTerm] = useState<ProductId>("premium_month");
+  const { tarif } = useLocalSearchParams<{ tarif?: string }>();
+  const pro = tarif === "pro";
+  const planName = pro ? "Pro" : "Premium";
+  const [term, setTerm] = useState<ProductId>(pro ? "pro_month" : "premium_month");
   const [options, setOptions] = useState<PayOptions | null>(null);
   const [busy, setBusy] = useState(false);
   const [note, setNote] = useState("");
@@ -44,9 +47,9 @@ export default function Payment() {
   const priceOf = (id: ProductId, fallback: number) =>
     options?.products.find((p) => p.id === id)?.priceUzs ?? fallback;
   // Aksiyasiz oylik narx.
-  const premium = getPlans().plans.find((p) => p.id === "premium");
-  const fullMonth = premium?.priceUzs ?? DEFAULTS.monthPriceUzs;
-  const month = priceOf("premium_month", fullMonth);
+  const plan = getPlans().plans.find((p) => p.id === (pro ? "pro" : "premium"));
+  const fullMonth = plan?.priceUzs ?? DEFAULTS.monthPriceUzs;
+  const month = priceOf(pro ? "pro_month" : "premium_month", fullMonth);
   const year = priceOf("premium_year", DEFAULTS.yearPriceUzs);
 
   // Telegram'da tölov tasdiqlanişini kutamiz.
@@ -110,7 +113,7 @@ export default function Payment() {
         return;
       }
       setOrder({ id: res.data.orderId, url: res.data.redirectUrl, term });
-      setNote("Botda çekni yuboring. Tasdiqlangaç, Premium özi yoqiladi.");
+      setNote("Botda çekni yuboring. Tasdiqlangaç, " + planName + " özi yoqiladi.");
       openTelegram(res.data.redirectUrl);
     } finally {
       setBusy(false);
@@ -119,12 +122,13 @@ export default function Payment() {
 
   const cards: { id: ProductId; name: string; price: number; note: string }[] = [
     {
-      id: "premium_month",
+      id: pro ? "pro_month" : "premium_month",
       name: "Bir oy",
       price: month,
       note: month < fullMonth ? `Keyingi oylar ${formatUzs(fullMonth)}` : "Istalgan payt uzaytirasiz",
     },
-    { id: "premium_year", name: "Bir yil", price: year, note: "Ikki oy tekinga" },
+    // Pro hozirça faqat oylik.
+    ...(pro ? [] : [{ id: "premium_year" as const, name: "Bir yil", price: year, note: "Ikki oy tekinga" }]),
   ];
 
   return (
@@ -133,7 +137,7 @@ export default function Payment() {
     >
       <TopBar onBack={() => router.back()} />
       <ScrollView contentContainerStyle={{ paddingHorizontal: EDGE, paddingTop: 8, paddingBottom: 20 }}>
-        <Title style={{ marginBottom: 32 }}>Qança muddatga?</Title>
+        <Title style={{ marginBottom: 32 }}>{pro ? "Pro tarifi" : "Qança muddatga?"}</Title>
         <View accessibilityRole="radiogroup" style={{ gap: 16 }}>
           {cards.map((card) => {
             const on = term === card.id;
@@ -173,9 +177,9 @@ export default function Payment() {
             );
           })}
         </View>
-        {premium && (
+        {plan && (
           <View style={{ marginTop: 28, paddingHorizontal: 4, gap: 12 }}>
-            {planLines(premium, null, term === "premium_year").map((line) => (
+            {planLines(plan, null, term === "premium_year").map((line) => (
               <View key={line.title} accessible>
                 <T size={15}>{line.title}</T>
                 {line.note ? (

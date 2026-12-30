@@ -136,7 +136,7 @@ export async function getVoiceHealth(): Promise<Record<string, boolean>> {
 
 // --- Tölov ---
 
-export type ProductId = "premium_month" | "premium_year";
+export type ProductId = "premium_month" | "premium_year" | "pro_month";
 
 export interface PayOptions {
   providers: string[];
