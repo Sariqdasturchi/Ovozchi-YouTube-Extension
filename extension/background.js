@@ -99,7 +99,11 @@ async function refreshSession(session) {
 
 let refreshPromise = null;
 
-/** Returns a valid access token, refreshing it when it is about to expire. */
+/**
+ * Returns a valid access token, refreshing it when it is about to expire.
+ * Throws when the person is signed in but the token cannot be renewed right
+ * now: as a guest they would be told that their minutes are over.
+ */
 async function getAccessToken() {
   const session = await readSession();
   if (!session) return null;
@@ -114,7 +118,10 @@ async function getAccessToken() {
       });
   }
   const next = await refreshPromise;
-  return next ? next.accessToken : null;
+  if (next) return next.accessToken;
+  if (session.expiresAt > Date.now()) return session.accessToken;
+  if (await readSession()) throw new Error("session refresh failed");
+  return null; // signed out
 }
 
 async function signInWithGoogle() {
@@ -200,10 +207,16 @@ async function signOut() {
   } catch {}
 }
 
-/** Headers that tell the server who is asking (for limits). */
-async function identityHeaders() {
+/**
+ * Headers that tell the server who is asking (for limits). With `strict` it
+ * throws instead of asking as a guest when sign-in cannot be renewed.
+ */
+async function identityHeaders({ strict = false } = {}) {
   const headers = { "X-Ovozchi-Install": await getInstallId() };
-  const token = await getAccessToken().catch(() => null);
+  const token = await getAccessToken().catch((err) => {
+    if (strict) throw err;
+    return null;
+  });
   if (token) headers.Authorization = `Bearer ${token}`;
   return headers;
 }
@@ -222,7 +235,7 @@ async function postJson(path, payload, timeoutMs) {
       method: "POST",
       headers: {
         "Content-Type": "application/json",
-        ...(await identityHeaders()),
+        ...(await identityHeaders({ strict: true })),
       },
       body: JSON.stringify(payload),
       signal: controller.signal,

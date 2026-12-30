@@ -1,9 +1,9 @@
 import { createHash } from "node:crypto";
 import type { NextRequest } from "next/server";
-import { getClientIp } from "@/lib/api/guard";
+import { ApiError, getClientIp } from "@/lib/api/guard";
 import {
   getSupabaseServerConfig,
-  getUserFromAccessToken,
+  checkAccessToken,
   supabaseRpc,
 } from "@/lib/supabase/rest";
 import type { VoiceOption } from "@/lib/dubbing/tts";
@@ -27,6 +27,8 @@ export interface Identity {
   subject: string;
   /** usage_daily subject for the IP (hashed). */
   ipSubject: string;
+  /** Signed in, but the sign-in service is down: we cannot tell who it is. */
+  authUnavailable?: boolean;
 }
 
 export type Plan = "free" | "premium";
@@ -81,7 +83,7 @@ export async function resolveIdentity(request: NextRequest): Promise<Identity> {
   const token = auth.toLowerCase().startsWith("bearer ")
     ? auth.slice(7).trim()
     : "";
-  const user = token ? await getUserFromAccessToken(token) : null;
+  const { user, unavailable } = token ? await checkAccessToken(token) : { user: null };
 
   const rawInstall = (request.headers.get("x-ovozchi-install") || "").trim();
   const installId = INSTALL_ID_RE.test(rawInstall) ? rawInstall.toLowerCase() : null;
@@ -94,7 +96,21 @@ export async function resolveIdentity(request: NextRequest): Promise<Identity> {
     // Old extension versions send no install id: only the IP cap applies.
     subject: user ? `u:${user.id}` : installId ? `i:${installId}` : ipSubject,
     ipSubject,
+    ...(unavailable && { authUnavailable: true }),
   };
+}
+
+/**
+ * For dubbing: a paying person must not be counted as a free guest (and told
+ * that the minutes are over) because sign-in is down. The client tries again.
+ */
+export function assertIdentityKnown(identity: Identity): void {
+  if (!identity.authUnavailable) return;
+  throw new ApiError(
+    "UPSTREAM_ERROR",
+    "Hisobni tekşirib bölmadi. Birozdan keyin qayta urinib köring.",
+    503
+  );
 }
 
 interface StatusRow {

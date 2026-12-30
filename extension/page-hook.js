@@ -15,8 +15,28 @@
     return typeof url === "string" && url.includes("/api/timedtext");
   }
 
+  // Captions the player loaded, newest last. With subtitles always on they
+  // arrive before content.js runs, and the player does not load them twice.
+  const loaded = new Map(); // videoId -> { url, body }
+
+  function videoIdOf(url) {
+    try {
+      const params = new URL(url, window.location.origin).searchParams;
+      // "tlang" is YouTube's own machine translation: not usable for dubbing.
+      return params.get("tlang") ? null : params.get("v");
+    } catch {
+      return null;
+    }
+  }
+
   function forward(url, body) {
     if (!body || !body.trim()) return;
+    const videoId = videoIdOf(url);
+    if (videoId) {
+      loaded.delete(videoId);
+      loaded.set(videoId, { url: String(url), body });
+      if (loaded.size > 3) loaded.delete(loaded.keys().next().value);
+    }
     window.postMessage(
       { source: SOURCE_HOOK, type: "TIMEDTEXT", url: String(url), body },
       window.location.origin
@@ -171,7 +191,9 @@
     const data = event.data;
     if (!data || data.source !== SOURCE_CONTENT) return;
     if (data.type === "LOAD_CAPTIONS") {
-      loadCaptionTrack(data.requestId);
+      const known = loaded.get(data.videoId);
+      if (known) forward(known.url, known.body);
+      else loadCaptionTrack(data.requestId);
     } else if (data.type === "RESTORE_CAPTIONS") {
       restoreCaptions();
     }

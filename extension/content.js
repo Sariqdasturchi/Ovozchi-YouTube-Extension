@@ -9,6 +9,17 @@
 
   // Lookahead pre-fetch threshold (seconds before buffered timeline runs out)
   const LOOKAHEAD_SECONDS = 20;
+  // Waiting between attempts after a failed lookahead never grows past this:
+  // it must stay below the lookahead, or speech is lost after a short outage.
+  const LOOKAHEAD_MAX_DELAY_MS = 8000;
+  // Pauses before a failed start is tried again, and when to stop trying.
+  const START_RETRY_MS = [1500, 3500];
+  const START_GIVE_UP_MS = 40000;
+  // How long the video may wait when it reaches speech that is not dubbed yet.
+  const UNDERRUN_MAX_MS = 8000;
+  const UNDERRUN_PAUSE_EVERY_MS = 30000;
+  // Dubbed speech is never played faster than this.
+  const MAX_SPEECH_RATE = 2.5;
   const INITIAL_BATCH_SEGMENTS = 2;
   const LOOKAHEAD_BATCH_SEGMENTS = 5;
 
@@ -89,6 +100,12 @@
         resolve({ ok: false, code: "RELOAD" });
       }
     });
+  }
+
+  /** Whether asking again may help. Not for used-up minutes and bad requests. */
+  function isTemporary(result) {
+    if (["LIMIT_REACHED", "NO_CAPTIONS", "RELOAD"].includes(result.code)) return false;
+    return !result.status || result.status === 429 || result.status >= 500;
   }
 
   function getVideoId() {
@@ -382,6 +399,7 @@
     liveAudioQueue = [];
     isPlayingLiveQueue = false;
     liveFailures = 0;
+    liveQuietUntil = 0;
 
     if (syncInterval) {
       clearInterval(syncInterval);
@@ -568,7 +586,10 @@
       const remainingSlot = Math.max(1.0, seg.end - video.currentTime);
       const remainingAudio = Math.max(0.1, audio.duration - audio.currentTime);
       currentFitRatio = Math.min(1.45, Math.max(1.0, remainingAudio / remainingSlot));
-      audio.playbackRate = Math.min(2.0, Math.max(0.75, currentFitRatio * video.playbackRate));
+      audio.playbackRate = Math.min(
+        MAX_SPEECH_RATE,
+        Math.max(0.75, currentFitRatio * video.playbackRate)
+      );
     };
 
     const clearActive = () => {
@@ -615,6 +636,32 @@
     resumeAfterBuffering(video);
   }
 
+  let nextUnderrunPauseAt = 0;
+
+  /**
+   * The video reached speech whose dubbing is still being made: waits for it
+   * like for a slow connection, instead of silently skipping the sentence.
+   * Not when the server is failing, and not again and again.
+   */
+  function waitForLateDub(video, btn, now) {
+    if (
+      seekBuffering ||
+      !isFetchingAhead ||
+      lookaheadFailures > 0 ||
+      Date.now() < nextUnderrunPauseAt ||
+      now < fetchedUpToTime - 0.1 ||
+      !cachedBrowserCaptions.some(
+        (seg) => seg.start >= fetchedUpToTime - 0.3 && seg.start <= now + 0.1 && seg.end > now + 0.5
+      )
+    ) {
+      return;
+    }
+    nextUnderrunPauseAt = Date.now() + UNDERRUN_PAUSE_EVERY_MS;
+    seekBuffering = { until: Date.now() + UNDERRUN_MAX_MS };
+    pauseForBuffering(video);
+    setButtonState(btn, "Tayyorlanmoqda...", "loading");
+  }
+
   /**
    * Starts the time-lock sync loop: plays each dubbed segment in its exact
    * video slot and keeps fetching ahead of the playhead.
@@ -653,6 +700,7 @@
               now < seg.end - 0.25
           );
           if (match) playTimeLockedSegment(match, video);
+          else waitForLateDub(video, btn, now);
         }
       }
 
@@ -668,7 +716,7 @@
         hasMoreSegments &&
         !isFetchingAhead &&
         Date.now() >= nextLookaheadAt &&
-        fromTime - now <= LOOKAHEAD_SECONDS
+        fromTime - now <= LOOKAHEAD_SECONDS * Math.max(1, video.playbackRate)
       ) {
         const epoch = timelineEpoch;
         const run = runId;
@@ -705,7 +753,10 @@
         if (!result.ok) {
           // Temporary failure: retry later instead of stopping dubbing.
           lookaheadFailures += 1;
-          const delay = Math.min(30000, 2000 * 2 ** (lookaheadFailures - 1));
+          const delay = Math.min(
+            LOOKAHEAD_MAX_DELAY_MS,
+            2000 * 2 ** (lookaheadFailures - 1)
+          );
           nextLookaheadAt = Date.now() + delay;
           if (lookaheadFailures >= 3) {
             setButtonState(btn, "Qayta ulanmoqda...", "loading");
@@ -814,6 +865,11 @@
   // from growing over time.
   const LIVE_MAX_LAG_SECONDS = 14;
   const LIVE_MAX_RATE = 1.5;
+  const LIVE_MAX_FAILURES = 6;
+  // Nothing is sent until this moment after a failure.
+  let liveQuietUntil = 0;
+  // Bumped on a seek in live mode.
+  let liveEpoch = 0;
 
   function enqueueLiveAudio(audioSrc, video, chunkVideoTime) {
     if (!audioSrc || !isActive) return;
@@ -851,20 +907,20 @@
       (video ? video.playbackRate : 1) * catchUp
     );
     dubAudio.addEventListener("playing", () => duckWhileSpeaking(video));
-    dubAudio.addEventListener(
-      "ended",
-      () => {
-        scheduleUnduck(video);
-        playNextLiveInQueue(video);
-      },
-      { once: true }
-    );
+    let finished = false;
+    const goOn = () => {
+      // Also stopCurrentAudio() makes an "error": then it is not ours any more.
+      if (finished || dubAudio !== audio) return;
+      finished = true;
+      scheduleUnduck(video);
+      playNextLiveInQueue(video);
+    };
+    audio.addEventListener("ended", goOn, { once: true });
+    audio.addEventListener("error", goOn, { once: true });
     // While paused the item stays loaded: the "play" listener starts it.
     if (video && !video.paused && !isAdPlaying()) {
       audio.play().catch((err) => {
-        if (err?.name !== "AbortError" && dubAudio === audio) {
-          playNextLiveInQueue(video);
-        }
+        if (err?.name !== "AbortError") goOn();
       });
     }
   }
@@ -942,7 +998,8 @@
 
         if (!chunks.length) return;
         const blob = new Blob(chunks, { type: preferredMime });
-        if (blob.size < 1800) return;
+        if (blob.size < 1800 || Date.now() < liveQuietUntil) return;
+        const epoch = liveEpoch;
 
         try {
           const audioBase64 = await blobToBase64(blob);
@@ -957,14 +1014,19 @@
           if (res.ok) {
             liveFailures = 0;
             if (res.data?.audioDataUrl) {
-              enqueueLiveAudio(res.data.audioDataUrl, video, chunkVideoTime);
+              // Speech of the place the viewer has left is not played.
+              if (epoch === liveEpoch) {
+                enqueueLiveAudio(res.data.audioDataUrl, video, chunkVideoTime);
+              }
             }
             return;
           }
           liveFailures += 1;
+          // Give a busy server a rest; the next pieces will be translated.
+          liveQuietUntil = Date.now() + Math.min(15000, 3000 * liveFailures);
           if (
-            liveFailures >= 3 ||
-            ["LIMIT_REACHED", "RATE_LIMITED", "RELOAD"].includes(res.code)
+            liveFailures >= LIVE_MAX_FAILURES ||
+            ["LIMIT_REACHED", "RELOAD"].includes(res.code)
           ) {
             stopAllDubbing(video, null);
             showResultError(btn, res);
@@ -972,7 +1034,13 @@
         } catch {}
       };
 
-      recorder.start();
+      try {
+        recorder.start();
+      } catch {
+        stopAllDubbing(video, null);
+        showError(btn, "Bu videoning ovozini olib bölmadi");
+        return;
+      }
 
       vadInterval = setInterval(() => {
         if (!isActive || recorder.state === "inactive") {
@@ -1266,6 +1334,7 @@
         {
           source: "ovozchi-content",
           type: "LOAD_CAPTIONS",
+          videoId,
           requestId: `${videoId}-${Date.now()}`,
         },
         window.location.origin
@@ -1385,18 +1454,35 @@
     const captions = await getCaptionsForVideo(videoId);
     if (isCancelled()) return;
     cachedBrowserCaptions = captions;
-    const result = await fetchDubBatch(
-      videoId,
-      video,
-      video.currentTime,
-      INITIAL_BATCH_SEGMENTS
-    );
-    if (isCancelled()) return;
+    // A short failure must not cancel the start: the same request is sent again,
+    // so a repeat of work the server has already done costs nothing.
+    const fromTime = video.currentTime;
+    const startedAt = Date.now();
+    let result;
+    for (let attempt = 0; ; attempt++) {
+      result = await fetchDubBatch(videoId, video, fromTime, INITIAL_BATCH_SEGMENTS);
+      if (isCancelled()) return;
+      const pause = START_RETRY_MS[attempt];
+      if (
+        result.ok ||
+        pause === undefined ||
+        !isTemporary(result) ||
+        Date.now() - startedAt + pause > START_GIVE_UP_MS
+      ) {
+        break;
+      }
+      await new Promise((resolve) => setTimeout(resolve, pause));
+      if (isCancelled()) return;
+    }
 
     isLoading = false;
     const data = result.ok ? result.data || {} : null;
 
-    if (data && Array.isArray(data.segments) && data.segments.length > 0) {
+    // Nothing to say in the first sentences, but the speech goes on after them.
+    const goesOn =
+      data && data.hasMore && Number(data.nextOffsetTime) > fromTime + 0.1;
+
+    if (data && Array.isArray(data.segments) && (data.segments.length > 0 || goesOn)) {
       dubTimeline = [];
       playedSegmentIds.clear();
       clearPreloadedAudios();
@@ -1405,6 +1491,7 @@
       hasMoreSegments = Boolean(data.hasMore);
       lookaheadFailures = 0;
       nextLookaheadAt = 0;
+      nextUnderrunPauseAt = 0;
       rememberFirstUse();
 
       // Resume video and start the time-lock engine together
@@ -1448,6 +1535,7 @@
         return "Yangilandi. Sahifani qayta oçiş";
       case "NETWORK_ERROR":
       case "TIMEOUT":
+      case "UPSTREAM_ERROR":
         return "Server bilan aloqa yöq";
       case "TRANSLATION_FAILED":
         return "Tarjima vaqtinça işlamayapti";
@@ -1468,7 +1556,7 @@
     video.addEventListener("ratechange", () => {
       if (dubAudio) {
         dubAudio.playbackRate = Math.min(
-          2.0,
+          MAX_SPEECH_RATE,
           Math.max(0.75, currentFitRatio * video.playbackRate)
         );
       }
@@ -1497,6 +1585,7 @@
     video.addEventListener("seeked", () => {
       if (isActive && activeMode === "live-audio" && !isAdPlaying()) {
         // Queued live translations belong to the old position.
+        liveEpoch += 1;
         liveAudioQueue = [];
         isPlayingLiveQueue = false;
         stopCurrentAudio();
@@ -1577,6 +1666,11 @@
     currentButton = btn;
     setButtonState(btn, "Ovozchi", "idle");
   }
+
+  // The connection is back: do not wait for the next planned attempt.
+  window.addEventListener("online", () => {
+    if (lookaheadFailures > 0) nextLookaheadAt = 0;
+  });
 
   window.addEventListener("yt-navigate-finish", () => {
     const video = getVideoElement();

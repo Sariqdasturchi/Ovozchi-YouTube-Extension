@@ -33,6 +33,7 @@ import {
 import { billedSeconds } from "@/lib/billing/billed-seconds";
 import { takeTranscription } from "@/lib/billing/whisper-limit";
 import {
+  assertIdentityKnown,
   getQuotaStatus,
   limitMessage,
   pickAllowedVoice,
@@ -54,7 +55,13 @@ import {
 export const maxDuration = 120;
 
 const MAX_BODY_BYTES = 64 * 1024;
-const RATE_PER_MINUTE = 40;
+// Per IP: a phone operator puts many viewers behind one. What a person may
+// spend is limited by the quota, not here.
+const RATE_PER_MINUTE = 120;
+/** The extension gives up after 28 s: answer before that, even with an error. */
+const ANSWER_WITHIN_MS = 24_000;
+/** Part of it kept for making the voice after the translation. */
+const VOICE_RESERVE_MS = 9_000;
 const MAX_CLIENT_CAPTIONS = 12;
 const MAX_CAPTION_TEXT = 600;
 const MAX_TITLE_LENGTH = 200;
@@ -328,6 +335,7 @@ export async function POST(request: NextRequest) {
 
     // Tarif: natural voice only for Premium with minutes left, else Edge.
     const identity = await resolveIdentity(request);
+    assertIdentityKnown(identity);
     let quota = await getQuotaStatus(identity);
     let allowedVoice = pickAllowedVoice(
       requestedVoice,
@@ -529,7 +537,7 @@ export async function POST(request: NextRequest) {
           .filter(Boolean)
           .join(" ")
           .slice(0, 400),
-      });
+      }, Math.max(t0 + ANSWER_WITHIN_MS - VOICE_RESERVE_MS, Date.now() + 5_000));
       const translateMs = Date.now() - tTranslate;
 
       const tTts = Date.now();
@@ -550,7 +558,8 @@ export async function POST(request: NextRequest) {
                 seg.textUz,
                 voice,
                 (seg.slotEnd ?? seg.end) - seg.start,
-                seg.readings
+                seg.readings,
+                t0 + ANSWER_WITHIN_MS
               )),
               audioPath: undefined,
             };

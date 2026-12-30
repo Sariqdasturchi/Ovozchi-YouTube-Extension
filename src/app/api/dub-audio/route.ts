@@ -16,6 +16,7 @@ import {
 import { billedLiveSeconds } from "@/lib/billing/billed-seconds";
 import { recordUserSource } from "@/lib/analytics/user-source";
 import {
+  assertIdentityKnown,
   getQuotaStatus,
   limitMessage,
   pickAllowedVoice,
@@ -33,7 +34,9 @@ export const maxDuration = 60;
 // ~10s of Opus audio is about 210 KB of base64; this leaves headroom.
 const MAX_AUDIO_BASE64_CHARS = 768 * 1024;
 const MAX_BODY_BYTES = MAX_AUDIO_BASE64_CHARS + 16 * 1024;
-const RATE_PER_MINUTE = 15;
+// One viewer sends up to 16 pieces a minute, and a phone operator puts many
+// viewers behind one IP. What a person may spend is limited by the quota.
+const RATE_PER_MINUTE = 60;
 const ALLOWED_MIME_TYPES = new Set(["audio/webm", "audio/ogg", "audio/mp4"]);
 
 interface DubAudioRequestBody {
@@ -79,6 +82,7 @@ export async function POST(request: NextRequest) {
       .trim()
       .slice(0, 200);
     const identity = await resolveIdentity(request);
+    assertIdentityKnown(identity);
     const quota = await getQuotaStatus(identity);
     const allowedVoice = pickAllowedVoice(
       normalizeVoiceOption(body.voice),

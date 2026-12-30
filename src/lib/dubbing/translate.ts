@@ -1,4 +1,8 @@
-import { GoogleGenAI } from "@google/genai";
+import {
+  GoogleGenAI,
+  type ContentListUnion,
+  type GenerateContentConfig,
+} from "@google/genai";
 import { buildGlossaryPromptBlock } from "@/lib/dubbing/glossary";
 import type { CaptionSegment } from "@/lib/dubbing/captions";
 import { pickReadings } from "@/lib/dubbing/pronunciation.mjs";
@@ -13,7 +17,15 @@ import {
 import { ApiError, withTimeout } from "@/lib/api/guard";
 
 const GEMINI_MODEL = "gemini-3.5-flash-lite";
-const GEMINI_TIMEOUT_MS = 20_000;
+/** Used when the main model is overloaded (503) or out of quota (429). */
+const GEMINI_BACKUP_MODEL = "gemini-3.1-flash-lite";
+/** A normal answer takes 1-3 s: a call that hangs is better asked again. */
+const GEMINI_TIMEOUT_MS = 9_000;
+/** All attempts together. The extension gives up after 28 s, voice included. */
+const TRANSLATION_BUDGET_MS = 15_000;
+const MAX_ATTEMPTS = 4;
+/** With less time than this left, another attempt cannot finish. */
+const MIN_ATTEMPT_MS = 1_500;
 /** Fixing a translation is optional, so it may not hold up the dubbing. */
 const REPAIR_TIMEOUT_MS = 6_000;
 
@@ -38,8 +50,118 @@ export interface TranslationContext {
 export async function translateSegmentsToUzbek(
   segments: CaptionSegment[],
   videoTitle = "",
-  context: TranslationContext = {}
+  context: TranslationContext = {},
+  /** Answer before this moment (ms), whatever Gemini does. */
+  deadline = Date.now() + TRANSLATION_BUDGET_MS
 ): Promise<TranslatedSegment[]> {
+  const ai = geminiClient();
+  const byIndex = new Map<number, string>();
+  const readingsByIndex = new Map<number, Record<string, string>>();
+
+  /** Translates these sentences together; returns those left unanswered. */
+  const ask = async (indexes: number[], ctx: TranslationContext, attempt: number) => {
+    const part = indexes.map((i) => segments[i]);
+    const parsed = parseTranslationJson(
+      await askGemini(ai, buildPrompt(part, videoTitle, ctx), deadline, attempt)
+    );
+    const answered = new Set<number>();
+    // Gemini sometimes returns the index as a string or uses another key name.
+    parsed.forEach((raw, position) => {
+      const item = (raw ?? {}) as Record<string, unknown>;
+      const local = Number.isFinite(Number(item.index)) ? Number(item.index) : position;
+      const index = indexes[local];
+      const text = item.textUz ?? item.text_uz ?? item.text ?? item.uz;
+      if (index === undefined || typeof text !== "string") return;
+      // An empty translation is an answer too: nothing to say here.
+      answered.add(index);
+      if (!text.trim()) return;
+      byIndex.set(index, text.trim());
+      readingsByIndex.set(index, pickReadings(item.read, segments[index].text));
+    });
+    return indexes.filter((i) => !answered.has(i));
+  };
+
+  let pending = segments.map((_, i) => i);
+  let lastError: unknown = null;
+  // After a refusal or a broken answer the sentences go one by one and without
+  // their neighbours, so one bad sentence cannot silence the others.
+  let oneByOne = false;
+
+  for (let attempt = 0; attempt < MAX_ATTEMPTS && pending.length; attempt++) {
+    if (attempt > 0) {
+      const wait = lastError instanceof GeminiRefusal ? 0 : 400 * 2 ** (attempt - 1);
+      if (Date.now() + wait + MIN_ATTEMPT_MS > deadline) break;
+      await sleep(wait);
+    }
+    lastError = null;
+    const first = pending[0];
+    const last = pending[pending.length - 1];
+    const jobs = oneByOne
+      ? pending.map((i) => ({ indexes: [i], ctx: {} }))
+      : [
+          {
+            indexes: pending,
+            ctx: {
+              before: [context.before, ...segments.slice(Math.max(0, first - 2), first).map((s) => s.text)]
+                .filter(Boolean)
+                .join(" "),
+              after: [...segments.slice(last + 1, last + 2).map((s) => s.text), context.after]
+                .filter(Boolean)
+                .join(" "),
+            },
+          },
+        ];
+    const left = await Promise.all(
+      jobs.map(async ({ indexes, ctx }) => {
+        try {
+          return await ask(indexes, ctx, attempt);
+        } catch (err) {
+          // Gemini will not translate this sentence: go on without it.
+          if (err instanceof GeminiRefusal && oneByOne) return [];
+          lastError = err;
+          return indexes;
+        }
+      })
+    );
+    pending = left.flat();
+    if (lastError instanceof GeminiRefusal || lastError instanceof SyntaxError) {
+      oneByOne = true;
+    }
+  }
+
+  if (pending.length) {
+    console.warn(
+      `[ovozchi-translate] ${pending.length}/${segments.length} segments missing:`,
+      lastError
+    );
+    // Nothing at all: a temporary failure, the client asks for it again.
+    if (!byIndex.size) {
+      throw new ApiError(
+        "TRANSLATION_FAILED",
+        "Tarjima vaqtincha ishlamayapti. Birozdan keyin qayta urinib ko'ring.",
+        502
+      );
+    }
+  }
+
+  await repairTranslations(ai, segments, videoTitle, byIndex, readingsByIndex, deadline);
+
+  // Segments without a translation are dropped instead of reading English
+  // text with an Uzbek voice.
+  return segments.flatMap((seg, idx) => {
+    const textUz = byIndex.get(idx);
+    return textUz
+      ? [{ ...seg, textUz, readings: readingsByIndex.get(idx) }]
+      : [];
+  });
+}
+
+/** Gemini answered, but refuses this text (safety filter): repeating is useless. */
+class GeminiRefusal extends Error {}
+
+const sleep = (ms: number) => new Promise((resolve) => setTimeout(resolve, ms));
+
+function geminiClient(): GoogleGenAI {
   const apiKey = process.env.GEMINI_API_KEY;
   if (!apiKey) {
     console.error("[ovozchi-translate] GEMINI_API_KEY is not set");
@@ -49,8 +171,44 @@ export async function translateSegmentsToUzbek(
       503
     );
   }
+  return new GoogleGenAI({ apiKey });
+}
 
-  const ai = new GoogleGenAI({ apiKey });
+/**
+ * One Gemini call that ends before the deadline. Repeats go to the backup
+ * model: when a model is overloaded or out of quota, the other one works.
+ */
+async function askGemini(
+  ai: GoogleGenAI,
+  contents: ContentListUnion,
+  deadline: number,
+  attempt = 0,
+  config: GenerateContentConfig = { responseMimeType: "application/json" }
+): Promise<string> {
+  const ms = Math.max(1, Math.min(GEMINI_TIMEOUT_MS, deadline - Date.now()));
+  const response = await withTimeout(
+    ai.models.generateContent({
+      model: attempt % 2 ? GEMINI_BACKUP_MODEL : GEMINI_MODEL,
+      contents,
+      config: { temperature: 0.2, ...config, abortSignal: AbortSignal.timeout(ms) },
+    }),
+    ms,
+    () => new Error("Gemini javob bermadi (timeout).")
+  );
+  const text = response.text ?? "";
+  if (!text.trim()) {
+    const reason =
+      response.promptFeedback?.blockReason ?? response.candidates?.[0]?.finishReason;
+    if (reason && reason !== "STOP") throw new GeminiRefusal(`Gemini: ${reason}`);
+  }
+  return text;
+}
+
+function buildPrompt(
+  segments: CaptionSegment[],
+  videoTitle: string,
+  context: TranslationContext
+): string {
   const trading = segments.some((s) => isTradingSpeech(videoTitle, s.text));
   const glossaryBlock = buildGlossaryPromptBlock(trading);
   const titleContext = videoTitle.trim()
@@ -84,7 +242,7 @@ export async function translateSegmentsToUzbek(
     };
   });
 
-  const prompt = `Sen istalgan mavzudagi xorijiy YouTube videolari (yangilik, hujjatli film, sayohat, intervyu, sport, dars va boshqalar) uchun professional o'zbekcha dublyaj tarjimonisan. Kirish matni istalgan tilda bo'lishi mumkin.
+  return `Sen istalgan mavzudagi xorijiy YouTube videolari (yangilik, hujjatli film, sayohat, intervyu, sport, dars va boshqalar) uchun professional o'zbekcha dublyaj tarjimonisan. Kirish matni istalgan tilda bo'lishi mumkin.
 ${titleContext}
 
 Quyidagi subtitr bo'laklarini tabiiy, jonli, og'zaki nutqqa mos o'zbek tiliga tarjima qil. Uslubni video mavzusiga mosla: yangilikda rasmiy va aniq, vlog yoki suhbatda jonli va sodda.
@@ -105,74 +263,6 @@ ${contextBlock ? `\n${contextBlock}\n` : ""}
 UZUNLIKNI TEKSHIR: har bir "textUz" o'z "maxChars" chegarasidan oshmasin. "Demak", "xo'sh", "shunday qilib" kabi to'ldiruvchi so'zlarni va takrorni tashla, gapni ixcham qur. Lekin ma'noni tashlama: asl gapdagi har bir harakat, shart va sabab tarjimada qolsin.
 Kirish bo'laklari:
 ${JSON.stringify(segmentPayload)}`;
-
-  let parsed: Array<{ index: number; textUz: string }> | null = null;
-  let lastError: unknown = null;
-
-  for (let attempt = 0; attempt < 2 && !parsed; attempt++) {
-    try {
-      const response = await withTimeout(
-        ai.models.generateContent({
-          model: GEMINI_MODEL,
-          contents: prompt,
-          config: {
-            responseMimeType: "application/json",
-            temperature: 0.2,
-          },
-        }),
-        GEMINI_TIMEOUT_MS,
-        () => new Error("Gemini javob bermadi (timeout).")
-      );
-      parsed = parseTranslationJson(response.text ?? "");
-    } catch (err) {
-      lastError = err;
-    }
-  }
-
-  if (!parsed) {
-    console.error("[ovozchi-translate] Gemini failed:", lastError);
-    throw new ApiError(
-      "TRANSLATION_FAILED",
-      "Tarjima vaqtincha ishlamayapti. Birozdan keyin qayta urinib ko'ring.",
-      502
-    );
-  }
-
-  // Gemini sometimes returns the index as a string or uses another key name.
-  const byIndex = new Map<number, string>();
-  const readingsByIndex = new Map<number, Record<string, string>>();
-  parsed.forEach((raw, position) => {
-    const item = (raw ?? {}) as Record<string, unknown>;
-    const index = Number.isFinite(Number(item.index))
-      ? Number(item.index)
-      : position;
-    const text = item.textUz ?? item.text_uz ?? item.text ?? item.uz;
-    if (typeof text === "string" && text.trim()) {
-      byIndex.set(index, text.trim());
-      readingsByIndex.set(
-        index,
-        pickReadings(item.read, segments[index]?.text ?? "")
-      );
-    }
-  });
-
-  await repairTranslations(ai, segments, videoTitle, byIndex, readingsByIndex);
-
-  if (byIndex.size < segments.length) {
-    console.warn(
-      `[ovozchi-translate] ${segments.length - byIndex.size}/${segments.length} segments missing; raw:`,
-      JSON.stringify(parsed).slice(0, 300)
-    );
-  }
-
-  // Segments without a translation are dropped instead of reading English
-  // text with an Uzbek voice.
-  return segments.flatMap((seg, idx) => {
-    const textUz = byIndex.get(idx);
-    return textUz
-      ? [{ ...seg, textUz, readings: readingsByIndex.get(idx) }]
-      : [];
-  });
 }
 
 function slotSeconds(seg: CaptionSegment): number {
@@ -198,8 +288,10 @@ async function repairTranslations(
   segments: CaptionSegment[],
   videoTitle: string,
   byIndex: Map<number, string>,
-  readingsByIndex: Map<number, Record<string, string>>
+  readingsByIndex: Map<number, Record<string, string>>,
+  deadline: number
 ): Promise<void> {
+  if (deadline - Date.now() < MIN_ATTEMPT_MS) return;
   const problems = (index: number, textUz: string) => {
     const seg = segments[index];
     const missing = missingTerms(
@@ -240,16 +332,12 @@ Faqat JSON massiv qaytar: [{"index": 0, "textUz": "..."}]
 ${JSON.stringify(broken)}`;
 
   try {
-    const response = await withTimeout(
-      ai.models.generateContent({
-        model: GEMINI_MODEL,
-        contents: prompt,
-        config: { responseMimeType: "application/json", temperature: 0.2 },
-      }),
-      REPAIR_TIMEOUT_MS,
-      () => new Error("Gemini tuzatishga ulgurmadi (timeout).")
+    const answer = await askGemini(
+      ai,
+      prompt,
+      Math.min(deadline, Date.now() + REPAIR_TIMEOUT_MS)
     );
-    for (const item of parseTranslationJson(response.text ?? "")) {
+    for (const item of parseTranslationJson(answer)) {
       const index = Number(item?.index);
       const fixed = typeof item?.textUz === "string" ? item.textUz.trim() : "";
       const current = byIndex.get(index);
@@ -286,7 +374,7 @@ function parseTranslationJson(
     if (firstArray) data = firstArray;
   }
   if (!Array.isArray(data)) {
-    throw new Error("Gemini JSON massiv qaytarmadi.");
+    throw new SyntaxError("Gemini JSON massiv qaytarmadi.");
   }
   return data as Array<{ index: number; textUz: string }>;
 }
@@ -300,49 +388,40 @@ export async function translateAudioChunkToUzbek(
   mimeType = "audio/webm",
   videoTitle = ""
 ): Promise<string> {
-  const apiKey = process.env.GEMINI_API_KEY;
-  if (!apiKey) {
-    console.error("[ovozchi-translate] GEMINI_API_KEY is not set");
-    throw new ApiError(
-      "TRANSLATION_FAILED",
-      "Tarjima xizmati sozlanmagan.",
-      503
-    );
-  }
-
-  const ai = new GoogleGenAI({ apiKey });
+  const ai = geminiClient();
   const glossaryBlock = buildGlossaryPromptBlock(isTradingSpeech(videoTitle, ""));
   const titleContext = videoTitle.trim()
     ? `Video sarlavhasi (kontekst): "${videoTitle.trim()}".`
     : "";
 
-  const response = await withTimeout(
-    ai.models.generateContent({
-    model: GEMINI_MODEL,
-    contents: [
-      {
-        inlineData: {
-          mimeType,
-          data: audioBase64,
-        },
-      },
-      {
-        text: `Bu YouTube videosidan olingan audio parcha. ${titleContext}
+  const contents = [
+    { inlineData: { mimeType, data: audioBase64 } },
+    {
+      text: `Bu YouTube videosidan olingan audio parcha. ${titleContext}
 Undagi nutqni aniq tingla va tabiiy, qisqa, jonli og'zaki o'zbek tiliga tarjima qil.
 Qoidalar:
 1. Nutq istalgan tilda va mavzuda bo'lishi mumkin. Odam va joy nomlarini, raqamlarni aniq saqla.
 ${glossaryBlock}
 2. Faqat o'zbekcha tarjima matnini qaytar (izohsiz, qo'shtirnoqsiz).
 3. Agar audioda aniq inson nutqi bo'lmasa (faqat musiqa yoki jimlik bo'lsa), butunlay bo'sh matn qaytar.`,
-      },
-    ],
-    config: {
-      temperature: 0.2,
     },
-  }),
-    GEMINI_TIMEOUT_MS,
-    () => new Error("Gemini javob bermadi (timeout).")
-  );
+  ];
 
-  return (response.text ?? "").trim();
+  const deadline = Date.now() + TRANSLATION_BUDGET_MS;
+  for (let attempt = 0; ; attempt++) {
+    try {
+      return (await askGemini(ai, contents, deadline, attempt, {})).trim();
+    } catch (err) {
+      if (err instanceof GeminiRefusal) return "";
+      if (attempt >= 1 || Date.now() + 400 + MIN_ATTEMPT_MS > deadline) {
+        console.warn("[ovozchi-translate] live chunk failed:", err);
+        throw new ApiError(
+          "TRANSLATION_FAILED",
+          "Tarjima vaqtincha ishlamayapti. Birozdan keyin qayta urinib ko'ring.",
+          502
+        );
+      }
+      await sleep(400);
+    }
+  }
 }
