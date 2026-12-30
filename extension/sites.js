@@ -9,7 +9,8 @@
     {
       name: "coursera",
       host: /(^|\.)coursera\.org$/,
-      id: lastPart(/^\/(?:learn|teach)\/[^/]+\/lecture\/([\w-]+)/),
+      // Inside a course, or the open preview page of a lecture.
+      id: lastPart(/^\/(?:learn\/[^/]+\/lecture|lecture\/[^/]+)\/([\w-]+)/),
     },
     {
       name: "udemy",
