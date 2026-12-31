@@ -12,12 +12,15 @@ function Card({
   plan,
   current,
   monthPrice,
+  onSale,
   freeMinPerDay,
 }: {
   plan: Plan;
   current: boolean;
   /** Şu odam birinçi oy uçun haqiqatda tölaydigan narx. */
   monthPrice: number | null;
+  /** Server uni ilovadan ham sotadi. */
+  onSale: boolean;
   freeMinPerDay: number | null;
 }) {
   const main = plan.id === "premium";
@@ -45,9 +48,9 @@ function Card({
           <T size={14} color={quiet}>
             Hozirgi tarifingiz
           </T>
-        ) : plan.badge || (promo && plan.firstMonthNote) ? (
+        ) : (plan.badge && !onSale) || (promo && plan.firstMonthNote) ? (
           <T size={14} color={main ? C.bg : C.lime} style={{ flexShrink: 1, textAlign: "right" }}>
-            {plan.badge ?? plan.firstMonthNote}
+            {onSale ? plan.firstMonthNote : (plan.badge ?? plan.firstMonthNote)}
           </T>
         ) : null}
       </View>
@@ -76,7 +79,7 @@ function Card({
         ))}
       </View>
 
-      {!plan.available && plan.unavailableReason ? (
+      {!onSale && plan.unavailableReason ? (
         <View accessible style={{ marginTop: 22 }}>
           <T size={14} color={C.text}>
             Nega hali yopiq?
@@ -87,23 +90,22 @@ function Card({
         </View>
       ) : null}
 
-      {main && plan.available ? (
+      {plan.id === "free" ? null : onSale ? (
         <Button
-          kind="dark"
-          label={current ? "Uzaytiriş" : "Premium oliş"}
-          onPress={() => router.push("/tolov")}
+          kind={main ? "dark" : undefined}
+          label={current ? "Uzaytiriş" : `${plan.name} oliş`}
+          onPress={() => router.push({ pathname: "/tolov", params: { tarif: plan.id } })}
           style={{ marginTop: 26 }}
         />
-      ) : plan.id !== "free" ? (
-        // Pro keyin oçilsa, uni sotib oliş uçun yangi versiya kerak böladi.
+      ) : (
         <Button
           disabled
-          label={plan.available ? "Ilovani yangilang" : "Hozirça sotuvda emas"}
+          label="Hozirça sotuvda emas"
           onPress={() => {}}
           style={{ marginTop: 22, backgroundColor: C.column }}
           ink={C.text}
         />
-      ) : null}
+      )}
     </View>
   );
 }
@@ -113,6 +115,7 @@ export default function Tariffs() {
   const { me, signedIn } = useStore();
   const [tariffs, setTariffs] = useState(getPlans);
   const [monthPrice, setMonthPrice] = useState<number | null>(null);
+  const [proOnSale, setProOnSale] = useState(false);
   const freeMinPerDay = me?.limits?.freeDailySeconds ? Math.round(me.limits.freeDailySeconds / 60) : null;
 
   useEffect(() => {
@@ -129,8 +132,13 @@ export default function Tariffs() {
   useEffect(() => {
     let alive = true;
     getPayOptions().then((res) => {
-      const month = res.data?.products?.find((p) => p.id === "premium_month");
-      if (alive && res.ok && month) setMonthPrice(month.priceUzs);
+      const products = res.data?.products;
+      if (!alive || !res.ok || !Array.isArray(products)) return;
+      const month = products.find((p) => p.id === "premium_month");
+      if (month) setMonthPrice(month.priceUzs);
+      // /api/tariflar da Pro "yopiq": eski APK uni sota olmaydi. Bu versiya
+      // sotuvni tölov röyxatidan biladi.
+      setProOnSale(products.some((p) => p.id === "pro_month"));
     });
     return () => {
       alive = false;
@@ -153,6 +161,7 @@ export default function Tariffs() {
               plan={plan}
               current={(me?.tier ?? me?.plan) === plan.id}
               monthPrice={monthPrice}
+              onSale={plan.id === "pro" ? plan.available || proOnSale : plan.available}
               freeMinPerDay={freeMinPerDay}
             />
           ))}

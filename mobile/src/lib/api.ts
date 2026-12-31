@@ -136,7 +136,7 @@ export async function getVoiceHealth(): Promise<Record<string, boolean>> {
 
 // --- Tölov ---
 
-export type ProductId = "premium_month" | "premium_year";
+export type ProductId = "premium_month" | "premium_year" | "pro_month";
 
 export interface PayOptions {
   providers: string[];
@@ -178,6 +178,7 @@ export async function handleExtensionMessage(
 ): Promise<ApiResult<unknown>> {
   if (message?.type === "OVOZCHI_REQUEST_DUB") {
     const payload = { ...message, type: undefined };
+    // Vaqtinçalik xatodan keyin qayta soraşni content.js özi qiladi.
     return postJson("/api/dub", payload, 28000);
   }
   return {

@@ -27,6 +27,7 @@ import { AFTER_LOAD, BEFORE_LOAD } from "../injected/generated";
 import { handleExtensionMessage } from "../lib/api";
 import { IS_PLAY } from "../lib/config";
 import { findWatched, isFinished, remember } from "../lib/history";
+import { reportFailure } from "../lib/report";
 import { allowedVoice, isPaid, ORIGINALS, useStore, voiceName } from "../lib/store";
 import { clock, fetchVideo } from "../lib/youtube";
 import { Bars } from "../ui/bars";
@@ -57,6 +58,8 @@ interface PageState {
   spoken: number;
   level: number;
   problem: string;
+  /** Faqat xatoda: sahifa iç holati. */
+  diag?: string;
 }
 
 const INITIAL: PageState = {
@@ -71,6 +74,10 @@ const INITIAL: PageState = {
   level: 0,
   problem: "",
 };
+
+// Yangi örnatilgan ilovada YouTube sahifasi 3 MB: sekin internetda 25 soniyada
+// yuklanib ulgurmaydi. Internet umuman yöq bölsa, onError darhol xabar beradi.
+const START_WAIT_MS = 70000;
 
 const ORIGINAL_NAMES = { off: "öçiq", low: "past", high: "baland" } as const;
 
@@ -225,16 +232,20 @@ function Player({ id, title: givenTitle, note }: { id: string; title: string; no
   // Sahifa umuman oçilmasa, foydalanuvçi abadiy kutib qolmaydi.
   useEffect(() => {
     if (page.started || page.ad || page.problem || trouble || gate) return;
-    const timer = setTimeout(() => fail("internet"), 25000);
+    const timer = setTimeout(() => {
+      reportFailure({ code: "START_TIMEOUT", videoId: id });
+      fail("internet");
+    }, START_WAIT_MS);
     return () => clearTimeout(timer);
-  }, [page.started, page.ad, page.problem, trouble, gate, attempt, fail]);
+  }, [page.started, page.ad, page.problem, trouble, gate, attempt, fail, id]);
 
   /** Sahifani qayta oçadi, lekin tinmay qayta oçilaveriş halqasiga tuşmaydi. */
   const reloads = useRef<number[]>([]);
-  const reload = useCallback(() => {
+  const reload = useCallback((why: string) => {
     const now = Date.now();
     reloads.current = [...reloads.current.filter((at) => now - at < 300000), now];
     if (reloads.current.length > 2) {
+      reportFailure({ code: "RELOAD_LOOP", videoId: id, detail: why });
       fail("video");
       return;
     }
@@ -242,7 +253,7 @@ function Player({ id, title: givenTitle, note }: { id: string; title: string; no
     if (clockRef.current.time > 5) setStartAt(Math.floor(clockRef.current.time));
     setPage(INITIAL);
     setAttempt((n) => n + 1);
-  }, [fail]);
+  }, [fail, id]);
 
   // --- Sahifadan kelgan xabarlar ---
 
@@ -251,6 +262,7 @@ function Player({ id, title: givenTitle, note }: { id: string; title: string; no
       setGate(false);
       setPage(next);
       if (next.problem) {
+        reportFailure({ code: next.problem, videoId: id, detail: next.diag });
         fail("video");
         return;
       }
@@ -262,13 +274,15 @@ function Player({ id, title: givenTitle, note }: { id: string; title: string; no
       setDub(false);
       const code = lastCode.current;
       lastCode.current = null;
+      if (code && code !== "LIMIT_REACHED") reportFailure({ code, videoId: id, detail: next.diag });
       if (code === "LIMIT_REACHED") fail("limit");
-      else if (code === "NO_SUBTITLES") fail("subtitr");
+      // Videoda subtitr bor, lekin yetib kelmadi: aybi videoda emas, internetda.
+      else if (code === "NO_SUBTITLES") fail(/tracks=[1-9]/.test(next.diag ?? "") ? "internet" : "subtitr");
       else if (code === "NETWORK_ERROR" || code === "TIMEOUT") fail("internet");
       else if (code) fail("server");
       // Kod yöq: "Bu joydan keyin nutq topilmadi" — video asl ovozda davom etadi.
     },
-    [fail]
+    [fail, id]
   );
 
   const onMessage = useCallback(
@@ -292,7 +306,7 @@ function Player({ id, title: givenTitle, note }: { id: string; title: string; no
         // Boşqa ekran oçiq: qaytganda sahifa yana xabar beradi.
         if (data.kind === "broken" && !focused.current) return;
         // Reklama yoki YouTube boşqa sahifaga olib ketdi: videoga qaytamiz.
-        reload();
+        reload(data.kind);
       } else if (data?.kind === "bg") {
         const response = await handleExtensionMessage(data.message);
         // content.js subtitr yöqligida mikrofon-rejimga ötadi, ilovada u yöq.
@@ -456,9 +470,12 @@ function Player({ id, title: givenTitle, note }: { id: string; title: string; no
           injectedJavaScriptForMainFrameOnly
           injectedJavaScriptBeforeContentLoadedForMainFrameOnly
           onMessage={onMessage}
-          onError={() => fail("internet")}
-          onContentProcessDidTerminate={reload}
-          onRenderProcessGone={reload}
+          onError={(e: { nativeEvent?: { code?: number } }) => {
+            reportFailure({ code: "PAGE_ERROR", videoId: id, detail: `code=${e.nativeEvent?.code ?? ""}` });
+            fail("internet");
+          }}
+          onContentProcessDidTerminate={() => reload("terminated")}
+          onRenderProcessGone={() => reload("render-gone")}
           javaScriptEnabled
           domStorageEnabled
           sharedCookiesEnabled
@@ -646,8 +663,8 @@ function Player({ id, title: givenTitle, note }: { id: string; title: string; no
       {trouble === "internet" && (
         <Message
           picture="internet"
-          title="Internet yöq"
-          text="Ulaniş tiklangaç, davom etamiz"
+          title="Internet sekin yoki yöq"
+          text="Ulanişni tekşirib, qayta urinib köring"
           main="Qayta urinib köriş"
           onMain={retry}
           onBack={leave}

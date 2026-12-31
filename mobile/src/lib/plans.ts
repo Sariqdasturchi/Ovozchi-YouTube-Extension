@@ -73,9 +73,7 @@ const BUNDLED: Plan[] = [
     periodLabel: "oyiga",
     naturalMinPerMonth: 360,
     totalMinPerMonth: 800,
-    badge: "Saytda",
-    available: false,
-    unavailableReason: "Ilovada hali sotilmaydi. Uni ovozchi.uz/narxlar sahifasidan olasiz.",
+    available: true,
     features: [
       { title: "Tabiiy ovoz: oyiga 360 daqiqa", note: "Taxminan 12 ta yarim soatlik video." },
       { title: "Jami dublyaj: oyiga 800 daqiqa", note: `${WITHIN} Tugasa, dublyaj yangi oygaça töxtaydi.` },

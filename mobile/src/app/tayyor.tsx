@@ -11,7 +11,7 @@ export default function Paid() {
     <View style={{ flex: 1, backgroundColor: C.bg }}>
       <Message
         picture="tayyor"
-        title="Premium yoqildi"
+        title={me?.tier === "pro" || me?.plan === "pro" ? "Pro yoqildi" : "Premium yoqildi"}
         text={left && me?.edgePeriod === "month" ? `Endi har oy ${left} daqiqa tinglaysiz` : "Endi köproq tinglaysiz"}
         main="Boşlaş"
         onMain={() => router.dismissTo("/")}

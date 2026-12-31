@@ -15,6 +15,7 @@
   const LEVELS = { off: 0, low: 0.15, high: 0.4 };
   let original = settings.original in LEVELS ? settings.original : "low";
   settings.duckingVolume = LEVELS[original];
+  const wantedId = new URLSearchParams(location.search).get("v");
   const pending = new Map();
   const changeListeners = [];
   let seq = 0;
@@ -72,6 +73,105 @@
     },
   };
 
+  // --- Subtitr yo'qolmasin ---
+  // Mobil YouTube subtitrni o'zi, ko'pincha content.js ishga tushishidan oldin
+  // yuklaydi va o'sha trekni qayta so'ramaydi. Shuning uchun kelgan subtitr
+  // saqlanadi va content.js so'raganda unga qayta beriladi.
+
+  const captionsByVideo = new Map(); // videoId -> TIMEDTEXT xabari
+  let captionUrl = ""; // pleyerning o'zi so'ragan, imzolangan oxirgi havola
+  let captionTimers = [];
+
+  function captionInfo(url) {
+    try {
+      const parsed = new URL(url, location.origin);
+      if (!parsed.pathname.includes("/api/timedtext")) return null;
+      // "tlang" YouTube'ning mashina tarjimasi: u kerak emas.
+      if (parsed.searchParams.get("tlang")) return null;
+      return { id: parsed.searchParams.get("v"), url: parsed };
+    } catch {
+      return null;
+    }
+  }
+
+  // Hook kechiksa ham pleyer so'ragan havola brauzer jurnalida qoladi.
+  try {
+    new PerformanceObserver((list) => {
+      for (const entry of list.getEntries()) {
+        const info = captionInfo(entry.name);
+        if (info && info.id === wantedId) captionUrl = info.url.href;
+      }
+    }).observe({ type: "resource", buffered: true });
+  } catch {}
+
+  function stopCaptionTimers() {
+    captionTimers.forEach(clearTimeout);
+    captionTimers = [];
+  }
+
+  function refetchCaptions() {
+    const info = captionUrl && captionInfo(captionUrl);
+    if (!info) return;
+    // Javobni page-hook.js ushlaydi va odatdagidek TIMEDTEXT qilib yuboradi.
+    const url = location.origin + info.url.pathname + info.url.search;
+    window.fetch(url, { credentials: "include" }).catch(() => {});
+  }
+
+  function reselectCaptions() {
+    const player = getPlayer();
+    try {
+      const track = player.getOption("captions", "track");
+      if (!track || !track.languageCode) return;
+      player.setOption("captions", "track", {});
+      player.setOption("captions", "track", track);
+    } catch {}
+  }
+
+  // Sekin internetda YouTube'ning subtitr moduli 10 soniyadan uzoq yuklanadi.
+  // Pleyer subtitrni so'ramaguncha 45 soniya, so'ragandan keyin yana 12 soniya
+  // kutamiz. Subtitri umuman yo'q videoda page-hook.js darhol xabar beradi.
+  window.__ovozchiCaptionDeadline = (done) => {
+    const began = Date.now();
+    let askedAt = 0;
+    const timer = setInterval(() => {
+      const now = Date.now();
+      if (captionUrl && !askedAt) askedAt = now;
+      if (now - began < 45000 && !(askedAt && now - askedAt > 12000)) return;
+      clearInterval(timer);
+      done();
+    }, 500);
+    return timer; // content.js uni clearTimeout bilan to'xtatadi: raqamlar umumiy
+  };
+
+  window.addEventListener("message", (event) => {
+    if (event.source !== window || !event.data) return;
+    const data = event.data;
+    if (data.source === "ovozchi-hook" && data.type === "TIMEDTEXT" && !data.replayed) {
+      const info = captionInfo(data.url);
+      if (!info || !info.id) return;
+      captionsByVideo.set(info.id, data);
+      stopCaptionTimers();
+    } else if (data.source === "ovozchi-content" && data.type === "LOAD_CAPTIONS") {
+      stopCaptionTimers();
+      const saved = captionsByVideo.get(wantedId);
+      if (saved) {
+        window.postMessage(Object.assign({}, saved, { replayed: true }), location.origin);
+        return;
+      }
+      captionTimers = [
+        setTimeout(refetchCaptions, 1500),
+        setTimeout(reselectCaptions, 3500),
+        setTimeout(refetchCaptions, 7000),
+        ...[13000, 21000, 29000, 37000].flatMap((at) => [
+          setTimeout(reselectCaptions, at),
+          setTimeout(refetchCaptions, at + 3000),
+        ]),
+      ];
+    } else if (data.source === "ovozchi-content" && data.type === "RESTORE_CAPTIONS") {
+      stopCaptionTimers();
+    }
+  });
+
   // --- Faqat video ko'rinadi ---
 
   const CSS = `
@@ -79,13 +179,13 @@
     body { visibility: hidden !important; }
     body *:not(#player-container-id):not(#player-container-id *) { visibility: hidden !important; }
     #player-container-id {
-      visibility: visible !important; position: fixed !important; inset: 0 !important;
+      visibility: visible !important; position: fixed !important; top: 0 !important; left: 0 !important;
       width: 100vw !important; height: 100vh !important; max-width: none !important;
       margin: 0 !important; padding: 0 !important; transform: none !important;
       z-index: 2147483000 !important; background: #000 !important;
     }
     #player-container-id #player, #player-container-id #movie_player {
-      position: absolute !important; inset: 0 !important; width: 100% !important;
+      position: absolute !important; top: 0 !important; left: 0 !important; width: 100% !important;
       height: 100% !important; padding: 0 !important; margin: 0 !important; border-radius: 0 !important;
     }
     #player-container-id video { object-fit: contain !important; }
@@ -197,7 +297,6 @@
   const getVideo = () =>
     document.querySelector("video.html5-main-video") || document.querySelector("#movie_player video");
   const isAd = () => Boolean(getPlayer() && getPlayer().classList.contains("ad-showing"));
-  const wantedId = new URLSearchParams(location.search).get("v");
 
   function dubButton() {
     const host = document.getElementById("ovozchi-floating-root");
@@ -232,6 +331,26 @@
       call("unMute");
       video.muted = false;
     }
+  }
+
+  // Xato bo'lsa sababini bilish uchun: skript qachon ishga tushgan, subtitr kelganmi.
+  const bootState = document.readyState;
+  function diagnose() {
+    const response = call("getPlayerResponse") || {};
+    const captions = response.captions && response.captions.playerCaptionsTracklistRenderer;
+    const tracks = (captions && captions.captionTracks) || [];
+    const saved = captionsByVideo.get(wantedId);
+    const chromeVersion = /Chrome\/([\d.]+)/.exec(navigator.userAgent);
+    return [
+      `boot=${bootState}`,
+      `ready=${document.readyState}`,
+      `content=${window.__ovozchiContentStarted ? 1 : 0}`,
+      `tracks=${tracks.length}`,
+      `url=${captionUrl ? 1 : 0}`,
+      `caps=${saved ? saved.body.length : 0}`,
+      `status=${(response.playabilityStatus && response.playabilityStatus.status) || ""}`,
+      `chrome=${chromeVersion ? chromeVersion[1] : ""}`,
+    ].join(";");
   }
 
   let wantDub = Boolean(window.__OVOZCHI_DUB__);
@@ -415,6 +534,7 @@
       level: Math.round(level * 10) / 10,
       problem: checkProblem(),
     };
+    if (state.mode === "error" || state.problem) state.diag = diagnose();
     const key = JSON.stringify(state);
     if (key !== last) {
       last = key;
